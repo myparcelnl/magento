@@ -216,7 +216,7 @@ class PackageTypeResolver
     private function getMaxGrams(string $groupPath, ?int $capabilityMaxGrams, ?int $storeId): ?int
     {
         $setting    = (string) $this->config->getConfigValue("{$groupPath}/weight", $storeId);
-        $configured = abs((float) str_replace(',', '.', $setting));
+        $configured = abs(Config::parseDecimal($setting));
         $grams      = $this->weight->convertToGramsOrZero($configured);
 
         if ($grams <= 0) {
