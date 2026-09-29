@@ -10,6 +10,7 @@ use Magento\Sales\Model\ResourceModel\Order as OrderResource;
 use Magento\Sales\Model\ResourceModel\Order\Status\History\CollectionFactory as OrderStatusHistoryCollectionFactory;
 use MyParcelNL\Magento\Cron\UpdateStatus;
 use MyParcelNL\Magento\Facade\Logger;
+use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\LogContext;
 use MyParcelNL\Magento\Service\UserAgent;
 use MyParcelNL\Sdk\Collection\Fulfilment\OrderCollection;
@@ -73,7 +74,8 @@ class FulfilmentExport
         }
 
         try {
-            $savedOrders = $orderCollection->save();
+            // The flags need an SDK release after 11.0.0-beta.35; an older save() ignores them.
+            $savedOrders = $orderCollection->save(Config::API_FEATURE_FLAGS);
         } catch (Throwable $e) {
             // A timeout and an API error are the same exception here, so a refusal cannot be told apart.
             $this->reportUnconfirmed($sent, $e->getMessage());
