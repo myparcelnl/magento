@@ -2,12 +2,16 @@
 
 declare(strict_types=1);
 
+use Magento\Framework\App\ObjectManager;
+use MyParcelNL\Magento\Adapter\DeliveryOptions\ShipmentOptions as ResolvedOptions;
+use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use MyParcelNL\Sdk\Model\Shipment\ShipmentOptions as SdkShipmentOptions;
+use Psr\Log\LoggerInterface;
 
 /**
  * Every checkbox the New Shipment form can render, from the POST to the shipment the API receives.
@@ -15,13 +19,21 @@ use MyParcelNL\Sdk\Model\Shipment\ShipmentOptions as SdkShipmentOptions;
  * The form is built from the toggles in ShipmentOption::DEFINITIONS. The tests use NL, standard
  * delivery and a package, where no rule turns an option off.
  */
-function sdkOptionsFor(array $posted, ?array $storedDeliveryOptions = null): SdkShipmentOptions
+function sdkOptionsFor(array $posted, ?array $storedDeliveryOptions = null, ?CapabilitySet $capabilities = null): SdkShipmentOptions
 {
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::PACKAGE);
 
-    return createOrderShipmentOptions($posted, $storedDeliveryOptions, $defaultOptions)
+    return createOrderShipmentOptions($posted, $storedDeliveryOptions, $defaultOptions, [], 'NL', $capabilities)
         ->shipmentOptions(createAddress(['getCountryId' => 'NL']));
+}
+
+/** PostNL capabilities that also offer $v2Option, an option the module has no rule for. */
+function capabilitiesOffering(string $v2Option): CapabilitySet
+{
+    return CapabilitySet::fromApiResults([capabilityResult([
+        'options' => capabilityOptions([$v2Option => ['isRequired' => false, 'isSelectedByDefault' => false]]),
+    ])]);
 }
 
 function sdkValueOf(SdkShipmentOptions $options, string $option)
@@ -55,4 +67,28 @@ it('never sends return on a pickup, whatever was chosen', function () {
     );
 
     expect($options->getReturn())->toBe(0);
+});
+
+it('sends an option only capabilities named, when the SDK can set it', function () {
+    $options = sdkOptionsFor(['no_tracking' => '1'], null, capabilitiesOffering('noTracking'));
+
+    expect($options->getNoTracking())->toBe(1);
+});
+
+it('skips a chosen option the SDK cannot set, and says so', function () {
+    sdkOptionsFor(['deliver_at_postal_point' => '1'], null, capabilitiesOffering('deliverAtPostalPoint'));
+
+    ObjectManager::getInstance()->get(LoggerInterface::class)
+        ->shouldHaveReceived('notice')->once()->with(Mockery::pattern('/"deliver_at_postal_point".*100000001/'));
+});
+
+it('keeps an option only capabilities named after the persisted keys', function () {
+    $keys = array_keys(ResolvedOptions::resolved(['no_tracking' => false])->toArray());
+
+    expect(end($keys))->toBe('no_tracking')
+        ->and(ResolvedOptions::resolved(['no_tracking' => false])->discovered())->toBe(['no_tracking' => false]);
+});
+
+it('drops a key it does not name from stored checkout data', function () {
+    expect(ResolvedOptions::of(['no_tracking' => true])->toArray())->not->toHaveKey('no_tracking');
 });
