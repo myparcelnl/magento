@@ -215,7 +215,7 @@ class PackageTypeResolver
     /** @param mixed $configured the group's `weight` value, in the merchant's own unit */
     private function getConfiguredWeight($configured, int $default): float
     {
-        $weight = abs((float) str_replace(',', '.', (string) $configured));
+        $weight = abs(Config::parseDecimal((string) $configured));
 
         if ($this->weight->isKiloWeightType()) {
             return $weight < self::KILO_EPSILON ? $this->weight->convertFromGrams($default) : $weight;
