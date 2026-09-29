@@ -66,13 +66,12 @@ it('keeps a contracted carrier without module settings out of the configured car
         ->and($set->configuredCarriers())->toBe([Carrier::POSTNL]);
 });
 
-it('reports a value the SDK does not know, and offers no option the SDK or the module does not know', function () {
+it('reports a value the SDK does not know, and offers no option the SDK does not know', function () {
     $set = CapabilitySet::fromApiResults([
         capabilityResult([
             'packageTypes'  => ['PACKAGE', 'HOVERCRAFT'],
             'deliveryTypes' => ['STANDARD_DELIVERY', 'TELEPORT_DELIVERY'],
-            // saturdayDelivery is in the SDK model but not in ShipmentOption::DEFINITIONS.
-            'options'       => ['requiresSignature' => [], 'aBrandNewOption' => [], 'saturdayDelivery' => []],
+            'options'       => ['requiresSignature' => [], 'aBrandNewOption' => []],
         ]),
         capabilityResult(['carrier' => 'FUTURE_CARRIER']),
     ]);

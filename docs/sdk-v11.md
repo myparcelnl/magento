@@ -83,9 +83,7 @@ All deliberate. A reader who finds them should treat them as decisions, not omis
    and it normalises `null` to an empty object, because `null` means "enabled, unconfigured" while
    `false` and `0` are meaningful.
 2. **`filterSupportedCapabilities()` is not ported.** A module allow-list is the mechanism by
-   which upstream additions break integrations. The generated models are the only filter, with one
-   exception: `ShipmentOption::knowsV2Name()` keeps the options of the New Shipment form on
-   insurance and the options with a row in `ShipmentOption::DEFINITIONS`.
+   which upstream additions break integrations. The generated models are the only filter.
 3. **`InsuranceTierMath` is not ported.** The API accepts any amount in range.
 4. **An option the package type cannot carry narrows the package type; the PDK drops the option.**
    `CapabilitiesOptionCalculator` forces any option the narrowed response omits to `DISABLED`, so a
