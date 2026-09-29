@@ -15,7 +15,10 @@ use MyParcelNL\Magento\Service\Export\RecipientFields;
 use MyParcelNL\Magento\Service\Export\ShipmentBuilder;
 use MyParcelNL\Magento\Service\Export\ShipmentValidator;
 use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
+use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
+use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
+use MyParcelNL\Magento\Service\Capabilities\CapabilitiesProvider;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\ProductAttributes;
 use MyParcelNL\Magento\Service\Weight;
@@ -23,15 +26,16 @@ use MyParcelNL\Sdk\Services\CountryService;
 
 /**
  * An OrderShipmentOptions for an order to $countryId with $stored as its delivery options column,
- * through its constructor. The real resolver runs over $configValues; no capabilities lookup is
- * bound, so it falls open.
+ * through its constructor. The real resolver runs over $configValues, and over $capabilities as the
+ * answer to every capabilities request; without them it falls open.
  */
 function createOrderShipmentOptions(
     array          $options,
     ?array         $stored,
     DefaultOptions $defaultOptions,
     array          $configValues = [],
-    string         $countryId = 'NL'
+    string         $countryId = 'NL',
+    ?CapabilitySet $capabilities = null
 ): OrderShipmentOptions {
     $defaultOptions->shouldReceive('getCarrierName')->andReturn('postnl')->byDefault();
     $defaultOptions->shouldReceive('hasOptionSet')->andReturn(false)->byDefault();
@@ -42,15 +46,20 @@ function createOrderShipmentOptions(
     $objectManager->shouldReceive('get')->with(JsonSerializer::class)->andReturn(new JsonSerializer());
     $objectManager->shouldReceive('get')->with(Config::class)->andReturn(createConfig($configValues));
 
+    if (null !== $capabilities) {
+        $provider = Mockery::mock(CapabilitiesProvider::class);
+        $provider->shouldReceive('forApiKey')->andReturn($capabilities);
+        $objectManager->shouldReceive('get')->with(CapabilitiesLookup::class)->andReturn(capabilitiesLookupOver($provider));
+    }
+
     $order = createOrder([
         'getShippingAddress' => createAddress(['getCountryId' => $countryId]),
         'deliveryOptions'    => null === $stored ? '' : json_encode($stored),
     ]);
 
-    // Without a capabilities lookup the resolver cannot find the insurance range, and logs that.
-    mockLoggerFacade()->shouldReceive('notice')->withArgs(
-        static fn(string $message): bool => false !== strpos($message, 'insurance range')
-    );
+    // The resolver and the export log what they cannot resolve. A test about a notice asserts it on
+    // the facade's logger afterwards.
+    mockLoggerFacade()->shouldReceive('notice')->byDefault();
 
     return new OrderShipmentOptions($objectManager, $order, $options, $defaultOptions);
 }
