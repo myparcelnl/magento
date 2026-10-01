@@ -31,7 +31,8 @@ class RemovePickupMailboxRows
     public function run(): void
     {
         $items = $this->collectionFactory->create()
-            ->addFieldToFilter('path', ['like' => Config::getCarrierPath('%') . self::FIELD])
+            // `_` is a LIKE wildcard, so escape it; `%` stays the carrier wildcard.
+            ->addFieldToFilter('path', ['like' => str_replace('_', '\\_', Config::getCarrierPath('%') . self::FIELD)])
             ->getItems();
 
         foreach ($items as $row) {
