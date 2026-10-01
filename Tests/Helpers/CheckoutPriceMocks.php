@@ -23,7 +23,7 @@ use MyParcelNL\Magento\Service\Tax;
  */
 function checkoutPriceConfig(bool $totalView, array $floatConfig = [], array $configValues = [], string $carrier = 'postnl'): Config
 {
-    $carrierPath = Config::CARRIERS_XML_PATH_MAP[$carrier];
+    $carrierPath = Config::getCarrierPath($carrier);
 
     $config = Mockery::mock(Config::class);
     $config->shouldReceive('getBoolConfig')->andReturnUsing(static fn ($path) => $carrierPath === $path)->byDefault();

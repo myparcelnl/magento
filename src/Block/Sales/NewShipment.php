@@ -24,6 +24,7 @@ use Magento\Framework\ObjectManagerInterface;
 use Magento\Framework\Registry;
 use Magento\Sales\Block\Adminhtml\Items\AbstractItems;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
+use MyParcelNL\Magento\Service\AccountSettings\ContractDefinitions;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\DigitalStampWeight;
@@ -59,7 +60,8 @@ class NewShipment extends AbstractItems
             $capabilityLookup,
             $digitalStampWeight,
             $objectManager->get(Weight::class),
-            new DefaultOptions($order)
+            new DefaultOptions($order),
+            $objectManager->get(ContractDefinitions::class)
         );
         $this->configService = $objectManager->get(Config::class);
         $this->form          = new NewShipmentForm();

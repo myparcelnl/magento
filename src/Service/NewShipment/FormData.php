@@ -6,6 +6,7 @@ namespace MyParcelNL\Magento\Service\NewShipment;
 
 use Exception;
 use Magento\Sales\Model\Order;
+use Magento\Store\Model\ScopeInterface;
 use MyParcelNL\Magento\Block\Sales\NewShipmentForm;
 use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
@@ -15,6 +16,7 @@ use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
+use MyParcelNL\Magento\Service\AccountSettings\ContractDefinitions;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\DigitalStampWeight;
@@ -39,22 +41,26 @@ class FormData
 
     private DefaultOptions $defaultOptions;
 
+    private ContractDefinitions $contractDefinitions;
+
     private bool $deliveryTypeRead = false;
 
     private ?int $deliveryType = null;
 
     public function __construct(
-        Order              $order,
-        CapabilitiesLookup $capabilityLookup,
-        DigitalStampWeight $digitalStampWeight,
-        Weight             $weightService,
-        DefaultOptions     $defaultOptions
+        Order               $order,
+        CapabilitiesLookup  $capabilityLookup,
+        DigitalStampWeight  $digitalStampWeight,
+        Weight              $weightService,
+        DefaultOptions      $defaultOptions,
+        ContractDefinitions $contractDefinitions
     ) {
-        $this->order              = $order;
-        $this->capabilityLookup   = $capabilityLookup;
-        $this->digitalStampWeight = $digitalStampWeight;
-        $this->weightService      = $weightService;
-        $this->defaultOptions     = $defaultOptions;
+        $this->order               = $order;
+        $this->capabilityLookup    = $capabilityLookup;
+        $this->digitalStampWeight  = $digitalStampWeight;
+        $this->weightService       = $weightService;
+        $this->defaultOptions      = $defaultOptions;
+        $this->contractDefinitions = $contractDefinitions;
     }
 
     /**
@@ -175,14 +181,23 @@ class FormData
     }
 
     /**
-     * Get the carriers to offer. A carrier without settings in this module cannot be offered: it would
-     * have no fee, no active flag and no drop-off days.
+     * Carriers to offer: those the account has a contract for that the module can export, so the
+     * same rule as the settings form. A shipment on any other carrier would fail at label time.
+     *
+     * The live lookup answers permissive on any API failure. Then the stored contract of the order's
+     * store answers instead, so a blip does not block label creation. With neither there is no
+     * carrier, and the form says so.
      *
      * @return string[]
      */
     public function getCarriers(): array
     {
-        return $this->getCapabilities()->configuredCarriers();
+        $capabilities = $this->getCapabilities();
+        $carriers     = $capabilities->isPermissive()
+            ? $this->contractDefinitions->forScope(ScopeInterface::SCOPE_STORES, (int) $this->order->getStoreId())->carriers()
+            : $capabilities->carriers();
+
+        return array_values(array_filter($carriers, [Carrier::class, 'isExportable']));
     }
 
     /**

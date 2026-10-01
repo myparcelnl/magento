@@ -38,7 +38,6 @@ use MyParcelNL\Magento\Setup\Migrations\ReplaceDisableCheckout;
 use MyParcelNL\Magento\Setup\Migrations\ReplaceDpzRange;
 use MyParcelNL\Magento\Setup\Migrations\ReplaceFitInMailbox;
 use MyParcelNL\Magento\Setup\Migrations\UnscopeWeightIndication;
-use MyParcelNL\Sdk\Model\Carrier\CarrierUPSStandard;
 
 /**
  * Upgrade Data script
@@ -808,13 +807,9 @@ class UpgradeData implements UpgradeDataInterface
                     continue;
                 }
 
-                // UPS rows are still under the old path here: RenameUpsSettingsPath moves them in the 6.0.0 block.
-                $carrierPaths = array_replace(
-                    Config::CARRIERS_XML_PATH_MAP,
-                    [CarrierUPSStandard::NAME => RenameUpsSettingsPath::OLD_PREFIX]
-                );
-
-                foreach ($carrierPaths as $carrierName => $carrierPath) {
+                // The carriers that had these per-carrier date rows; a later carrier never stored one.
+                foreach (['postnl', 'dhlforyou', 'dhleuroplus', 'dhlparcelconnect', 'upsstandard', 'dpd', 'gls', 'trunkrs'] as $carrierName) {
+                    $carrierPath = Config::getCarrierPath($carrierName);
                     echo "\nMigrating $carrierName for scope $scope ($scopeId)";
                     /**
                      * update the carrier specific date settings to a single setting for later
