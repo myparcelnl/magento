@@ -75,7 +75,7 @@ function legacySections(): array
     return json_decode((string) file_get_contents(__DIR__ . '/../../../../Fixtures/dynamic-settings-legacy.json'), true)['sections'];
 }
 
-function legacyShapedBlueprint(): Blueprint
+function legacyShapedSections(): array
 {
     return legacyShapedBlueprint()->toArray()['sections'];
 }

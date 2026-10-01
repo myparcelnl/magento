@@ -59,9 +59,10 @@ An endpoint that must accept an API access token follows [`docs/design/adding-a-
 `Service\Settings\Blueprint\Generator` generates the admin settings per scope from the contract definitions of the scope's API key. Field templates and the module-owned lists are in `Service\Settings\Blueprint\Catalogue`. The form's value objects (`Blueprint`, `Section`, `Group`, `Field`, `CarrierShape`) are in `src/Model/Settings/Blueprint/`. The form's paths at a scope are also the save allow-list in `Observer\ConfigChange`. To add a setting:
 
 1. Add a `Field` to its group in `Catalogue`, and its label and tooltip to `i18n/`. While `Tests/Unit/Service/Settings/Blueprint/GeneratorParityTest.php` exists, it pins the form against `Tests/Fixtures/dynamic-settings-legacy.json`, a copy of the deleted `etc/dynamic_settings.json`: name a moved or changed path there.
-2. For a custom widget, give the field a `frontend_model`: a block in `src/Block/System/Config/Form/`. For a note computed at render time under a plain control, give it a `note_model` (`withNoteModel()`): a block that implements `NoteProviderInterface`.
-3. Save with `Magento\Framework\App\Config\Storage\WriterInterface::save()`.
-4. To check whether a scope has its own value, use `Settings::hasOwnValue($path, $scope, $scopeId)`. It does not fall back to the parent scope.
+2. Give it a value with `withDefault()` if it needs one before a merchant saves it. A switch that turns on a carrier, a delivery type, an option or a fee defaults to `'0'`. `etc/config.xml` holds no settings form defaults: `App\Config\Source\GeneratedDefaults` supplies them at default scope, below every saved row.
+3. For a custom widget, give the field a `frontend_model`: a block in `src/Block/System/Config/Form/`. For a note computed at render time under a plain control, give it a `note_model` (`withNoteModel()`): a block that implements `NoteProviderInterface`.
+4. Save with `Magento\Framework\App\Config\Storage\WriterInterface::save()`.
+5. To check whether a scope has its own value, use `Settings::hasOwnValue($path, $scope, $scopeId)`. It does not fall back to the parent scope.
 
 ### Adding a carrier
 
