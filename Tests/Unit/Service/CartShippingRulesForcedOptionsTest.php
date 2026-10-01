@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Magento\Framework\DataObject;
-use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use MyParcelNL\Magento\Service\Config;
@@ -11,13 +10,13 @@ use MyParcelNL\Magento\Service\Config;
 it('finds nothing forced when neither the product nor the default options say so', function () {
     $rules = createCartShippingRules([CART_RULES_AGE_CHECK_PATH => '0'], [1 => []]);
 
-    expect($rules->getForcedOptions([quoteItemFor()], Carrier::POSTNL))->toBe([]);
+    expect($rules->getForcedOptions([quoteItemFor()], 'postnl'))->toBe([]);
 });
 
 it('reads a forced option from the carrier\'s default options', function () {
     $rules = createCartShippingRules([CART_RULES_AGE_CHECK_PATH => '1']);
 
-    expect($rules->getForcedOptions([], Carrier::POSTNL))->toBe([ShipmentOption::AGE_CHECK]);
+    expect($rules->getForcedOptions([], 'postnl'))->toBe([ShipmentOption::AGE_CHECK]);
 });
 
 it('reads a forced option from a product, even with the default option off', function () {
@@ -26,7 +25,7 @@ it('reads a forced option from a product, even with the default option off', fun
         [1 => ['myparcel_age_check' => '1']]
     );
 
-    expect($rules->getForcedOptions([quoteItemFor()], Carrier::POSTNL))->toBe([ShipmentOption::AGE_CHECK]);
+    expect($rules->getForcedOptions([quoteItemFor()], 'postnl'))->toBe([ShipmentOption::AGE_CHECK]);
 });
 
 it('treats a config path that does not exist as not forced', function () {
@@ -34,14 +33,14 @@ it('treats a config path that does not exist as not forced', function () {
     // never an error.
     $rules = createCartShippingRules([]);
 
-    expect($rules->getForcedOptions([], Carrier::DPD))->toBe([]);
+    expect($rules->getForcedOptions([], 'dpd'))->toBe([]);
 });
 
 it('does not read a switched-off default option as on', function () {
     foreach (['0', ''] as $value) {
         $rules = createCartShippingRules([CART_RULES_AGE_CHECK_PATH => $value]);
 
-        expect($rules->getForcedOptions([], Carrier::POSTNL))
+        expect($rules->getForcedOptions([], 'postnl'))
             ->toBe([], sprintf('"%s" was read as forced', $value));
     }
 });
@@ -53,7 +52,7 @@ it('loads the product batch once however often it is asked', function () {
     $products = [quoteItemFor(1), quoteItemFor(2)];
 
     foreach ([1, 2, 3] as $ignored) {
-        $rules->getForcedOptions($products, Carrier::POSTNL);
+        $rules->getForcedOptions($products, 'postnl');
     }
 
     expect($loads)->toHaveCount(1)
@@ -66,8 +65,8 @@ it('answers the second cart from its own items, so nothing carries over from the
         [1 => ['myparcel_age_check' => '1'], 2 => []]
     );
 
-    expect($rules->getForcedOptions([quoteItemFor(1)], Carrier::POSTNL))->toBe([ShipmentOption::AGE_CHECK])
-        ->and($rules->getForcedOptions([quoteItemFor(2)], Carrier::POSTNL))->toBe([]);
+    expect($rules->getForcedOptions([quoteItemFor(1)], 'postnl'))->toBe([ShipmentOption::AGE_CHECK])
+        ->and($rules->getForcedOptions([quoteItemFor(2)], 'postnl'))->toBe([]);
 });
 
 it('lets a product that says no beat the carrier default', function () {
@@ -76,7 +75,7 @@ it('lets a product that says no beat the carrier default', function () {
         [1 => ['myparcel_age_check' => '0']]
     );
 
-    expect($rules->getForcedOptions([quoteItemFor()], Carrier::POSTNL))->toBe([]);
+    expect($rules->getForcedOptions([quoteItemFor()], 'postnl'))->toBe([]);
 });
 
 /** The checkout must force the age check exactly when the export adds it. */
@@ -88,14 +87,14 @@ it('gives the checkout the same age check answer as the export', function (strin
     $forced = createCartShippingRules(
         [CART_RULES_AGE_CHECK_PATH => $active],
         [7 => '' === $product ? [] : ['myparcel_age_check' => $product]]
-    )->getForcedOptions([$item], Carrier::POSTNL);
+    )->getForcedOptions([$item], 'postnl');
     $checkout = in_array(ShipmentOption::AGE_CHECK, $forced, true);
 
     mockAttributeValueLookup($product, [Config::class => createConfig([], [
-        Carrier::POSTNL => ['default_options' => ['age_check_active' => $active]],
+        'postnl' => ['default_options' => ['age_check_active' => $active]],
     ])]);
     $order  = createOrder(['getItems' => [createOrderItem(['product_id' => '7'])], 'getGrandTotal' => $storedTotal]);
-    $export = (new DefaultOptions($order))->hasOptionSet(ShipmentOption::AGE_CHECK, Carrier::POSTNL);
+    $export = (new DefaultOptions($order))->hasOptionSet(ShipmentOption::AGE_CHECK, 'postnl');
 
     expect($checkout)->toBe($expected)
         ->and($export)->toBe($expected);
