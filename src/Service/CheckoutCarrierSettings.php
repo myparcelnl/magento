@@ -58,7 +58,7 @@ class CheckoutCarrierSettings
         $orderAmount     = $this->deliveryCosts->getOrderAmount($quote);
 
         foreach ($carrierNames as $carrierName) {
-            $carrierPath = Config::CARRIERS_XML_PATH_MAP[$carrierName];
+            $carrierPath = Config::getCarrierPath($carrierName);
 
             $basePrices          = [];
             $canHaveDeliveryType = [];
@@ -79,9 +79,6 @@ class CheckoutCarrierSettings
             $canHaveOnlyRecipient    = $capabilities->hasOption($carrierName, $packageType, ShipmentOption::ONLY_RECIPIENT);
             $canHaveAgeCheck         = $capabilities->hasOption($carrierName, $packageType, ShipmentOption::AGE_CHECK);
 
-            $addBasePrice        = ($showTotalPrice) ? $basePrice : 0;
-            // only PostNL has the Monday settings, and capabilities do not report Monday delivery
-            $mondayFee           = $this->tax->shippingPrice($this->config->getFloatConfig($carrierPath, 'delivery/monday_fee'), $quote) + $addBasePrice;
             $forcedOptions       = $this->cartRules->getForcedOptions($items, $carrierName, $storeId);
             $isAgeCheckActive    = $canHaveAgeCheck && in_array(ShipmentOption::AGE_CHECK, $forcedOptions, true);
 
@@ -134,14 +131,14 @@ class CheckoutCarrierSettings
                 'allowMorningDelivery'  => $allowMorningDelivery,
                 'allowEveningDelivery'  => $allowEveningDelivery,
                 'allowPickupLocations'  => $canHaveDeliveryType[DeliveryType::PICKUP_NAME] && $allowPickup && ! $hidesForProduct,
-                'allowMondayDelivery'   => $this->config->getBoolConfig($carrierPath, 'delivery/monday_active'),
+                // Not a capability the API reports, so never offered, whatever a stored row says.
+                'allowMondayDelivery'   => false,
                 // @TODO INT-1464: no admin field switches it on and the export has no same day time check.
                 'allowSameDayDelivery'  => false,
                 'allowExpressDelivery'  => $allowExpressDelivery,
 
                 'dropOffDays' => $this->getDropOffDays($carrierName),
 
-                'priceMondayDelivery'   => $mondayFee,
                 // because of how the delivery options work, we need to put the correctly calculated price in separate keys:
                 'pricePackageTypeMailbox'      => $basePrice,
                 'pricePackageTypeDigitalStamp' => $basePrice,
@@ -194,7 +191,7 @@ class CheckoutCarrierSettings
 
     private function getDropOffDays(string $carrierName): array
     {
-        $carrierPath = Config::CARRIERS_XML_PATH_MAP[$carrierName];
+        $carrierPath = Config::getCarrierPath($carrierName);
         $dropOffDays = [];
         for ($weekday = 0; $weekday < 7; $weekday++) {
             if ($this->config->getBoolConfig($carrierPath, "drop_off_days/day_{$weekday}_active")) {

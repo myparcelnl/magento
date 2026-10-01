@@ -46,7 +46,7 @@ it('uses the configured default weight for a weightless order', function () {
     $weight = Mockery::mock(Weight::class);
     $weight->shouldReceive('convertToGrams')->andReturn(0);
 
-    $formData = new FormData(createOrder(), capabilityLookupWith(CapabilitySet::permissive()), new DigitalStampWeight(), $weight, $defaults);
+    $formData = new FormData(createOrder(), capabilityLookupWith(CapabilitySet::permissive()), new DigitalStampWeight(), $weight, $defaults, storedContractFor(1, []));
 
     expect($formData->getDigitalStampWeight())->toBe(50);
 });

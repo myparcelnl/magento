@@ -18,7 +18,7 @@ use MyParcelNL\Magento\Service\TrackTrace\PpsBarcodeUpdate;
 use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
 use MyParcelNL\Magento\Service\TrackTrace\StatusOrderSelection;
 use MyParcelNL\Magento\Service\AccountSettings\AccountLookup;
-use MyParcelNL\Magento\Service\AccountSettings\PostnlMailboxInternational;
+use MyParcelNL\Magento\Service\AccountSettings\MailboxInternational;
 
 /** These services are shared between carriers and carts, so each may hold its injected collaborators only. */
 $statelessServices = [
@@ -34,7 +34,7 @@ $statelessServices = [
     FulfilmentRecipients::class       => [FulfilmentRecipients::class],
     StatusOrderSelection::class       => [StatusOrderSelection::class],
     PpsBarcodeUpdate::class           => [PpsBarcodeUpdate::class],
-    PostnlMailboxInternational::class => [PostnlMailboxInternational::class],
+    MailboxInternational::class       => [MailboxInternational::class],
     AccountLookup::class              => [AccountLookup::class],
     GridCell::class                   => [GridCell::class],
     InsuranceAmountField::class       => [InsuranceAmountField::class],

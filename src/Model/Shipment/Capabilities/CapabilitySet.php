@@ -9,7 +9,6 @@ use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
-use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\ModelInterface;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\RefCapabilitiesContractDefinitionsResponseContractDefinitionsV2;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\RefCapabilitiesResponseCapabilityV2;
@@ -70,24 +69,7 @@ class CapabilitySet
     }
 
     /**
-     * Get the carriers this module has settings for that the account offers; all of them when permissive.
-     *
-     * @return string[]
-     */
-    public function configuredCarriers(): array
-    {
-        $configured = array_keys(Config::CARRIERS_XML_PATH_MAP);
-
-        if ($this->permissive) {
-            return $configured;
-        }
-
-        return array_values(array_intersect($configured, $this->carriers()));
-    }
-
-    /**
-     * Get the module names of every carrier the account has a contract for, also one without settings;
-     * configuredCarriers() keeps only the carriers the module has settings for. Empty when permissive.
+     * Get the module carrier names the account has a contract for. Empty when permissive.
      *
      * @return string[]
      */

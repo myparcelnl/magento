@@ -3,11 +3,10 @@
 declare(strict_types=1);
 
 use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
-use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
 use MyParcelNL\Magento\Model\Source\WeightType;
-use MyParcelNL\Magento\Service\AccountSettings\PostnlMailboxInternational;
+use MyParcelNL\Magento\Service\AccountSettings\MailboxInternational;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\PackageTypeResolver;
 use MyParcelNL\Magento\Service\Weight;
@@ -47,7 +46,7 @@ function packageTypeCases(): array
         return array_replace([
             'items'        => [],
             'country'      => 'NL',
-            'carrier'      => Carrier::POSTNL,
+            'carrier'      => 'postnl',
             'groups'       => $allActive,
             'weightType'   => WeightType::GRAM,
             'allowed'      => $all,
@@ -363,7 +362,7 @@ function packageTypeCases(): array
         'another carrier abroad never gets a mailbox' => $case([
             'items'    => [$item(1.0, 1.0, ['fit_in_mailbox' => '1'])],
             'country'  => 'DE',
-            'carrier'  => Carrier::DPD,
+            'carrier'  => 'dpd',
             'groups'   => ['mailbox' => ['active' => '1', 'international_active' => '1', 'weight' => '2000']],
             'allowed'  => $mailboxOnly,
             'account'  => ['postnl_mailbox_international' => true],
@@ -578,7 +577,7 @@ function packageTypeWeightRanges(array $case): array
 /** The carrier's config path for a case's carrier name. */
 function packageTypeCarrierPath(string $carrier): string
 {
-    return Config::CARRIERS_XML_PATH_MAP[$carrier];
+    return Config::getCarrierPath($carrier);
 }
 
 /**
@@ -649,12 +648,12 @@ function packageTypeQuoteItems(array $items, int $firstId = 1): array
 /**
  * Create a resolver over this config and these product rows.
  *
- * @param callable(?int): bool $isMailboxInternational answers PostnlMailboxInternational::isEnabled() per store id
+ * @param callable(string, ?int): bool $isMailboxInternational answers MailboxInternational::isEnabledFor() per carrier and store id
  */
 function createPackageTypeResolver(Config $config, array $rows, callable $isMailboxInternational): PackageTypeResolver
 {
-    $postnl = Mockery::mock(PostnlMailboxInternational::class);
-    $postnl->shouldReceive('isEnabled')->andReturnUsing($isMailboxInternational);
+    $mailbox = Mockery::mock(MailboxInternational::class);
+    $mailbox->shouldReceive('isEnabledFor')->andReturnUsing($isMailboxInternational);
 
-    return new PackageTypeResolver($config, productAttributesFor($rows), new Weight($config), $postnl);
+    return new PackageTypeResolver($config, productAttributesFor($rows), new Weight($config), $mailbox);
 }
