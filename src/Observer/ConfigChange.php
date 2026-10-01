@@ -160,7 +160,7 @@ class ConfigChange implements ObserverInterface
 
             $rejection = $this->rejectionFor($path, $value, $scope, $scopeId);
             $unchanged = $hasRow && (string) $stored[$path] === (string) $value;
-            // For the message only: an untouched value from a parent scope or config.xml has no row.
+            // For the message only: an untouched value from a parent scope or a generated default has no row.
             $untouched = $unchanged
                 || (! $hasRow && (string) $this->scopeConfig->getValue($path, $scope, $scopeId) === (string) $value);
 

@@ -98,12 +98,24 @@ class ContractDefinitions
     private function itemsAt(string $fingerprint): ?array
     {
         // Always default scope, whatever scope the api key itself is configured at.
-        $stored  = $this->scopeConfig->getValue(Config::XML_PATH_ACCOUNT_SETTINGS . $fingerprint);
-        $decoded = is_string($stored) ? json_decode($stored, true) : null;
+        $stored = $this->scopeConfig->getValue(Config::XML_PATH_ACCOUNT_SETTINGS . $fingerprint);
+
+        return self::itemsFromStored(is_string($stored) ? $stored : null);
+    }
+
+    /**
+     * Decode a stored account settings row into its contract definition items, or null when it holds none.
+     *
+     * An empty list is "we could not find out", not "this account has no carriers". An account with
+     * no contract at all cannot ship, so permissive is both safer and no less true.
+     *
+     * @return array<int, array<string, mixed>>|null
+     */
+    public static function itemsFromStored(?string $stored): ?array
+    {
+        $decoded = null === $stored ? null : json_decode($stored, true);
         $items   = is_array($decoded) ? ($decoded['contract_definitions'] ?? null) : null;
 
-        // An empty list is "we could not find out", not "this account has no carriers". An account
-        // with no contract at all cannot ship, so permissive is both safer and no less true.
         return is_array($items) && [] !== $items ? $items : null;
     }
 }
