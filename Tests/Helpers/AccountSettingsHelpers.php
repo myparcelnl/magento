@@ -66,6 +66,7 @@ function importerFor(
 
     return new Importer(
         $configWriter ?? Mockery::spy(WriterInterface::class),
+        mockScopeConfig($rowsByPath),
         new Fingerprint(),
         $logger ?? Mockery::spy(LoggerInterface::class),
         $client ?? Mockery::spy(Client::class),
