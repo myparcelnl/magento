@@ -216,7 +216,7 @@ it('still reports a stored value that has become invalid, without rewriting it',
 });
 
 it('warns about a refused value it inherits and that the admin did not touch', function () {
-    // No row at this scope: the 0 comes from config.xml, and a contract may require insurance.
+    // No row at this scope: the 0 comes from the generated default, and a contract may require insurance.
     $result = saveDynamicSettings(
         [VALIDATED_PATH => ['value' => '0']],
         [stubValidator(VALIDATED_PATH, 'nope')],
