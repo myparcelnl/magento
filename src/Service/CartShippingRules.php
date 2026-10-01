@@ -12,8 +12,7 @@ use Throwable;
  * Tells what a cart's items and the carrier's settings say about how it may ship: forced options,
  * delivery options, drop-off delay.
  *
- * With no active carrier, checkout passes the default carrier, so the carrier can be one that is switched off.
- * Holds no state of its own.
+ * With no active carrier, checkout passes null to excludesParcelLockers(). Holds no state of its own.
  */
 class CartShippingRules
 {
@@ -52,13 +51,14 @@ class CartShippingRules
 
     /**
      * Check whether parcel lockers are excluded: by the general setting, a product, or a forced age
-     * check. An error answers "do not exclude", so a failed read never hides pickup locations.
+     * check. A null carrier skips the age check rule. An error answers "do not exclude", so a
+     * failed read never hides pickup locations.
      *
      * @todo INT-1568 capabilities do not give "age check excludes parcel lockers" yet; read it from there when they do.
      *
      * @param \Magento\Quote\Model\Quote\Item[] $items
      */
-    public function excludesParcelLockers(array $items, string $carrierName, ?int $storeId = null): bool
+    public function excludesParcelLockers(array $items, ?string $carrierName, ?int $storeId = null): bool
     {
         try {
             if ($this->config->getBoolConfig(Config::XML_PATH_GENERAL, 'shipping_methods/exclude_parcel_lockers', $storeId)
@@ -67,7 +67,7 @@ class CartShippingRules
                 return true;
             }
 
-            return $this->forcesAgeCheck($items, $carrierName, $storeId);
+            return null !== $carrierName && $this->forcesAgeCheck($items, $carrierName, $storeId);
         } catch (Throwable $exception) {
             Logger::warning('MyParcel: could not read whether to exclude parcel lockers', LogContext::of($exception, ['carrier' => $carrierName]));
 
@@ -82,7 +82,7 @@ class CartShippingRules
      */
     public function allowsPriorityDelivery(array $items, string $carrierName, ?int $storeId = null): bool
     {
-        if ($this->config->getBoolConfig(Config::CARRIERS_XML_PATH_MAP[$carrierName], 'mailbox/priority_delivery_active', $storeId)) {
+        if ($this->config->getBoolConfig(Config::getCarrierPath($carrierName), 'mailbox/priority_delivery_active', $storeId)) {
             return true;
         }
 
@@ -131,7 +131,7 @@ class CartShippingRules
             return $fromProducts;
         }
 
-        $defaultOptions = $this->config->getConfigValue(Config::CARRIERS_XML_PATH_MAP[$carrierName] . 'default_options', $storeId);
+        $defaultOptions = $this->config->getConfigValue(Config::getCarrierPath($carrierName) . 'default_options', $storeId);
         $quote          = $items ? reset($items)->getQuote() : null;
 
         return ShipmentOptionsResolver::isDefaultOptionOn(

@@ -34,7 +34,8 @@ class ShippingMethodDetails
     /** Get the price of the myparcel shipping method for the delivery options the shopper chose. */
     public function getAmount(Quote $quote, DeliveryOptions $deliveryOptions): float
     {
-        $configPath      = Config::CARRIERS_XML_PATH_MAP[$deliveryOptions->getCarrier()] ?? '';
+        $carrier         = $deliveryOptions->getCarrier();
+        $configPath      = null === $carrier ? '' : Config::getCarrierPath($carrier);
         $shipmentOptions = $deliveryOptions->getShipmentOptions();
         $deliveryType    = $deliveryOptions->getDeliveryType();
 

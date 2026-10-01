@@ -6,7 +6,6 @@ use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Psr7\Request as GuzzleRequest;
 use GuzzleHttp\Psr7\Response as GuzzleResponse;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesProvider;
-use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Sdk\Model\Capabilities\CapabilitiesRequest;
@@ -25,8 +24,8 @@ it('fetches once and serves the cache after that', function () {
     $first  = $fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
     $second = $fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
 
-    expect($first->carriers())->toBe([Carrier::POSTNL])
-        ->and($second->carriers())->toBe([Carrier::POSTNL])
+    expect($first->carriers())->toBe(['postnl'])
+        ->and($second->carriers())->toBe(['postnl'])
         ->and($fixture['history'])->toHaveCount(1);
 });
 
@@ -55,8 +54,8 @@ it('keeps two accounts apart, and never serves one from the other', function () 
     $first   = $fixture['provider']->forApiKey('key-one', $request);
     $second  = $fixture['provider']->forApiKey('key-two', $request);
 
-    expect($first->carriers())->toBe([Carrier::POSTNL])
-        ->and($second->carriers())->toBe([Carrier::DPD])
+    expect($first->carriers())->toBe(['postnl'])
+        ->and($second->carriers())->toBe(['dpd'])
         ->and($fixture['history'])->toHaveCount(2);
 });
 
@@ -99,7 +98,7 @@ it('fails open on a 500, a timeout and an undecodable body', function () {
         $set     = $fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'));
 
         expect($set->isPermissive())->toBeTrue()
-            ->and($set->hasOption(Carrier::POSTNL, null, ShipmentOption::AGE_CHECK))->toBeTrue();
+            ->and($set->hasOption('postnl', null, ShipmentOption::AGE_CHECK))->toBeTrue();
     }
 });
 
@@ -118,7 +117,7 @@ it('serves the cached answer without a new request', function () {
     $set = $again['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
 
     expect($set->isPermissive())->toBeFalse()
-        ->and($set->carriers())->toBe([Carrier::POSTNL])
+        ->and($set->carriers())->toBe(['postnl'])
         ->and($again['history'])->toHaveCount(0);
 });
 
@@ -146,7 +145,7 @@ it('logs each kind of unrecognised value once per fetch, and no option, which th
     $set = $fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'));
 
     // Logged, and still usable: the recognised half of the response survives the unknown half.
-    expect($set->packageTypesFor(Carrier::POSTNL))->toBe([PackageType::PACKAGE_NAME]);
+    expect($set->packageTypesFor('postnl'))->toBe([PackageType::PACKAGE_NAME]);
 });
 
 // ---- not hammering a failing endpoint -------------------------------------
@@ -203,7 +202,7 @@ it('prefers a previous good answer over a recent failure', function () {
     $set = $both['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
 
     expect($set->isPermissive())->toBeFalse()
-        ->and($set->carriers())->toBe([Carrier::POSTNL])
+        ->and($set->carriers())->toBe(['postnl'])
         ->and($both['history'])->toHaveCount(0);
 });
 

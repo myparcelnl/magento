@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
-use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use MyParcelNL\Magento\Service\DigitalStampWeight;
@@ -18,13 +17,16 @@ use MyParcelNL\Magento\Service\Weight;
  * @param int                                       $orderWeightGrams what the weight service converts the order weight to
  * @param int                                       $defaultStampWeight the configured digital stamp default weight
  * @param int                                       $defaultInsurance   the configured default insurance amount
+ * @param string[]                                  $contracted v2 carrier names in the order store's
+ *                                                              stored contract; none reads permissive
  */
 function createFormDataWith(
     $capabilities,
     array $orderOverrides = [],
     int $orderWeightGrams = 0,
     int $defaultStampWeight = 0,
-    int $defaultInsurance = 0
+    int $defaultInsurance = 0,
+    array $contracted = []
 ): FormData {
     $order = createOrder(array_merge([
         'getShippingAddress' => createAddress(['getCountryId' => 'NL']),
@@ -46,7 +48,8 @@ function createFormDataWith(
         ),
         new DigitalStampWeight(),
         $weight,
-        $defaults
+        $defaults,
+        storedContractFor((int) $order->getStoreId(), $contracted)
     );
 }
 
@@ -91,5 +94,5 @@ function getFormOptions(FormData $formData, string $carrier, string $packageType
 /** Get the insurance field of PostNL package on the form, or null when the form shows none. */
 function getPackageInsuranceField(FormData $formData): ?array
 {
-    return getFormPackageType($formData, Carrier::POSTNL, PackageType::PACKAGE_NAME)['insurance'] ?? null;
+    return getFormPackageType($formData, 'postnl', PackageType::PACKAGE_NAME)['insurance'] ?? null;
 }

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use MyParcelNL\Magento\Service\NewShipment\FormData;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
-use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Source\DigitalStampWeightOptions;
 use MyParcelNL\Magento\Service\Config;
@@ -19,13 +18,20 @@ use MyParcelNL\Magento\Service\DigitalStampWeight;
 function createFormDataWeighing(int $orderWeightGrams): FormData
 {
     // The configured default weight stays at zero, so the weightless case stays weightless.
-    return createFormDataWith(CapabilitySet::permissive(), ['getWeight' => (float) $orderWeightGrams], $orderWeightGrams);
+    return createFormDataWith(
+        CapabilitySet::permissive(),
+        ['getWeight' => (float) $orderWeightGrams],
+        $orderWeightGrams,
+        0,
+        0,
+        ['POSTNL']
+    );
 }
 
 /** Get the weight options of PostNL digital stamp on the form. */
 function getFormStampWeights(FormData $formData): array
 {
-    return getFormPackageType($formData, Carrier::POSTNL, PackageType::DIGITAL_STAMP_NAME)['weights'];
+    return getFormPackageType($formData, 'postnl', PackageType::DIGITAL_STAMP_NAME)['weights'];
 }
 
 /** @return int[] values of the selected buckets */
@@ -46,7 +52,7 @@ it('selects exactly one option, and "No standard weight" for a weightless order'
 });
 
 it('uses the configured default weight for a weightless order', function () {
-    $formData = createFormDataWith(CapabilitySet::permissive(), [], 0, 50);
+    $formData = createFormDataWith(CapabilitySet::permissive(), [], 0, 50, 0, ['POSTNL']);
 
     expect($formData->getDigitalStampWeight())->toBe(50)
         ->and(getSelectedWeights($formData))->toBe([50]);
