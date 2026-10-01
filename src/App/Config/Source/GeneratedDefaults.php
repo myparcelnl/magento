@@ -113,7 +113,7 @@ class GeneratedDefaults implements ConfigSourceInterface
             $stored = ContractDefinitions::itemsFromStored((string) $row->getData('value'));
 
             if (null !== $stored) {
-                $items = array_merge($items, array_values($stored));
+                array_push($items, ...array_values($stored));
             }
         }
 
