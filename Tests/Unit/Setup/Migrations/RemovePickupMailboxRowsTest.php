@@ -16,9 +16,9 @@ it('removes the dead rows for every carrier and every scope', function () {
     $harness = new MyParcelTokenLifecycleHarness();
     $scopes  = [['default', 0], [ScopeInterface::SCOPE_WEBSITES, 2], [ScopeInterface::SCOPE_STORES, 5]];
 
-    foreach (array_values(Config::CARRIERS_XML_PATH_MAP) as $index => $carrierPath) {
+    foreach (['postnl', 'dpd', 'dhlforyou', 'dhleuroplus', 'dhlparcelconnect', 'ups', 'gls'] as $index => $carrier) {
         [$scope, $scopeId] = $scopes[$index % count($scopes)];
-        $harness->save($carrierPath . 'mailbox/pickup_mailbox', '1', $scope, $scopeId);
+        $harness->save(Config::getCarrierPath($carrier) . 'mailbox/pickup_mailbox', '1', $scope, $scopeId);
     }
 
     createRemovePickupMailboxRows($harness)->run();
@@ -28,15 +28,15 @@ it('removes the dead rows for every carrier and every scope', function () {
 
 it('leaves the mailbox settings that are still read', function () {
     $harness = new MyParcelTokenLifecycleHarness();
-    $harness->save(Config::XML_PATH_POSTNL_SETTINGS . 'mailbox/pickup_mailbox', '1', 'default', 0);
-    $harness->save(Config::XML_PATH_POSTNL_SETTINGS . 'mailbox/active', '1', 'default', 0);
-    $harness->save(Config::XML_PATH_POSTNL_SETTINGS . 'mailbox/weight', '2000', 'default', 0);
+    $harness->save(Config::getCarrierPath('postnl') . 'mailbox/pickup_mailbox', '1', 'default', 0);
+    $harness->save(Config::getCarrierPath('postnl') . 'mailbox/active', '1', 'default', 0);
+    $harness->save(Config::getCarrierPath('postnl') . 'mailbox/weight', '2000', 'default', 0);
 
     createRemovePickupMailboxRows($harness)->run();
 
-    expect($harness->rowAt(Config::XML_PATH_POSTNL_SETTINGS . 'mailbox/pickup_mailbox'))->toBeNull()
-        ->and($harness->rowAt(Config::XML_PATH_POSTNL_SETTINGS . 'mailbox/active'))->not->toBeNull()
-        ->and($harness->rowAt(Config::XML_PATH_POSTNL_SETTINGS . 'mailbox/weight'))->not->toBeNull();
+    expect($harness->rowAt(Config::getCarrierPath('postnl') . 'mailbox/pickup_mailbox'))->toBeNull()
+        ->and($harness->rowAt(Config::getCarrierPath('postnl') . 'mailbox/active'))->not->toBeNull()
+        ->and($harness->rowAt(Config::getCarrierPath('postnl') . 'mailbox/weight'))->not->toBeNull();
 });
 
 it('leaves a row of another module that ends the same way', function () {
@@ -50,13 +50,13 @@ it('leaves a row of another module that ends the same way', function () {
 
 it('is a no-op on a second run', function () {
     $harness = new MyParcelTokenLifecycleHarness();
-    $harness->save(Config::XML_PATH_POSTNL_SETTINGS . 'mailbox/pickup_mailbox', '1', 'default', 0);
-    $harness->save(Config::XML_PATH_POSTNL_SETTINGS . 'mailbox/active', '1', 'default', 0);
+    $harness->save(Config::getCarrierPath('postnl') . 'mailbox/pickup_mailbox', '1', 'default', 0);
+    $harness->save(Config::getCarrierPath('postnl') . 'mailbox/active', '1', 'default', 0);
 
     createRemovePickupMailboxRows($harness)->run();
     $afterFirstRun = $harness->rows;
     createRemovePickupMailboxRows($harness)->run();
 
     expect($harness->rows)->toBe($afterFirstRun)
-        ->and($harness->rowAt(Config::XML_PATH_POSTNL_SETTINGS . 'mailbox/active'))->not->toBeNull();
+        ->and($harness->rowAt(Config::getCarrierPath('postnl') . 'mailbox/active'))->not->toBeNull();
 });

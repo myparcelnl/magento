@@ -6,14 +6,13 @@ namespace MyParcelNL\Magento\Service;
 
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
-use MyParcelNL\Magento\Service\AccountSettings\PostnlMailboxInternational;
-use MyParcelNL\Sdk\Model\Carrier\CarrierPostNL;
+use MyParcelNL\Magento\Service\AccountSettings\MailboxInternational;
 use MyParcelNL\Sdk\Services\CountryCodes;
 
 /**
  * Resolves the package type one cart ships as with one carrier.
  *
- * resolve() takes a carrier **name**, because the PostNL international check needs it; the other
+ * resolve() takes a carrier **name**, because the international mailbox check needs it; the other
  * methods take a carrier config path, as CartShippingRules does. Holds no state of its own, so one
  * instance serves every carrier in a checkout.
  */
@@ -26,22 +25,22 @@ class PackageTypeResolver
     /** Below this a configured kilo weight counts as unset. */
     private const KILO_EPSILON = 0.00001;
 
-    private Config                     $config;
-    private ProductAttributes          $attributes;
-    private Weight                     $weight;
-    private PostnlMailboxInternational $postnlMailboxInternational;
+    private Config               $config;
+    private ProductAttributes    $attributes;
+    private Weight               $weight;
+    private MailboxInternational $mailboxInternational;
 
     public function __construct(
-        Config                     $config,
-        ProductAttributes          $attributes,
-        Weight                     $weight,
-        PostnlMailboxInternational $postnlMailboxInternational
+        Config               $config,
+        ProductAttributes    $attributes,
+        Weight               $weight,
+        MailboxInternational $mailboxInternational
     )
     {
-        $this->config                     = $config;
-        $this->attributes                 = $attributes;
-        $this->weight                     = $weight;
-        $this->postnlMailboxInternational = $postnlMailboxInternational;
+        $this->config               = $config;
+        $this->attributes           = $attributes;
+        $this->weight               = $weight;
+        $this->mailboxInternational = $mailboxInternational;
     }
 
     /**
@@ -89,7 +88,7 @@ class PackageTypeResolver
         ?int                  $storeId
     ): string
     {
-        $carrierPath = Config::CARRIERS_XML_PATH_MAP[$carrierName];
+        $carrierPath = Config::getCarrierPath($carrierName);
 
         $maxMailboxWeight = $this->getMaxMailboxWeight($carrierPath, $storeId);
 
@@ -224,13 +223,13 @@ class PackageTypeResolver
         return (float) ((int) $weight ?: $default);
     }
 
-    /** Abroad, the account setting decides, not capabilities: only a PostNL account has that setting. */
+    /** Abroad, a flag per carrier on the account decides, not capabilities. */
     private function isMailboxAllowedTo(string $country, string $carrierName, ?int $storeId): bool
     {
         if (CountryCodes::CC_NL === $country) {
             return true;
         }
 
-        return CarrierPostNL::NAME === $carrierName && $this->postnlMailboxInternational->isEnabled($storeId);
+        return $this->mailboxInternational->isEnabledFor($carrierName, $storeId);
     }
 }
