@@ -8,7 +8,6 @@ use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
 use MyParcelNL\Magento\Service\AccountSettings\AccountProposition;
-use MyParcelNL\Sdk\Services\CountryCodes;
 
 /**
  * Resolves the package type one cart ships as with one carrier. Holds no state of its own, so one
@@ -130,10 +129,8 @@ class PackageTypeResolver
             }
         }
 
-        // @TODO: let capabilities decide where a digital stamp may go, as they do for the other types.
         if ($digitalStamp
             && $candidates->has(PackageType::DIGITAL_STAMP_NAME)
-            && CountryCodes::CC_NL === $country
             && $this->isWithinBounds(
                 $this->weight->getParcelWeightInGrams($weight, PackageType::DIGITAL_STAMP),
                 $digitalStampRange->getMinGrams(),
