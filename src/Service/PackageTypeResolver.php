@@ -6,9 +6,8 @@ namespace MyParcelNL\Magento\Service;
 
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
-use MyParcelNL\Magento\Service\AccountSettings\AccountProposition;
 use MyParcelNL\Magento\Service\AccountSettings\MailboxInternational;
-use MyParcelNL\Sdk\Services\CountryCodes;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 
 /**
  * Resolves the package type one cart ships as with one carrier.
@@ -30,21 +29,21 @@ class PackageTypeResolver
     private ProductAttributes    $attributes;
     private Weight               $weight;
     private MailboxInternational $mailboxInternational;
-    private AccountProposition   $accountProposition;
+    private StoredAccount        $storedAccount;
 
     public function __construct(
         Config               $config,
         ProductAttributes    $attributes,
         Weight               $weight,
         MailboxInternational $mailboxInternational,
-        AccountProposition   $accountProposition
+        StoredAccount        $storedAccount
     )
     {
         $this->config               = $config;
         $this->attributes           = $attributes;
         $this->weight               = $weight;
         $this->mailboxInternational = $mailboxInternational;
-        $this->accountProposition   = $accountProposition;
+        $this->storedAccount        = $storedAccount;
     }
 
     /**
@@ -56,7 +55,7 @@ class PackageTypeResolver
      */
     public function getCandidates(array $allowed, string $carrierPath, string $country, ?int $storeId): PackageTypeCandidates
     {
-        $mailboxToggles = $this->accountProposition->homeCountryForStore($storeId) === $country
+        $mailboxToggles = $this->storedAccount->homeCountryForStore($storeId) === $country
             ? ['mailbox/active']
             : ['mailbox/active', 'mailbox/international_active'];
 
@@ -228,7 +227,7 @@ class PackageTypeResolver
     /** Abroad, a flag per carrier on the account decides, not capabilities. */
     private function isMailboxAllowedTo(string $country, string $carrierName, ?int $storeId): bool
     {
-        if ($this->accountProposition->homeCountryForStore($storeId) === $country) {
+        if ($this->storedAccount->homeCountryForStore($storeId) === $country) {
             return true;
         }
 

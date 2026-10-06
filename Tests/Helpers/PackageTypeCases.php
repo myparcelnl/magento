@@ -450,6 +450,6 @@ function createPackageTypeResolver(
         productAttributesFor($rows),
         new Weight($config),
         $mailbox,
-        accountPropositionAt($homeCountry)
+        storedAccountAt($homeCountry)
     );
 }
