@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MyParcelNL\Magento\Service\Export;
 
 use Magento\Sales\Model\Order;
-use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Sdk\Helper\SplitStreet;
 use MyParcelNL\Sdk\Model\Recipient;
 use RuntimeException;
@@ -53,12 +52,12 @@ class FulfilmentRecipients
     }
 
     /**
-     * The first country SplitStreet takes is the carrier's, which picks the split rule; the second
-     * is the destination's.
+     * The first country SplitStreet takes is the account's home country, which picks the split rule;
+     * the second is the destination's.
      *
      * @throws RuntimeException when the order has no shipping address
      */
-    public function getShippingRecipient(Order $magentoOrder, ?string $carrier): Recipient
+    public function getShippingRecipient(Order $magentoOrder, string $localCountry): Recipient
     {
         $shippingAddress = $magentoOrder->getShippingAddress();
 
@@ -69,7 +68,7 @@ class FulfilmentRecipients
         $country     = $shippingAddress->getCountryId();
         $streetParts = SplitStreet::splitStreet(
             implode(' ', $shippingAddress->getStreet() ?? []),
-            Carrier::localCountryCodeFor($carrier),
+            $localCountry,
             $country
         );
 
