@@ -6,6 +6,7 @@ namespace MyParcelNL\Magento\Service;
 
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
+use MyParcelNL\Magento\Service\AccountSettings\AccountProposition;
 use MyParcelNL\Magento\Service\AccountSettings\MailboxInternational;
 use MyParcelNL\Sdk\Services\CountryCodes;
 
@@ -29,18 +30,21 @@ class PackageTypeResolver
     private ProductAttributes    $attributes;
     private Weight               $weight;
     private MailboxInternational $mailboxInternational;
+    private AccountProposition   $accountProposition;
 
     public function __construct(
         Config               $config,
         ProductAttributes    $attributes,
         Weight               $weight,
-        MailboxInternational $mailboxInternational
+        MailboxInternational $mailboxInternational,
+        AccountProposition   $accountProposition
     )
     {
         $this->config               = $config;
         $this->attributes           = $attributes;
         $this->weight               = $weight;
         $this->mailboxInternational = $mailboxInternational;
+        $this->accountProposition   = $accountProposition;
     }
 
     /**
@@ -52,7 +56,7 @@ class PackageTypeResolver
      */
     public function getCandidates(array $allowed, string $carrierPath, string $country, ?int $storeId): PackageTypeCandidates
     {
-        $mailboxToggles = CountryCodes::CC_NL === $country
+        $mailboxToggles = $this->accountProposition->homeCountryForStore($storeId) === $country
             ? ['mailbox/active']
             : ['mailbox/active', 'mailbox/international_active'];
 
@@ -226,7 +230,7 @@ class PackageTypeResolver
     /** Abroad, a flag per carrier on the account decides, not capabilities. */
     private function isMailboxAllowedTo(string $country, string $carrierName, ?int $storeId): bool
     {
-        if (CountryCodes::CC_NL === $country) {
+        if ($this->accountProposition->homeCountryForStore($storeId) === $country) {
             return true;
         }
 

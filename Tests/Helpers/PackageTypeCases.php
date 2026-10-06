@@ -435,10 +435,21 @@ function packageTypeQuoteItems(array $items, int $firstId = 1): array
  *
  * @param callable(string, ?int): bool $isMailboxInternational answers MailboxInternational::isEnabledFor() per carrier and store id
  */
-function createPackageTypeResolver(Config $config, array $rows, callable $isMailboxInternational): PackageTypeResolver
+function createPackageTypeResolver(
+    Config   $config,
+    array    $rows,
+    callable $isMailboxInternational,
+    string   $homeCountry = 'NL'
+): PackageTypeResolver
 {
     $mailbox = Mockery::mock(MailboxInternational::class);
     $mailbox->shouldReceive('isEnabledFor')->andReturnUsing($isMailboxInternational);
 
-    return new PackageTypeResolver($config, productAttributesFor($rows), new Weight($config), $mailbox);
+    return new PackageTypeResolver(
+        $config,
+        productAttributesFor($rows),
+        new Weight($config),
+        $mailbox,
+        accountPropositionAt($homeCountry)
+    );
 }
