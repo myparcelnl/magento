@@ -23,9 +23,8 @@ maps these names to ids and to v2 names; INT-1563 replaces the module maps with 
 **Carriers are the exception.** The module keeps no carrier list. A module name derives from the
 carrier's v2 name, `Carrier::toV2Name()` and `Carrier::idFor()` read the way back from
 `ApiMapperService::forCarrier()`, and the label comes from the SDK's `CarrierFactory`. A carrier the
-SDK knows is exportable, and an account's real set comes from capabilities. What stays the module's
-own is `LOCAL_COUNTRY_MAP`, the one carrier whose local country is not NL, until the local country
-comes from the account.
+SDK knows is exportable, and an account's real set comes from capabilities. The local country that
+picks the street split rule is the account's home country, from `Model\Settings\Proposition`.
 
 These features went with the deleted stack and are module code now:
 
