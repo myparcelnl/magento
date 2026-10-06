@@ -59,7 +59,7 @@ function importerFor(
     $accountLookup = Mockery::mock(AccountLookup::class);
     $accountLookup->shouldReceive('getAccount')->andReturn(new Account([
         'id'               => 7,
-        'platform_id'      => 1,
+        'proposition_id'   => 1,
         'shops'            => [['id' => 42, 'name' => 'Test Shop']],
         'general_settings' => [],
     ]));
