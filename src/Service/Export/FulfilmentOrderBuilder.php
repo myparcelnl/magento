@@ -15,7 +15,7 @@ use Magento\Store\Model\ScopeInterface;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
 use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
-use MyParcelNL\Magento\Service\AccountSettings\AccountProposition;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\DeliveryCosts;
 use MyParcelNL\Magento\Service\Weight;
 use MyParcelNL\Sdk\Model\Fulfilment\Order as FulfilmentOrder;
@@ -40,18 +40,18 @@ class FulfilmentOrderBuilder
     private ObjectManagerInterface $objectManager;
     private Weight                 $weight;
     private ShipmentApiProvider    $apiProvider;
-    private AccountProposition     $accountProposition;
+    private StoredAccount          $storedAccount;
     private FulfilmentRecipients   $recipients;
     private CountryService         $countryService;
 
     public function __construct(ObjectManagerInterface $objectManager)
     {
-        $this->objectManager      = $objectManager;
-        $this->weight             = $objectManager->get(Weight::class);
-        $this->apiProvider        = $objectManager->get(ShipmentApiProvider::class);
-        $this->recipients         = $objectManager->get(FulfilmentRecipients::class);
-        $this->accountProposition = $objectManager->get(AccountProposition::class);
-        $this->countryService     = $objectManager->get(CountryService::class);
+        $this->objectManager  = $objectManager;
+        $this->weight         = $objectManager->get(Weight::class);
+        $this->apiProvider    = $objectManager->get(ShipmentApiProvider::class);
+        $this->recipients     = $objectManager->get(FulfilmentRecipients::class);
+        $this->storedAccount  = $objectManager->get(StoredAccount::class);
+        $this->countryService = $objectManager->get(CountryService::class);
     }
 
     /**
@@ -69,7 +69,7 @@ class FulfilmentOrderBuilder
 
         $apiKey            = $this->apiProvider->apiKeyForStore((int) $magentoOrder->getStoreId());
         $deliveryOptions   = $shipmentOptions->deliveryOptions();
-        $shippingRecipient = $this->recipients->getShippingRecipient($magentoOrder, $this->accountProposition->homeCountryForApiKey($apiKey));
+        $shippingRecipient = $this->recipients->getShippingRecipient($magentoOrder, $this->storedAccount->homeCountryForApiKey($apiKey));
 
         $order = (new FulfilmentOrder())
             ->setApiKey($apiKey)

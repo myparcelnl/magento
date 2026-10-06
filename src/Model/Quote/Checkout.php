@@ -18,8 +18,8 @@ use MyParcelNL\Magento\Model\Shipment\Carrier as ShipmentCarrier;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
 use MyParcelNL\Magento\Model\Source\PriceDeliveryOptionsView;
-use MyParcelNL\Magento\Service\AccountSettings\AccountProposition;
 use MyParcelNL\Magento\Service\AccountSettings\ContractDefinitions;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 use MyParcelNL\Magento\Service\CartShippingRules;
 use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
@@ -48,7 +48,7 @@ class Checkout
     private StoreManagerInterface   $storeManager;
     private CapabilitiesLookup      $capabilityLookup;
     private ContractDefinitions     $contractDefinitions;
-    private AccountProposition      $accountProposition;
+    private StoredAccount           $storedAccount;
 
     /** The quote's store, for the reads of the cart rules, the package type resolver and capabilities. */
     private int $storeId;
@@ -64,7 +64,7 @@ class Checkout
         StoreManagerInterface   $storeManager,
         CapabilitiesLookup      $capabilityLookup,
         ContractDefinitions     $contractDefinitions,
-        AccountProposition      $accountProposition,
+        StoredAccount           $storedAccount,
         Session                 $checkoutSession
     )
     {
@@ -75,7 +75,7 @@ class Checkout
         $this->storeManager        = $storeManager;
         $this->capabilityLookup    = $capabilityLookup;
         $this->contractDefinitions = $contractDefinitions;
-        $this->accountProposition  = $accountProposition;
+        $this->storedAccount       = $storedAccount;
         $this->quote               = $checkoutSession->getQuote();
         // A quote without a store id resolves as store 0, which is not the same as null.
         $this->storeId             = (int) $this->quote->getStoreId();
@@ -157,7 +157,7 @@ class Checkout
     /** The widget needs a proposition, so a store without a listed one gets the default. */
     private function propositionName(): string
     {
-        return ($this->accountProposition->forStore($this->storeId) ?? Proposition::default())->getName();
+        return ($this->storedAccount->propositionForStore($this->storeId) ?? Proposition::default())->getName();
     }
 
     /**

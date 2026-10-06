@@ -13,7 +13,7 @@ use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Model\Source\WeightType;
-use MyParcelNL\Magento\Service\AccountSettings\AccountProposition;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\AccountSettings\ContractDefinitions;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 use MyParcelNL\Magento\Service\CartShippingRules;
@@ -77,7 +77,7 @@ function checkoutCollaborators(array $capabilities, string $country = 'NL', arra
 
 /**
  * @param array<string, object> $overrides collaborators by the keys of checkoutCollaborators(), or
- *                                         carrierSettings, storeManager, contractDefinitions, accountProposition
+ *                                         carrierSettings, storeManager, contractDefinitions, storedAccount
  * @return array{checkout: Checkout, cartRules: CartShippingRules, calls: object}
  */
 function createCheckoutWith(array $capabilities, string $country = 'NL', array $forced = [], array $overrides = []): array
@@ -95,7 +95,7 @@ function createCheckoutWith(array $capabilities, string $country = 'NL', array $
         $collaborators['storeManager'] ?? Mockery::mock(StoreManagerInterface::class),
         $collaborators['capabilityLookup'],
         $collaborators['contractDefinitions'] ?? contractFor($capabilities),
-        $collaborators['accountProposition'] ?? Mockery::mock(AccountProposition::class, ['forStore' => null]),
+        $collaborators['storedAccount'] ?? Mockery::mock(StoredAccount::class, ['propositionForStore' => null]),
         $session
     );
 
