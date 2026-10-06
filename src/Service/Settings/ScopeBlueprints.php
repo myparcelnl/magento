@@ -6,9 +6,9 @@ namespace MyParcelNL\Magento\Service\Settings;
 
 use MyParcelNL\Magento\Model\Settings\Blueprint\Blueprint;
 use MyParcelNL\Magento\Model\Settings\Blueprint\Generator;
-use MyParcelNL\Magento\Service\AccountSettings\AccountProposition;
 use MyParcelNL\Magento\Service\AccountSettings\ContractDefinitions;
 use MyParcelNL\Magento\Service\AccountSettings\MailboxInternational;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\Config;
 
 /**
@@ -26,7 +26,7 @@ class ScopeBlueprints
 
     private MailboxInternational $mailboxInternational;
 
-    private AccountProposition $accountProposition;
+    private StoredAccount $storedAccount;
 
     /** @var array<string, Blueprint> keyed by "scope|scopeId" */
     private array $memo = [];
@@ -35,12 +35,12 @@ class ScopeBlueprints
         ContractDefinitions  $contractDefinitions,
         Config               $config,
         MailboxInternational $mailboxInternational,
-        AccountProposition   $accountProposition
+        StoredAccount        $storedAccount
     ) {
         $this->contractDefinitions  = $contractDefinitions;
         $this->config               = $config;
         $this->mailboxInternational = $mailboxInternational;
-        $this->accountProposition   = $accountProposition;
+        $this->storedAccount        = $storedAccount;
     }
 
     public function forScope(string $scopeName, ?int $scopeId): Blueprint
@@ -56,7 +56,7 @@ class ScopeBlueprints
             if (! $capabilities->isPermissive()) {
                 $apiKey        = (string) $this->config->getScopedConfig(Config::XML_PATH_API_KEY, $scopeName, $scopeId);
                 $international = $this->mailboxInternational->carriersFor($apiKey);
-                $proposition   = '' === $apiKey ? null : $this->accountProposition->forApiKey($apiKey);
+                $proposition   = '' === $apiKey ? null : $this->storedAccount->propositionForApiKey($apiKey);
             }
 
             $this->memo[$key] = Generator::for($capabilities, $international, $proposition)->shownAt($scopeName);

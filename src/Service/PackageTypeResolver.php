@@ -7,7 +7,7 @@ namespace MyParcelNL\Magento\Service;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
-use MyParcelNL\Magento\Service\AccountSettings\AccountProposition;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 
 /**
  * Resolves the package type one cart ships as with one carrier. Holds no state of its own, so one
@@ -15,22 +15,22 @@ use MyParcelNL\Magento\Service\AccountSettings\AccountProposition;
  */
 class PackageTypeResolver
 {
-    private Config             $config;
-    private ProductAttributes  $attributes;
-    private Weight             $weight;
-    private AccountProposition $accountProposition;
+    private Config            $config;
+    private ProductAttributes $attributes;
+    private Weight            $weight;
+    private StoredAccount     $storedAccount;
 
     public function __construct(
-        Config             $config,
-        ProductAttributes  $attributes,
-        Weight             $weight,
-        AccountProposition $accountProposition
+        Config            $config,
+        ProductAttributes $attributes,
+        Weight            $weight,
+        StoredAccount     $storedAccount
     )
     {
-        $this->config             = $config;
-        $this->attributes         = $attributes;
-        $this->weight             = $weight;
-        $this->accountProposition = $accountProposition;
+        $this->config        = $config;
+        $this->attributes    = $attributes;
+        $this->weight        = $weight;
+        $this->storedAccount = $storedAccount;
     }
 
     /**
@@ -44,7 +44,7 @@ class PackageTypeResolver
     {
         $carrierPath = Config::getCarrierPath($carrierName);
         $candidates  = PackageTypeCandidates::createEmpty();
-        $homeCountry = $this->accountProposition->homeCountryForStore($storeId);
+        $homeCountry = $this->storedAccount->homeCountryForStore($storeId);
 
         foreach (PackageTypeCandidates::ALL as $packageTypeName) {
             // Each package type has a config group of the same name.
