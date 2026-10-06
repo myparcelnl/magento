@@ -626,8 +626,8 @@ function packageTypeQuoteItems(array $items, int $firstId = 1): array
 }
 
 /**
-/** Create a resolver over this config and these product rows. */
-function createPackageTypeResolver(Config $config, array $rows): PackageTypeResolver
+/** Create a resolver over this config and these product rows, for an account at home in $homeCountry. */
+function createPackageTypeResolver(Config $config, array $rows, string $homeCountry = 'NL'): PackageTypeResolver
 {
-    return new PackageTypeResolver($config, productAttributesFor($rows), new Weight($config));
+    return new PackageTypeResolver($config, productAttributesFor($rows), new Weight($config), accountPropositionAt($homeCountry));
 }
