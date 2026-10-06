@@ -7,6 +7,7 @@ namespace MyParcelNL\Magento\Service;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
+use MyParcelNL\Magento\Service\AccountSettings\AccountProposition;
 use MyParcelNL\Sdk\Services\CountryCodes;
 
 /**
@@ -15,19 +16,22 @@ use MyParcelNL\Sdk\Services\CountryCodes;
  */
 class PackageTypeResolver
 {
-    private Config            $config;
-    private ProductAttributes $attributes;
-    private Weight            $weight;
+    private Config             $config;
+    private ProductAttributes  $attributes;
+    private Weight             $weight;
+    private AccountProposition $accountProposition;
 
     public function __construct(
-        Config            $config,
-        ProductAttributes $attributes,
-        Weight            $weight
+        Config             $config,
+        ProductAttributes  $attributes,
+        Weight             $weight,
+        AccountProposition $accountProposition
     )
     {
-        $this->config     = $config;
-        $this->attributes = $attributes;
-        $this->weight     = $weight;
+        $this->config             = $config;
+        $this->attributes         = $attributes;
+        $this->weight             = $weight;
+        $this->accountProposition = $accountProposition;
     }
 
     /**
@@ -41,12 +45,13 @@ class PackageTypeResolver
     {
         $carrierPath = Config::getCarrierPath($carrierName);
         $candidates  = PackageTypeCandidates::createEmpty();
+        $homeCountry = $this->accountProposition->homeCountryForStore($storeId);
 
         foreach (PackageTypeCandidates::ALL as $packageTypeName) {
             // Each package type has a config group of the same name.
             $keys = ["{$packageTypeName}/active"];
 
-            if (PackageType::MAILBOX_NAME === $packageTypeName && CountryCodes::CC_NL !== $country) {
+            if (PackageType::MAILBOX_NAME === $packageTypeName && $homeCountry !== $country) {
                 $keys[] = 'mailbox/international_active';
             }
 
