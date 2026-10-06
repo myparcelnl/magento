@@ -10,6 +10,7 @@ use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\Config\Scope\Converter;
 use Magento\Framework\App\DeploymentConfig;
 use Magento\Framework\DataObject;
+use MyParcelNL\Magento\Model\Settings\Proposition;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Service\AccountSettings\ContractDefinitions;
 use MyParcelNL\Magento\Service\Config;
@@ -76,7 +77,11 @@ class GeneratedDefaults implements ConfigSourceInterface
                 return $defaults;
             }
 
-            return array_merge($defaults, Generator::for(CapabilitySet::fromContractDefinitionItems($items))->defaults());
+            // The default proposition has every insurance zone, so a Dutch account's Belgian cap has its default.
+            return array_merge(
+                $defaults,
+                Generator::for(CapabilitySet::fromContractDefinitionItems($items), [], Proposition::default())->defaults()
+            );
         } catch (Throwable $e) {
             $this->logger->error('MyParcel: carrier config defaults could not be generated: ' . $e->getMessage());
 
