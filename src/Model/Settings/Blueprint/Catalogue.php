@@ -90,14 +90,15 @@ final class Catalogue
         string       $carrier,
         CarrierShape $shape,
         bool         $exportable,
-        bool         $internationalMailbox
+        bool         $internationalMailbox,
+        array        $insuranceZones
     ): Section
     {
         $path   = Config::getCarrierPath($carrier);
         $groups = [
             self::deliveryGroup($carrier, $shape, $exportable),
             self::dropOffDaysGroup($path . 'drop_off_days/'),
-            self::defaultOptionsGroup($carrier, $shape),
+            self::defaultOptionsGroup($carrier, $shape, $insuranceZones),
         ];
 
         if ($shape->hasPackageType(PackageType::DIGITAL_STAMP_NAME)) {
@@ -202,7 +203,7 @@ final class Catalogue
         );
     }
 
-    private static function defaultOptionsGroup(string $carrier, CarrierShape $shape): Group
+    private static function defaultOptionsGroup(string $carrier, CarrierShape $shape, array $insuranceZones): Group
     {
         $path   = Config::getCarrierPath($carrier) . 'default_options/';
         $fields = [];
@@ -214,7 +215,7 @@ final class Catalogue
         }
 
         if ($shape->hasInsurance()) {
-            $fields = array_merge($fields, self::insuranceFields($path));
+            $fields = array_merge($fields, self::insuranceFields($path, $insuranceZones));
         }
 
         return new Group(
@@ -259,13 +260,13 @@ final class Catalogue
     }
 
     /** @return Field[] */
-    private static function insuranceFields(string $path): array
+    private static function insuranceFields(string $path, array $zones): array
     {
-        $zones = [
-            InsuranceAmountSetting::LOCAL   => ['Insure orders up to', 'This setting applies to domestic shipments only'],
-            InsuranceAmountSetting::BELGIUM => ['Insure orders up to (BE)', 'A custom be insurance price within a range of possibilities.'],
-            InsuranceAmountSetting::EU      => ['Insure orders up to (EU)', 'A custom eu insurance price within a range of possibilities.'],
-            InsuranceAmountSetting::ROW     => ['Insure orders up to (ROW)', 'A custom row insurance price within a range of possibilities.'],
+        $zoneTexts = [
+            'local'   => [InsuranceAmountSetting::LOCAL, 'Insure orders up to', 'This setting applies to domestic shipments only'],
+            'belgium' => [InsuranceAmountSetting::BELGIUM, 'Insure orders up to (BE)', 'A custom be insurance price within a range of possibilities.'],
+            'eu'      => [InsuranceAmountSetting::EU, 'Insure orders up to (EU)', 'A custom eu insurance price within a range of possibilities.'],
+            'row'     => [InsuranceAmountSetting::ROW, 'Insure orders up to (ROW)', 'A custom row insurance price within a range of possibilities.'],
         ];
 
         $fields = [
@@ -275,8 +276,9 @@ final class Catalogue
                 ->withDefault('0'),
         ];
 
-        foreach ($zones as $amountField => [$label, $tooltip]) {
-            $fields[] = Field::text($path . $amountField, $label)
+        foreach ($zones as $zone) {
+            [$amountField, $label, $tooltip] = $zoneTexts[$zone];
+            $fields[]                        = Field::text($path . $amountField, $label)
                 ->withTooltip($tooltip)
                 ->withFrontendModel(InsuranceAmount::class)
                 ->withDefault('0');
