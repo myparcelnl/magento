@@ -132,10 +132,8 @@ class PackageTypeResolver
             }
         }
 
-        // @TODO: let capabilities decide where a digital stamp may go, as they do for the other types.
         if ($digitalStamp
             && $candidates->has(PackageType::DIGITAL_STAMP_NAME)
-            && CountryCodes::CC_NL === $country
             && $this->weight->convertToGrams($weight) <= self::MAXIMUM_DIGITAL_STAMP_WEIGHT
         ) {
             return PackageType::DIGITAL_STAMP_NAME;
