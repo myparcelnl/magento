@@ -14,7 +14,7 @@ namespace MyParcelNL\Magento\Cron;
 use Exception;
 use Magento\Framework\Exception\LocalizedException;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollectionFactory;
-use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\TrackTrace\PpsBarcodeUpdate;
 use MyParcelNL\Magento\Service\TrackTrace\StatusOrderSelection;
 
@@ -27,19 +27,19 @@ class UpdateStatus
 {
     public const ORDER_STATUS_EXPORTED = 'Exported';
 
-    private Config                        $config;
+    private StoredAccount                 $storedAccount;
     private StatusOrderSelection          $orderSelection;
     private PpsBarcodeUpdate              $ppsBarcodeUpdate;
     private MagentoOrderCollectionFactory $orderCollectionFactory;
 
     public function __construct(
-        Config                        $config,
+        StoredAccount                 $storedAccount,
         StatusOrderSelection          $orderSelection,
         PpsBarcodeUpdate              $ppsBarcodeUpdate,
         MagentoOrderCollectionFactory $orderCollectionFactory
     )
     {
-        $this->config                 = $config;
+        $this->storedAccount          = $storedAccount;
         $this->orderSelection         = $orderSelection;
         $this->ppsBarcodeUpdate       = $ppsBarcodeUpdate;
         $this->orderCollectionFactory = $orderCollectionFactory;
@@ -56,8 +56,8 @@ class UpdateStatus
 
         // PPS only acquires barcodes, and drops an order the moment one arrives. The poll below
         // carries a shipment on from there; it selects on the track's own status, so it suits
-        // either export mode.
-        if (Config::EXPORT_MODE_PPS === $this->config->getExportMode()) {
+        // either export mode. It runs when any store's account has order v1.
+        if (in_array(true, $this->storedAccount->orderV1ByStore(), true)) {
             $this->ppsBarcodeUpdate->update($collection);
         }
 
