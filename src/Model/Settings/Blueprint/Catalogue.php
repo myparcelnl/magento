@@ -264,10 +264,10 @@ final class Catalogue
     private static function insuranceFields(string $path, array $zones): array
     {
         $zoneTexts = [
-            'local'   => [InsuranceAmountSetting::LOCAL, 'Insure orders up to', 'This setting applies to domestic shipments only'],
-            'belgium' => [InsuranceAmountSetting::BELGIUM, 'Insure orders up to (BE)', 'A custom be insurance price within a range of possibilities.'],
-            'eu'      => [InsuranceAmountSetting::EU, 'Insure orders up to (EU)', 'A custom eu insurance price within a range of possibilities.'],
-            'row'     => [InsuranceAmountSetting::ROW, 'Insure orders up to (ROW)', 'A custom row insurance price within a range of possibilities.'],
+            'local'   => ['Insure orders up to', 'This setting applies to domestic shipments only'],
+            'belgium' => ['Insure orders up to (BE)', 'A custom be insurance price within a range of possibilities.'],
+            'eu'      => ['Insure orders up to (EU)', 'A custom eu insurance price within a range of possibilities.'],
+            'row'     => ['Insure orders up to (ROW)', 'A custom row insurance price within a range of possibilities.'],
         ];
 
         $fields = [
@@ -278,8 +278,8 @@ final class Catalogue
         ];
 
         foreach ($zones as $zone) {
-            [$amountField, $label, $tooltip] = $zoneTexts[$zone];
-            $fields[]                        = Field::text($path . $amountField, $label)
+            [$label, $tooltip] = $zoneTexts[$zone];
+            $fields[]          = Field::text($path . InsuranceAmountSetting::fieldOf($zone), $label)
                 ->withTooltip($tooltip)
                 ->withFrontendModel(InsuranceAmount::class)
                 ->withDefault('0');

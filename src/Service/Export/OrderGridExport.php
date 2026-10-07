@@ -63,13 +63,10 @@ class OrderGridExport
     /** @throws LocalizedException when some selected orders' accounts have order v1 and others do not */
     private function hasOrderV1(OrderCollection $orders): bool
     {
-        $modes = [];
-
-        foreach (array_unique($orders->getColumnValues('store_id')) as $storeId) {
-            $modes[] = $this->storedAccount->hasOrderV1ForStore((int) $storeId);
-        }
-
-        $modes = array_unique($modes);
+        $modes = array_unique(array_map(
+            fn($storeId): bool => $this->storedAccount->hasOrderV1ForStore((int) $storeId),
+            array_unique($orders->getColumnValues('store_id'))
+        ));
 
         if (1 < count($modes)) {
             throw new LocalizedException(__(self::ERROR_MIXED_ORDER_V1));
