@@ -5,16 +5,15 @@ declare(strict_types=1);
 use MyParcelNL\Magento\Cron\UpdateStatus;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollectionFactory;
-use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\TrackTrace\PpsBarcodeUpdate;
 use MyParcelNL\Magento\Service\TrackTrace\StatusOrderSelection;
 
 /**
- * Runs the cron for a store whose account has order v1, or not.
+ * Runs the cron once.
  *
  * @return string[] the steps the cron took, in order: 'pps', 'load' and 'poll'
  */
-function runCronInMode(bool $orderV1): array
+function runCron(): array
 {
     $steps = new ArrayObject();
 
@@ -30,9 +29,6 @@ function runCronInMode(bool $orderV1): array
     $collectionFactory = Mockery::mock(MagentoOrderCollectionFactory::class);
     // One collection per run.
     $collectionFactory->shouldReceive('create')->once()->andReturn($collection);
-
-    $storedAccount = Mockery::mock(StoredAccount::class);
-    $storedAccount->shouldReceive('orderV1ByStore')->andReturn([1 => $orderV1]);
 
     $orderSelection = Mockery::mock(StatusOrderSelection::class);
     // The ids come from getData(), so the database gives strings.
@@ -50,18 +46,14 @@ function runCronInMode(bool $orderV1): array
         }
     );
 
-    (new UpdateStatus($storedAccount, $orderSelection, $ppsBarcodeUpdate, $collectionFactory))->execute();
+    (new UpdateStatus($orderSelection, $ppsBarcodeUpdate, $collectionFactory))->execute();
 
     return $steps->getArrayCopy();
 }
 
-it('polls shipment statuses without the PPS pass when no account has order v1', function () {
-    expect(runCronInMode(false))->toBe(['load', 'poll']);
-});
-
-it('polls shipment statuses as well when an account has order v1', function () {
-    // PPS acquires barcodes and drops an order the moment it has one, so without this pass a PPS
-    // order's myparcel_status stays at whatever its barcode pass wrote, for good. The PPS pass goes
-    // first: loadRecentOrders() replaces the orders it loaded into the shared collection.
-    expect(runCronInMode(true))->toBe(['pps', 'load', 'poll']);
+it('runs the barcode pass and the status poll on every tick, whatever the accounts export', function () {
+    // An account that moved off order v1 still has PPS orders awaiting a barcode, and a PPS order
+    // needs the poll after its barcode pass, or its myparcel_status stays where that pass left it.
+    // The barcode pass goes first: loadRecentOrders() replaces the orders it loaded into the shared collection.
+    expect(runCron())->toBe(['pps', 'load', 'poll']);
 });
