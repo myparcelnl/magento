@@ -8,18 +8,19 @@ use Magento\Framework\Message\ManagerInterface;
 use Magento\Sales\Model\Order\Shipment;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
 use MyParcelNL\Magento\Model\Shipment\BuiltShipment;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\OrderGridColumns;
 use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
 
 /**
- * Exports a shipment that the New Shipment page creates: label concepts in shipments mode, the
- * entire order in PPS mode. Writes the order's two grid columns after a confirmed PPS export, or
- * after the concepts are created.
+ * Exports a shipment that the New Shipment page creates: the entire order when the order's account
+ * has order v1, label concepts otherwise. Writes the order's two grid columns after a confirmed
+ * order export, or after the concepts are created.
  */
 class NewShipmentExport
 {
-    private Config                 $config;
+    private StoredAccount          $storedAccount;
     private OrderGridColumns       $gridColumns;
     private ShipmentTracks         $shipmentTracks;
     private ShipmentExportService  $exportService;
@@ -27,7 +28,7 @@ class NewShipmentExport
     private ManagerInterface       $messageManager;
 
     public function __construct(
-        Config                 $config,
+        StoredAccount          $storedAccount,
         OrderGridColumns       $gridColumns,
         ShipmentTracks         $shipmentTracks,
         ShipmentExportService  $exportService,
@@ -35,7 +36,7 @@ class NewShipmentExport
         ManagerInterface       $messageManager
     )
     {
-        $this->config         = $config;
+        $this->storedAccount  = $storedAccount;
         $this->gridColumns    = $gridColumns;
         $this->shipmentTracks = $shipmentTracks;
         $this->exportService  = $exportService;
@@ -58,7 +59,7 @@ class NewShipmentExport
 
         // a PPS order needs no label shipment: building one would only call capabilities, and a build
         // error would stop the export
-        if (Config::EXPORT_MODE_PPS === $this->config->getExportMode()) {
+        if ($this->storedAccount->hasOrderV1ForStore((int) $shipment->getStoreId())) {
             $order      = $shipment->getOrder();
             $uuidBefore = $order->getData(Config::FIELD_MYPARCEL_UUID);
 

@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace MyParcelNL\Magento\Service\Export;
 
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Sales\Model\ResourceModel\Order\Collection as OrderCollection;
 use Magento\Sales\Model\ResourceModel\Order\CollectionFactory as OrderCollectionFactory;
 use MyParcelNL\Magento\Model\Sales\MagentoCollection;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\Config;
 
 /**
- * The order grid's export of the selected orders: whole orders in PPS mode, else shipments and concepts.
+ * The order grid's export of the selected orders: whole orders when their accounts have order v1,
+ * else shipments and concepts.
  *
  * The collection's constructor defaults are a mass action's, and OrderShipmentOptions reads a carrier
  * in them as the admin's override of the checkout carrier. So the request options are read before
@@ -19,22 +22,25 @@ use MyParcelNL\Magento\Service\Config;
  */
 class OrderGridExport
 {
-    private Config                 $config;
+    public const ERROR_MIXED_ORDER_V1 = 'This selection has orders of accounts that export the entire order and orders of other accounts. Select one kind of order and try again.';
+
+    private StoredAccount          $storedAccount;
     private OrderCollectionFactory $orderCollectionFactory;
 
-    public function __construct(Config $config, OrderCollectionFactory $orderCollectionFactory)
+    public function __construct(StoredAccount $storedAccount, OrderCollectionFactory $orderCollectionFactory)
     {
-        $this->config                 = $config;
+        $this->storedAccount          = $storedAccount;
         $this->orderCollectionFactory = $orderCollectionFactory;
     }
 
     /**
-     * Export the selected orders: in PPS mode as whole orders, else as shipments with MyParcel concepts.
+     * Export the selected orders: as whole orders when their accounts have order v1, else as shipments
+     * with MyParcel concepts.
      *
      * @param string[] $orderIds
      *
-     * @return bool true when the caller must fetch the labels; false after a PPS export or a concept request
-     * @throws LocalizedException when no selected order has a shipment
+     * @return bool true when the caller must fetch the labels; false after an order v1 export or a concept request
+     * @throws LocalizedException when the selection mixes order v1 accounts and others, or no selected order has a shipment
      */
     public function export(MagentoOrderCollection $collection, array $orderIds): bool
     {
@@ -42,9 +48,12 @@ class OrderGridExport
         $orders->addAttributeToFilter('entity_id', ['in' => $orderIds]);
 
         $collection->setOrderCollection($orders);
+
+        $orderV1 = $this->hasOrderV1($orders);
+
         $collection->setOptionsFromParameters();
 
-        if (Config::EXPORT_MODE_PPS === $this->config->getExportMode()) {
+        if ($orderV1) {
             $collection->setFulfilment();
 
             return false;
@@ -66,5 +75,23 @@ class OrderGridExport
 
         // A concept request makes no labels.
         return Config::REQUEST_TYPE_CONCEPT !== $collection->getOption('request_type');
+    }
+
+    /** @throws LocalizedException when some selected orders' accounts have order v1 and others do not */
+    private function hasOrderV1(OrderCollection $orders): bool
+    {
+        $modes = [];
+
+        foreach (array_unique($orders->getColumnValues('store_id')) as $storeId) {
+            $modes[] = $this->storedAccount->hasOrderV1ForStore((int) $storeId);
+        }
+
+        $modes = array_unique($modes);
+
+        if (1 < count($modes)) {
+            throw new LocalizedException(__(self::ERROR_MIXED_ORDER_V1));
+        }
+
+        return (bool) reset($modes);
     }
 }

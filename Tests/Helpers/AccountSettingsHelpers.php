@@ -7,6 +7,7 @@ use Magento\Framework\App\Config\Storage\WriterInterface;
 use MyParcelNL\Magento\Service\Capabilities\Client;
 use MyParcelNL\Magento\Model\Settings\AccountSettings;
 use MyParcelNL\Magento\Service\AccountSettings\AccountLookup;
+use MyParcelNL\Magento\Service\AccountSettings\AccountFeatures;
 use MyParcelNL\Magento\Service\AccountSettings\ContractDefinitions;
 use MyParcelNL\Magento\Service\AccountSettings\Importer;
 use MyParcelNL\Magento\Service\Config;
@@ -52,6 +53,7 @@ function contractDefinitionsFor(array $rowsByPath, array $scopedValues = []): Co
 function importerFor(
     array            $rowsByPath,
     ?Client          $client = null,
+    ?AccountFeatures $features = null,
     ?LoggerInterface $logger = null,
     ?WriterInterface $configWriter = null
 ): Importer {
@@ -70,7 +72,8 @@ function importerFor(
         $logger ?? Mockery::spy(LoggerInterface::class),
         $client ?? Mockery::spy(Client::class),
         $accountLookup,
-        contractDefinitionsFor($rowsByPath)
+        contractDefinitionsFor($rowsByPath),
+        $features ?? Mockery::mock(AccountFeatures::class, ['forApiKey' => []])
     );
 }
 
@@ -94,7 +97,7 @@ function importedRow(array $rowsByPath, ?Client $client = null, ?LoggerInterface
 {
     $saved = [];
 
-    importerFor($rowsByPath, $client, $logger, createCapturingConfigWriter($saved))->importFor('live-key');
+    importerFor($rowsByPath, $client, null, $logger, createCapturingConfigWriter($saved))->importFor('live-key');
 
     return json_decode($saved[settingsPathFor('live-key')], true);
 }

@@ -23,7 +23,7 @@ use Magento\CatalogInventory\Api\StockRegistryInterface;
 use Magento\Framework\Registry;
 use Magento\Sales\Block\Adminhtml\Items\AbstractItems;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
-use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\NewShipment\FormData;
 use MyParcelNL\Magento\Service\NewShipment\FormDataFactory;
 
@@ -37,7 +37,9 @@ class NewShipment extends AbstractItems
 
     private NewShipmentForm $form;
 
-    private Config $configService;
+    private StoredAccount $storedAccount;
+
+    private int $storeId;
 
     public function __construct(
         Context                     $context,
@@ -45,7 +47,7 @@ class NewShipment extends AbstractItems
         StockConfigurationInterface $stockConfiguration,
         Registry                    $registry,
         FormDataFactory             $formDataFactory,
-        Config                      $configService,
+        StoredAccount               $storedAccount,
         NewShipmentForm             $form
     )
     {
@@ -55,7 +57,8 @@ class NewShipment extends AbstractItems
             'order'          => $order,
             'defaultOptions' => new DefaultOptions($order),
         ]);
-        $this->configService = $configService;
+        $this->storedAccount = $storedAccount;
+        $this->storeId       = (int) $order->getStoreId();
         $this->form          = $form;
 
         parent::__construct($context, $stockRegistry, $stockConfiguration, $registry);
@@ -107,9 +110,9 @@ class NewShipment extends AbstractItems
         return $this->form;
     }
 
-    /** Check whether the export sends whole orders (PPS) instead of shipments. */
-    public function isOrderManagementEnabled(): bool
+    /** Check whether the order's store account sends whole orders (Order v1) instead of shipments. */
+    public function hasOrderV1(): bool
     {
-        return Config::EXPORT_MODE_PPS === $this->configService->getExportMode();
+        return $this->storedAccount->hasOrderV1ForStore($this->storeId);
     }
 }
