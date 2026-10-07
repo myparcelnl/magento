@@ -33,7 +33,7 @@ function ppsShipmentExport(
     $storedAccount ??= Mockery::mock(StoredAccount::class, ['hasOrderV1ForExport' => true]);
 
     $gridColumns = Mockery::mock(OrderGridColumns::class);
-    $gridColumns->shouldReceive('columnsForTracks')->andReturn($columns);
+    $gridColumns->shouldReceive('columnsForOrder')->andReturn($columns);
     $gridColumns->shouldReceive('writeColumns')->andReturnUsing(function (int $orderId, array $values) use (&$written) {
         $written[] = [$orderId, $values];
 
