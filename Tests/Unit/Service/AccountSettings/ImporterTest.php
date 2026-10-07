@@ -2,7 +2,14 @@
 
 declare(strict_types=1);
 
+use Magento\Framework\App\Config\Storage\WriterInterface;
 use MyParcelNL\Magento\Service\Capabilities\Client;
+use MyParcelNL\Magento\Service\AccountSettings\AccountFeatures;
+use MyParcelNL\Magento\Service\AccountSettings\Importer;
+use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Sdk\Model\Account\Account;
+use MyParcelNL\Sdk\Model\Account\Shop;
+use MyParcelNL\Sdk\Support\Collection;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -128,10 +135,27 @@ it('keeps insurance bounds verbatim on the way into storage', function () {
     expect($definitions[0]['options']['insurance']['max']['amount'])->toBe(500000);
 });
 
-it('stores shop, account and contract definitions and nothing else', function () {
+it('fetches the account features from whoami', function () {
+    $features = Mockery::mock(AccountFeatures::class);
+    $features->shouldReceive('forApiKey')->once()->with('live-key')->andReturn(['LEGACY_ORDER_MANAGEMENT']);
+
+    expect(invokePrivateMethod(importerFor([], null, $features), 'fetchFeatures', ['live-key']))
+        ->toBe(['LEGACY_ORDER_MANAGEMENT']);
+});
+
+it('answers no features rather than failing the import when whoami fails', function () {
+    $logger = Mockery::mock(LoggerInterface::class);
+    $logger->shouldReceive('warning')->once();
+    $features = Mockery::mock(AccountFeatures::class);
+    $features->shouldReceive('forApiKey')->andThrow(new RuntimeException('iam unavailable'));
+
+    expect(invokePrivateMethod(importerFor([], null, $features, $logger), 'fetchFeatures', ['live-key']))->toBeNull();
+});
+
+it('stores shop, account, contract definitions and features and nothing else', function () {
     $stored = importedRow([], importerClientAnswering([contractDefinitionItem()]));
 
-    expect(array_keys($stored))->toBe(['shop', 'account', 'contract_definitions'])
+    expect(array_keys($stored))->toBe(['shop', 'account', 'contract_definitions', 'features'])
         ->and($stored['shop'])->toBe(['id' => 42, 'name' => 'Test Shop'])
         ->and($stored['account']['id'])->toBe(7)
         ->and($stored['contract_definitions'][0]['carrier'])->toBe('POSTNL');
@@ -142,15 +166,29 @@ it('reports whether the import changed the stored row', function () {
     $saved  = [];
     $writer = createCapturingConfigWriter($saved);
 
-    $first  = importerFor([], $client, null, $writer)->importFor('live-key');
+    $first  = importerFor([], $client, null, null, $writer)->importFor('live-key');
     $stored = $saved;
-    $second = importerFor($stored, $client, null, $writer)->importFor('live-key');
+    $second = importerFor($stored, $client, null, null, $writer)->importFor('live-key');
 
     // Only the shop name differs from what the account answers now. A JSON round trip would change
     // more than that: an empty object comes back as an array.
     $path    = settingsPathFor('live-key');
     $renamed = str_replace('"Test Shop"', '"Old Shop"', $stored[$path]);
-    $third   = importerFor([$path => $renamed], $client, null, $writer)->importFor('live-key');
+    $third   = importerFor([$path => $renamed], $client, null, null, $writer)->importFor('live-key');
 
     expect([$first, $second, $third])->toBe([true, false, true]);
+it('stores the features beside the account when whoami answered', function () {
+    $settings = new Collection([
+        'shop'                 => new Shop(['id' => 42, 'name' => 'Test Shop']),
+        'account'              => new Account([
+            'id'               => 7,
+            'proposition_id'   => 1,
+            'shops'            => [['id' => 42, 'name' => 'Test Shop']],
+            'general_settings' => [],
+        ]),
+        'contract_definitions' => [],
+        'features'             => ['ORDER_MANAGEMENT'],
+    ]);
+
+    expect(invokePrivateMethod(importerFor([]), 'createArray', [$settings])['features'])->toBe(['ORDER_MANAGEMENT']);
 });

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Magento\Framework\Message\ManagerInterface;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
 use MyParcelNL\Magento\Model\Shipment\BuiltShipment;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Export\ExportReport;
 use MyParcelNL\Magento\Service\Export\NewShipmentExport;
@@ -19,15 +20,15 @@ use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
 // reload of the order puts it on a copy, and the later save writes myparcel_uuid back to null.
 
 /**
- * The service in PPS mode, with the grid writes recorded. Only the config and the grid columns
- * answer, so a label build in PPS mode fails the test.
+ * The service for an account with order v1, with the grid writes recorded. Only the stored account
+ * and the grid columns answer, so a label build for a PPS export fails the test.
  *
  * @param array<string,string> $columns what the tracks add up to
  */
 function ppsShipmentExport(array &$written, array $columns = ['track_status' => '', 'track_number' => '']): NewShipmentExport
 {
-    $config = Mockery::mock(Config::class);
-    $config->shouldReceive('getExportMode')->andReturn(Config::EXPORT_MODE_PPS);
+    $storedAccount = Mockery::mock(StoredAccount::class);
+    $storedAccount->shouldReceive('hasOrderV1ForStore')->andReturn(true);
 
     $gridColumns = Mockery::mock(OrderGridColumns::class);
     $gridColumns->shouldReceive('columnsForTracks')->andReturn($columns);
@@ -38,7 +39,7 @@ function ppsShipmentExport(array &$written, array $columns = ['track_status' => 
     });
 
     return new NewShipmentExport(
-        $config,
+        $storedAccount,
         $gridColumns,
         Mockery::mock(ShipmentTracks::class),
         Mockery::mock(ShipmentExportService::class),
@@ -138,8 +139,8 @@ function labelExportRun(array $options, array $columns = ['track_status' => '', 
     };
     $consignmentIdOf = new SplObjectStorage();
 
-    $config = Mockery::mock(Config::class);
-    $config->shouldReceive('getExportMode')->andReturn(Config::EXPORT_MODE_SHIPMENTS);
+    $storedAccount = Mockery::mock(StoredAccount::class);
+    $storedAccount->shouldReceive('hasOrderV1ForStore')->andReturn(false);
 
     $gridColumns = Mockery::mock(OrderGridColumns::class);
     $gridColumns->shouldReceive('columnsForTracks')->andReturn($columns);
@@ -231,7 +232,7 @@ function labelExportRun(array $options, array $columns = ['track_status' => '', 
     });
 
     (new NewShipmentExport(
-        $config,
+        $storedAccount,
         $gridColumns,
         $shipmentTracks,
         $exportService,
