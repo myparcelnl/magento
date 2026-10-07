@@ -135,13 +135,12 @@ class NewShipmentExport
      */
     private function writeGridColumns(Shipment $shipment, bool $exported): void
     {
-        $columns = $this->gridColumns->columnsForTracks($shipment->getTracksCollection());
+        $order   = $shipment->getOrder();
+        $columns = $this->gridColumns->columnsForOrder((int) $order->getEntityId(), $shipment->getTracksCollection());
 
         if ($exported) {
             $columns[Config::FIELD_TRACK_STATUS] = Config::ORDER_STATUS_EXPORTED;
         }
-
-        $order = $shipment->getOrder();
 
         // Keep this instance in step with the column write, as Magento saves it again after the
         // NewShipment observer. An empty value is left out, as writeColumns() never blanks a column

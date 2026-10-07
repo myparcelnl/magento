@@ -34,7 +34,7 @@ function ppsShipmentExport(
     $storedAccount ??= Mockery::mock(StoredAccount::class, ['hasOrderV1ForExport' => true]);
 
     $gridColumns = Mockery::mock(OrderGridColumns::class);
-    $gridColumns->shouldReceive('columnsForTracks')->andReturn($columns);
+    $gridColumns->shouldReceive('columnsForOrder')->andReturn($columns);
     $gridColumns->shouldReceive('writeColumns')->andReturnUsing(function (int $orderId, array $values) use (&$written) {
         $written[] = [$orderId, $values];
 
@@ -146,7 +146,7 @@ function labelExportRun(array $options, array $columns = ['track_status' => '', 
     $storedAccount->shouldReceive('hasOrderV1ForExport')->andReturn(false);
 
     $gridColumns = Mockery::mock(OrderGridColumns::class);
-    $gridColumns->shouldReceive('columnsForTracks')->andReturn($columns);
+    $gridColumns->shouldReceive('columnsForOrder')->andReturn($columns);
     $gridColumns->shouldReceive('writeColumns')->andReturnUsing(static function (int $orderId, array $values) use ($did) {
         $did->written[] = [$orderId, $values];
 
