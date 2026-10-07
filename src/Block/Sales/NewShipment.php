@@ -25,8 +25,8 @@ use Magento\Framework\Registry;
 use Magento\Sales\Block\Adminhtml\Items\AbstractItems;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use MyParcelNL\Magento\Service\AccountSettings\ContractDefinitions;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
-use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\DigitalStampWeight;
 use MyParcelNL\Magento\Service\NewShipment\FormData;
 use MyParcelNL\Magento\Service\Weight;
@@ -41,7 +41,9 @@ class NewShipment extends AbstractItems
 
     private NewShipmentForm $form;
 
-    private Config $configService;
+    private StoredAccount $storedAccount;
+
+    private int $storeId;
 
     public function __construct(
         Context                     $context,
@@ -64,7 +66,8 @@ class NewShipment extends AbstractItems
             new DefaultOptions($order),
             $contractDefinitions
         );
-        $this->configService = $objectManager->get(Config::class);
+        $this->storedAccount = $objectManager->get(StoredAccount::class);
+        $this->storeId       = (int) $order->getStoreId();
         $this->form          = new NewShipmentForm();
 
         parent::__construct($context, $stockRegistry, $stockConfiguration, $registry);
@@ -107,8 +110,8 @@ class NewShipment extends AbstractItems
         return $this->form;
     }
 
-    public function isOrderManagementEnabled(): bool
+    public function hasOrderV1(): bool
     {
-        return Config::EXPORT_MODE_PPS === $this->configService->getExportMode();
+        return $this->storedAccount->hasOrderV1ForStore($this->storeId);
     }
 }
