@@ -92,7 +92,8 @@ All deliberate. A reader who finds them should treat them as decisions, not omis
    insurance, insurance requires signature and only recipient, and receipt code excludes both. So
    `ShipmentOptionsResolver` adds each missing companion one level deep, and never one that an
    option already on excludes. For `excludes`, the module ranks where each value came from
-   (`OptionSource`): product, then posted, then checkout, then configuration. The stronger source
+   (`OptionSource`): product, then the merchant (the options modal or the POST), then checkout, then
+   configuration. The stronger source
    wins, so the outcome does not depend on the order of options in the code. On an equal source
    both options stay and the API refuses the shipment, so an 18+ order never loses its age check
    without a message. Each change is logged with the order.
