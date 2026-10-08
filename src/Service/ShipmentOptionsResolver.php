@@ -389,7 +389,7 @@ class ShipmentOptionsResolver
     private function getDecidingSource(string $option): int
     {
         if (isset($this->options[$option])) {
-            return OptionSource::POSTED;
+            return OptionSource::MERCHANT;
         }
 
         if (ShipmentOption::isAmount($option)) {
