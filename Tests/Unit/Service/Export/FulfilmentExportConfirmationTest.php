@@ -80,19 +80,18 @@ it('marks the other orders exported and names the one whose save failed', functi
         ]);
 });
 
-it('builds every order with the options that the chunk was given', function () {
-    $did     = new class { public array $errors = []; public array $warnings = []; public array $rows = []; };
-    $options = ['package_type' => 'mailbox', 'label_amount' => 2];
+it('names an order that fails to build and sends no request for an empty chunk', function () {
+    $did = new class { public array $errors = []; public array $warnings = []; public array $rows = []; };
 
     [$export, $magentoOrders] = createPpsExport(['100000001'], $did, static function (): void {
     });
 
     // The only order fails to build, so the chunk is empty and no request goes out.
     $builder = Mockery::mock(FulfilmentOrderBuilder::class);
-    $builder->shouldReceive('build')->once()->with($magentoOrders[0], $options)
+    $builder->shouldReceive('build')->once()->with($magentoOrders[0])
         ->andThrow(new RuntimeException('stopped before the request'));
 
-    $export->exportChunk($builder, $magentoOrders, $options);
+    $export->exportChunk($builder, $magentoOrders);
 
     expect($did->errors)->toBe(['100000001: stopped before the request'])
         ->and($did->rows)->toBe(['100000001' => 'stopped before the request']);

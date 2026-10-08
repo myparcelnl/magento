@@ -197,11 +197,11 @@ function runPpsChunk(
     $builder = Mockery::mock(FulfilmentOrderBuilder::class);
 
     foreach ($magentoOrders as $order) {
-        $builder->shouldReceive('build')->with($order, Mockery::any())
+        $builder->shouldReceive('build')->with($order)
             ->andReturn($builtByIncrementId[$order->getIncrementId()]);
     }
 
-    $export->exportChunk($builder, $magentoOrders, []);
+    $export->exportChunk($builder, $magentoOrders);
 
     return [
         'errors'   => $did->errors,

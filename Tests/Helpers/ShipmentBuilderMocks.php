@@ -32,9 +32,11 @@ use Psr\Log\LoggerInterface;
  * An OrderShipmentOptions for an order to $countryId with $stored as its delivery options column,
  * through its constructor. The real resolver runs over $configValues, and over $capabilities as the
  * answer to every capabilities request; without them it falls open.
+ *
+ * @param array<string,mixed> $chosen the options the order holds on, as DefaultOptions answers them
  */
 function createOrderShipmentOptions(
-    array          $options,
+    array          $chosen,
     ?array         $stored,
     DefaultOptions $defaultOptions,
     array          $configValues = [],
@@ -42,8 +44,11 @@ function createOrderShipmentOptions(
     ?CapabilitySet $capabilities = null
 ): OrderShipmentOptions {
     $defaultOptions->shouldReceive('getCarrierName')->andReturn('postnl')->byDefault();
-    $defaultOptions->shouldReceive('hasOptionSet')->andReturn(false)->byDefault();
+    $defaultOptions->shouldReceive('hasOptionSet')->andReturnUsing(
+        static fn(string $option): bool => (bool) ($chosen[$option] ?? false)
+    )->byDefault();
     $defaultOptions->shouldReceive('hasDefaultOption')->andReturn(false)->byDefault();
+    $defaultOptions->shouldReceive('getSourceOf')->andReturn(null)->byDefault();
     $defaultOptions->shouldReceive('getDefaultInsurance')->andReturn(0)->byDefault();
 
     $objectManager = Mockery::mock(ObjectManagerInterface::class);
@@ -65,7 +70,7 @@ function createOrderShipmentOptions(
     // The resolver logs what it cannot resolve, such as the insurance range without capabilities.
     mockLoggerFacade()->shouldReceive('notice')->byDefault();
 
-    return new OrderShipmentOptions($objectManager, $order, $options, $defaultOptions);
+    return new OrderShipmentOptions($objectManager, $order, $defaultOptions);
 }
 
 /**

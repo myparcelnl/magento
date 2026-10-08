@@ -166,7 +166,7 @@ class MagentoOrderCollection extends MagentoCollection
 
         foreach ($this->ordersByApiKey() as $magentoOrders) {
             foreach (array_chunk($magentoOrders, $chunkSize) as $chunk) {
-                $this->fulfilmentExport->exportChunk($builder, $chunk, $this->options);
+                $this->fulfilmentExport->exportChunk($builder, $chunk);
             }
         }
 

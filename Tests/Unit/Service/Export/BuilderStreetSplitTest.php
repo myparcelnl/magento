@@ -40,7 +40,7 @@ it('splits a Belgian street by the home country of the account, in a shipment', 
     $config   = createExportConfig('test-api-key', null, ['print/weight_indication' => 'gram']);
 
     $recipient = (new ShipmentBuilder(mockExportObjectManager($config, $homeCountry), $order))
-        ->build($track, ['carrier' => CarrierPostNL::NAME, 'insurance' => 0], 1)
+        ->build($track, 1)
         ->getShipment()
         ->getRecipient();
 
