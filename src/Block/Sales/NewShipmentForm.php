@@ -10,7 +10,7 @@ use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
  * Human labels for new_shipment.phtml.
  *
  * Which carriers, package types and options the form offers comes from
- * {@see \MyParcelNL\Magento\Service\NewShipment\FormData}.
+ * {@see \MyParcelNL\Magento\ViewModel\ShipmentOptionsForm}.
  */
 class NewShipmentForm
 {

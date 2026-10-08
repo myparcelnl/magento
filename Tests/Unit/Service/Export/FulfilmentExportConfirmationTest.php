@@ -25,6 +25,7 @@ it('tells the admin that a chunk MyParcel did not answer may have been created',
     expect($run['exported'])->toBe([])
         ->and($run['errors'])->toHaveCount(1)
         ->and($run['errors'][0])->toContain('MyParcel did not confirm these orders, so it is unknown whether it created them: 100000001, 100000002.')
+        ->and($run['rows'])->toBe(['100000001' => $run['errors'][0], '100000002' => $run['errors'][0]])
         ->and($run['errors'][0])->toContain('Operation timed out');
 });
 
@@ -37,7 +38,8 @@ it('does not mark an order exported when the answer leaves it out', function () 
 
     expect($run['exported'])->toBe([])
         ->and($run['errors'])->toHaveCount(1)
-        ->and($run['errors'][0])->toContain('MyParcel did not confirm these orders, so it is unknown whether it created them: 100000001, 100000002.');
+        ->and($run['errors'][0])->toContain('MyParcel did not confirm these orders, so it is unknown whether it created them: 100000001, 100000002.')
+        ->and($run['rows'])->toBe(['100000001' => $run['errors'][0], '100000002' => $run['errors'][0]]);
 });
 
 it('marks only the orders the answer confirms, and names the others', function () {
@@ -78,7 +80,7 @@ it('marks the other orders exported and names the one whose save failed', functi
 });
 
 it('builds every order with the options that the chunk was given', function () {
-    $did     = new class { public array $errors = []; public array $warnings = []; };
+    $did     = new class { public array $errors = []; public array $warnings = []; public array $rows = []; };
     $options = ['package_type' => 'mailbox', 'label_amount' => 2];
 
     [$export, $magentoOrders] = createPpsExport(['100000001'], $did, static function (): void {

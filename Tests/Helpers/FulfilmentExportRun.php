@@ -6,6 +6,7 @@ use Magento\Framework\Message\ManagerInterface;
 use Magento\Sales\Model\Order;
 use Magento\Sales\Model\ResourceModel\Order as OrderResource;
 use Magento\Sales\Model\ResourceModel\Order\Status\History\CollectionFactory as OrderStatusHistoryCollectionFactory;
+use MyParcelNL\Magento\Service\Export\ExportErrorRecorder;
 use MyParcelNL\Magento\Service\Export\FulfilmentExport;
 use MyParcelNL\Magento\Service\Export\FulfilmentOrderBuilder;
 use MyParcelNL\Magento\Service\UserAgent;
@@ -75,7 +76,7 @@ function createHistoryRows(array $rows): object
 
 /**
  * Create a FulfilmentExport and one Magento order per increment id (entity id 11, 12, ...). Order saves
- * go to $save; errors and warnings land in $did->errors and $did->warnings.
+ * go to $save; errors and warnings land in $did->errors and $did->warnings, export errors in $did->rows.
  *
  * @param string[] $incrementIds
  *
@@ -100,6 +101,13 @@ function createPpsExport(array $incrementIds, object $did, callable $save, ?obje
     $historyFactory = Mockery::mock(OrderStatusHistoryCollectionFactory::class);
     $historyFactory->shouldReceive('create')->andReturn($history ?? createHistoryRows([]));
 
+    $errorRecorder = Mockery::mock(ExportErrorRecorder::class);
+    $errorRecorder->shouldReceive('write')->andReturnUsing(
+        static function (Order $order, ?string $error) use ($did): void {
+            $did->rows[$order->getIncrementId()] = $error;
+        }
+    );
+
     $magentoOrders = [];
 
     foreach (array_values($incrementIds) as $index => $incrementId) {
@@ -112,7 +120,7 @@ function createPpsExport(array $incrementIds, object $did, callable $save, ?obje
         $magentoOrders[] = $order;
     }
 
-    $export = new FulfilmentExport($userAgent, $messageManager, $orderResource, $historyFactory);
+    $export = new FulfilmentExport($userAgent, $messageManager, $orderResource, $historyFactory, $errorRecorder);
 
     return [$export, $magentoOrders];
 }
@@ -124,7 +132,7 @@ function createPpsExport(array $incrementIds, object $did, callable $save, ?obje
  * @param array{response?: string, code?: int, timeout?: string} $answer
  * @param array{response: string, code: int}|null                $noteAnswer
  *
- * @return array{errors: string[], warnings: string[], exported: string[], sent: array<string, string[]>, headers: array<string, array<string, string>[]>}
+ * @return array{errors: string[], warnings: string[], exported: string[], sent: array<string, string[]>, headers: array<string, array<string, string>[]>, rows: array<string, string|null>}
  */
 function runPpsChunk(
     array    $builtByIncrementId,
@@ -140,6 +148,7 @@ function runPpsChunk(
         public array $exported = [];
         public array $sent     = [];
         public array $headers  = [];
+        public array $rows     = [];
     };
 
     MyParcelRequest::setCurlFactory(static function () use ($answer, $noteAnswer, $did): MyParcelCurl {
@@ -194,5 +203,12 @@ function runPpsChunk(
 
     $export->exportChunk($builder, $magentoOrders, []);
 
-    return ['errors' => $did->errors, 'warnings' => $did->warnings, 'exported' => $did->exported, 'sent' => $did->sent, 'headers' => $did->headers];
+    return [
+        'errors'   => $did->errors,
+        'warnings' => $did->warnings,
+        'exported' => $did->exported,
+        'sent'     => $did->sent,
+        'headers'  => $did->headers,
+        'rows'     => $did->rows,
+    ];
 }
