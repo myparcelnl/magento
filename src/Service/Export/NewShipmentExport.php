@@ -8,6 +8,7 @@ use Magento\Framework\Message\ManagerInterface;
 use Magento\Sales\Model\Order\Shipment;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
 use MyParcelNL\Magento\Model\Shipment\BuiltShipment;
+use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\OrderGridColumns;
@@ -26,6 +27,7 @@ class NewShipmentExport
     private ShipmentExportService  $exportService;
     private ShipmentBuilderFactory $builderFactory;
     private ManagerInterface       $messageManager;
+    private ExportErrorRecorder    $errorRecorder;
 
     public function __construct(
         StoredAccount          $storedAccount,
@@ -33,7 +35,8 @@ class NewShipmentExport
         ShipmentTracks         $shipmentTracks,
         ShipmentExportService  $exportService,
         ShipmentBuilderFactory $builderFactory,
-        ManagerInterface       $messageManager
+        ManagerInterface       $messageManager,
+        ExportErrorRecorder    $errorRecorder
     )
     {
         $this->storedAccount  = $storedAccount;
@@ -42,6 +45,7 @@ class NewShipmentExport
         $this->exportService  = $exportService;
         $this->builderFactory = $builderFactory;
         $this->messageManager = $messageManager;
+        $this->errorRecorder  = $errorRecorder;
     }
 
     /**
@@ -55,10 +59,6 @@ class NewShipmentExport
         $orderV1 = $this->storedAccount->hasOrderV1ForExport((int) $shipment->getStoreId());
 
         $options = $collection->setOptionsFromParameters()->getOptions();
-
-        if (isset($options['carrier']) && false === $options['carrier']) {
-            unset($options['carrier']);
-        }
 
         // a PPS order needs no label shipment: building one would only call capabilities, and a build
         // error would stop the export
@@ -76,7 +76,7 @@ class NewShipmentExport
             return;
         }
 
-        $amount  = (int) ($options['label_amount'] ?? Config::DEFAULT_LABEL_AMOUNT);
+        $amount  = (new DefaultOptions($shipment->getOrder()))->getLabelAmount();
         $builder = $this->builderFactory->create(['order' => $shipment->getOrder()]);
 
         /** @var BuiltShipment[] $builtShipments */
@@ -93,6 +93,7 @@ class NewShipmentExport
                 $this->messageManager->addErrorMessage(
                     sprintf('%s: %s', $shipment->getOrder()->getIncrementId(), $exception->getMessage())
                 );
+                $this->errorRecorder->write($shipment->getOrder(), $exception->getMessage());
 
                 return;
             }
@@ -115,6 +116,8 @@ class NewShipmentExport
         foreach ($report->failureMessages() as $message) {
             $this->messageManager->addErrorMessage($message);
         }
+
+        $this->errorRecorder->record($report, $builtShipments);
 
         // Each built shipment carries its own track, so nothing is paired by position.
         foreach ($builtShipments as $built) {

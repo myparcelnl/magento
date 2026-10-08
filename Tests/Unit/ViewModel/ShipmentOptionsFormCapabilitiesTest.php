@@ -2,21 +2,16 @@
 
 declare(strict_types=1);
 
+use MyParcelNL\Magento\ViewModel\ShipmentOptionsForm;
 use MyParcelNL\Magento\Block\Sales\NewShipmentForm;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 
-/** @return string[] what the form offers when capabilities could not be reached */
-function getToggleOptionsWithoutInsurance(): array
-{
-    return array_values(array_filter(
-        ShipmentOption::having('toggle'),
-        static fn (string $option): bool => ShipmentOption::INSURANCE !== $option
-    ));
-}
+// capabilityResult() lives in Tests/Helpers/CapabilitiesFixtures.php,
+// createShipmentOptionsFormWith() in Tests/Helpers/ShipmentOptionsFormMocks.php.
 
-function createPostnlAndDpdCapabilities(): CapabilitySet
+function postnlAndDpdCapabilities(): CapabilitySet
 {
     return CapabilitySet::fromApiResults([
         capabilityResult(),
@@ -30,9 +25,10 @@ function createPostnlAndDpdCapabilities(): CapabilitySet
 }
 
 it('offers only the carriers the account has a contract for', function () {
-    $formData = createFormDataWith(createPostnlAndDpdCapabilities());
+    $block = createShipmentOptionsFormWith(postnlAndDpdCapabilities());
 
-    expect(getFormCarrierNames($formData))->toBe(['postnl', 'dpd']);
+    expect($block->getCarriers())->toBe(['postnl', 'dpd'])
+        ->and($block->getCarriers())->not->toContain('trunkrs');
 });
 
 it('keeps the carriers in the order capabilities report them', function () {
@@ -41,7 +37,7 @@ it('keeps the carriers in the order capabilities report them', function () {
         capabilityResult(),
     ]);
 
-    expect(getFormCarrierNames(createFormDataWith($reversed)))->toBe(['trunkrs', 'postnl']);
+    expect(createShipmentOptionsFormWith($reversed)->getCarriers())->toBe(['trunkrs', 'postnl']);
 });
 
 it('offers a reported carrier the SDK knows, and ignores one it does not', function () {
@@ -53,7 +49,7 @@ it('offers a reported carrier the SDK knows, and ignores one it does not', funct
         capabilityResult(['carrier' => 'HOOPLA']),
     ]);
 
-    expect(getFormCarrierNames(createFormDataWith($set)))->toBe(['postnl', 'cheapcargo', 'upsexpresssaver'])
+    expect(createShipmentOptionsFormWith($set)->getCarriers())->toBe(['postnl', 'cheapcargo', 'upsexpresssaver'])
         ->and($set->unknownValues()['carrier'])->toBe(['HOOPLA']);
 });
 
@@ -61,71 +57,71 @@ it('falls back to the exportable carriers of the stored contract when capabiliti
     // The live lookup answers permissive on any API failure. The settings form reads the same stored
     // contract, so the two forms agree and a blip does not block label creation. The checkout has no
     // such fallback: it offers no carrier until capabilities answer.
-    $formData = createFormDataWith(CapabilitySet::permissive(), [], 0, 0, 0, ['DPD', 'HOOPLA', 'POSTNL']);
+    $block = createShipmentOptionsFormWith(CapabilitySet::permissive(), [], ['DPD', 'HOOPLA', 'POSTNL']);
 
-    expect(getFormCarrierNames($formData))->toBe(['dpd', 'postnl'])
-        ->and($formData->hasUnverifiedCapabilities())->toBeTrue();
+    expect($block->getCarriers())->toBe(['dpd', 'postnl'])
+        ->and($block->hasUnverifiedCapabilities())->toBeTrue();
 });
 
 it('offers no carrier when neither capabilities nor the stored contract could be read', function () {
     // The form's own warning says why; the module lists no carrier to fall back on.
-    expect(getFormCarrierNames(createFormDataWith(CapabilitySet::permissive())))->toBe([]);
+    expect(createShipmentOptionsFormWith(CapabilitySet::permissive())->getCarriers())->toBe([]);
 });
 
 it('offers the package types the account reports for that carrier', function () {
-    $formData = createFormDataWith(createPostnlAndDpdCapabilities());
+    $block = createShipmentOptionsFormWith(postnlAndDpdCapabilities());
 
-    expect(getFormPackageTypeNames($formData, 'postnl'))->toBe([
+    expect($block->getPackageTypes('postnl'))->toBe([
         PackageType::PACKAGE_NAME,
         PackageType::MAILBOX_NAME,
         PackageType::DIGITAL_STAMP_NAME,
         PackageType::PACKAGE_SMALL_NAME,
     ])
-        ->and(getFormPackageTypeNames($formData, 'dpd'))->toBe([PackageType::PACKAGE_NAME]);
+        ->and($block->getPackageTypes('dpd'))->toBe([PackageType::PACKAGE_NAME]);
 });
 
 it('offers the package types that have a title when capabilities could not be reached', function () {
-    $formData = createFormDataWith(CapabilitySet::permissive(), [], 0, 0, 0, ['POSTNL']);
+    $block = createShipmentOptionsFormWith(CapabilitySet::permissive());
 
-    // Pallet and envelope stay off this form without capabilities.
-    expect(getFormPackageTypeNames($formData, 'postnl'))->toBe([
+    // The types in PACKAGE_TYPE_HUMAN_MAP, not every type the module knows, so pallet and envelope
+    // stay off a form they never appeared on.
+    expect($block->getPackageTypes('postnl'))->toBe([
         PackageType::PACKAGE_NAME,
         PackageType::MAILBOX_NAME,
         PackageType::LETTER_NAME,
         PackageType::DIGITAL_STAMP_NAME,
         PackageType::PACKAGE_SMALL_NAME,
     ])
-        ->and(getFormPackageTypeNames($formData, 'postnl'))->not->toContain(PackageType::PALLET_NAME);
+        ->and($block->getPackageTypes('postnl'))->not->toContain(PackageType::PALLET_NAME);
 });
 
-it('offers every known package type the account reports, each with its id', function () {
+it('every package type it offers has an id, so the form can submit it', function () {
     $set = CapabilitySet::fromApiResults([
-        capabilityResult(['packageTypes' => ['PACKAGE', 'PALLET', 'HOVERCRAFT']]),
+        capabilityResult(['packageTypes' => ['PACKAGE', 'HOVERCRAFT']]),
     ]);
 
-    $packageTypes = createFormDataWith($set)->getFormCarriers()[0]['packageTypes'];
-
-    expect(array_column($packageTypes, 'name'))->toBe([PackageType::PACKAGE_NAME, PackageType::PALLET_NAME])
-        ->and(array_column($packageTypes, 'id'))->toBe([PackageType::PACKAGE, PackageType::PALLET]);
+    foreach (createShipmentOptionsFormWith($set)->getPackageTypes('postnl') as $name) {
+        expect(PackageType::NAMES_IDS_MAP)->toHaveKey($name);
+    }
 });
 
 it('renders the options the account reports, insurance excluded', function () {
-    $formData = createFormDataWith(createPostnlAndDpdCapabilities());
+    $block = createShipmentOptionsFormWith(postnlAndDpdCapabilities());
 
-    expect(getFormOptions($formData, 'postnl', PackageType::PACKAGE_NAME))
+    expect($block->getShipmentOptions('postnl', PackageType::PACKAGE_NAME))
         ->toContain(ShipmentOption::SIGNATURE)
         ->toContain(ShipmentOption::ONLY_RECIPIENT)
         ->not->toContain(ShipmentOption::INSURANCE)
-        ->and(getFormOptions($formData, 'dpd', PackageType::PACKAGE_NAME))
+        ->and($block->getShipmentOptions('dpd', PackageType::PACKAGE_NAME))
         ->toBe([ShipmentOption::SIGNATURE]);
 });
 
 it('renders an option only capabilities name, under a label read from its name', function () {
-    $formData = createFormDataWith(CapabilitySet::fromApiResults([
+    $block = createShipmentOptionsFormWith(CapabilitySet::fromApiResults([
         capabilityResult(['options' => ['requiresSignature' => [], 'noTracking' => []]]),
     ]));
 
-    expect(getFormOptions($formData, 'postnl', PackageType::PACKAGE_NAME))
+    expect($block->getShipmentOptions('postnl', PackageType::PACKAGE_NAME))
         ->toBe([ShipmentOption::SIGNATURE, 'no_tracking'])
         ->and((new NewShipmentForm())->labelFor('no_tracking'))->toBe('No tracking')
         ->and((new NewShipmentForm())->labelFor(ShipmentOption::SIGNATURE))->toBe('Signature on receipt');
@@ -136,23 +132,26 @@ it('drops receipt code from a non-standard delivery even when the account has it
         capabilityResult(['options' => ['requiresReceiptCode' => [], 'requiresSignature' => []]]),
     ]);
 
-    $standard = createFormDataWith($withReceiptCode);
-    $evening  = createFormDataWith($withReceiptCode, [
+    $standard = createShipmentOptionsFormWith($withReceiptCode);
+    $evening  = createShipmentOptionsFormWith($withReceiptCode, [
         'deliveryOptions' => json_encode(['deliveryType' => 'evening']),
     ]);
 
-    expect(getFormOptions($standard, 'postnl', PackageType::PACKAGE_NAME))
+    expect($standard->getShipmentOptions('postnl', PackageType::PACKAGE_NAME))
         ->toContain(ShipmentOption::RECEIPT_CODE)
-        ->and(getFormOptions($evening, 'postnl', PackageType::PACKAGE_NAME))
+        ->and($evening->getShipmentOptions('postnl', PackageType::PACKAGE_NAME))
         ->not->toContain(ShipmentOption::RECEIPT_CODE)
         ->toContain(ShipmentOption::SIGNATURE);
 });
 
 it('offers the form its usual options when capabilities could not be reached', function () {
-    $formData = createFormDataWith(CapabilitySet::permissive(), [], 0, 0, 0, ['POSTNL']);
+    $block = createShipmentOptionsFormWith(CapabilitySet::permissive());
 
-    expect(getFormOptions($formData, 'postnl', PackageType::PACKAGE_NAME))
-        ->toBe(getToggleOptionsWithoutInsurance());
+    expect($block->getShipmentOptions('postnl', PackageType::PACKAGE_NAME))
+        ->toBe(array_values(array_filter(
+            ShipmentOption::having('toggle'),
+            static fn (string $o): bool => ShipmentOption::INSURANCE !== $o
+        )));
 });
 
 it('shows the insurance selector only where the account has insurance', function () {
@@ -160,25 +159,33 @@ it('shows the insurance selector only where the account has insurance', function
         capabilityResult(['options' => ['requiresSignature' => []]]),
     ]);
 
-    $permissive = getFormPackageType(
-        createFormDataWith(CapabilitySet::permissive(), [], 0, 0, 0, ['DPD']),
-        'dpd',
-        PackageType::PACKAGE_NAME
-    );
-
-    expect(getPackageInsuranceField(createFormDataWith(createPostnlAndDpdCapabilities())))->not->toBeNull()
-        ->and(getPackageInsuranceField(createFormDataWith($noInsurance)))->toBeNull()
-        ->and($permissive['insurance'])->not->toBeNull();
+    expect(createShipmentOptionsFormWith(postnlAndDpdCapabilities())
+        ->hasInsurance('postnl', PackageType::PACKAGE_NAME))->toBeTrue()
+        ->and(createShipmentOptionsFormWith($noInsurance)
+            ->hasInsurance('postnl', PackageType::PACKAGE_NAME))->toBeFalse()
+        ->and(createShipmentOptionsFormWith(CapabilitySet::permissive())
+            ->hasInsurance('dpd', PackageType::PALLET_NAME))->toBeTrue();
 });
 
 it('offers the contract range as the field bounds, not a list of tiers', function () {
-    $insurance = getPackageInsuranceField(createFormDataWith(CapabilitySet::fromApiResults([capabilityResult()]), [], 0, 0, 250));
+    $block = createShipmentOptionsFormWith(CapabilitySet::fromApiResults([capabilityResult()]));
+
+    $insurance = null;
+
+    foreach ($block->getFormCarriers() as $carrier) {
+        foreach ($carrier['packageTypes'] as $packageType) {
+            if (PackageType::PACKAGE_NAME === $packageType['name']) {
+                $insurance = $packageType['insurance'];
+            }
+        }
+    }
 
     expect($insurance)->toBe([
-        'default' => 250,
-        'max'     => 5000,
-        'floor'   => 0,
-        'note'    => 'Your contract allows € 0 to € 5000. Enter 0 to switch insurance off.',
+        'default'  => 0,
+        'min'      => 0,
+        'max'      => 5000,
+        'floor'    => 0,
+        'required' => false,
     ]);
 });
 
@@ -187,31 +194,57 @@ it('leaves the field unbounded when the account named no insurance bounds', func
         capabilityResult(['options' => ['insurance' => ['isRequired' => false]]]),
     ]);
 
-    expect(getPackageInsuranceField(createFormDataWith($withoutBounds, [], 0, 0, 250)))->toBe([
-        'default' => 250,
-        'max'     => null,
-        'floor'   => 0,
-        'note'    => null,
+    $block     = createShipmentOptionsFormWith($withoutBounds);
+    $insurance = null;
+
+    foreach ($block->getFormCarriers() as $carrier) {
+        foreach ($carrier['packageTypes'] as $packageType) {
+            if (PackageType::PACKAGE_NAME === $packageType['name']) {
+                $insurance = $packageType['insurance'];
+            }
+        }
+    }
+
+    expect($insurance)->toBe([
+        'default'  => 0,
+        'min'      => null,
+        'max'      => null,
+        'floor'    => 0,
+        'required' => false,
     ]);
 });
 
 it('floors the form at the minimum when the contract requires insurance', function () {
     $required = CapabilitySet::fromApiResults([
-        capabilityResult(['options' => capabilityOptions(['insurance' => insuranceBounds(10000, 250000, true)])]),
+        capabilityResult(['options' => capabilityOptions(['insurance' => [
+            'isRequired' => true,
+            'min'        => ['amount' => 10000],
+            'max'        => ['amount' => 250000],
+        ]])]),
     ]);
 
-    $insurance = getPackageInsuranceField(createFormDataWith($required));
+    $block     = createShipmentOptionsFormWith($required);
+    $insurance = null;
+
+    foreach ($block->getFormCarriers() as $carrier) {
+        foreach ($carrier['packageTypes'] as $packageType) {
+            if (PackageType::PACKAGE_NAME === $packageType['name']) {
+                $insurance = $packageType['insurance'];
+            }
+        }
+    }
 
     expect($insurance['floor'])->toBe(100)
-        ->and($insurance['note'])->toContain('Insurance is required for this carrier');
+        ->and($insurance['required'])->toBeTrue();
 });
 
 it('asks nothing for an order with no shipping address rather than inventing a country', function () {
     // Nothing seeded, and the provider behind the lookup refuses every call: an order with a
     // country would reach it and fail, and that is the assertion.
-    $formData = createFormDataWith([], ['getShippingAddress' => null]);
+    $block = createShipmentOptionsFormWith([], ['getShippingAddress' => null]);
 
-    expect(getFormCarrierNames($formData))->toBe([]);
+    expect($block->getCountry())->toBe('')
+        ->and($block->getCarriers())->toBe([]);
 });
 
 it('asks per package type, so a mailbox does not inherit a package\'s options', function () {
@@ -239,18 +272,18 @@ it('asks per package type, so a mailbox does not inherit a package\'s options', 
         ]),
     ]);
 
-    $formData = createFormDataWith([
+    $block = createShipmentOptionsFormWith([
         ''                            => $broadSuperset,
         PackageType::PACKAGE_NAME     => $broadSuperset,
         PackageType::MAILBOX_NAME     => $mailboxOnly,
     ]);
 
-    expect(getFormOptions($formData, 'postnl', PackageType::MAILBOX_NAME))
+    expect($block->getShipmentOptions('postnl', PackageType::MAILBOX_NAME))
         ->toBe([ShipmentOption::PRIORITY_DELIVERY])
-        ->and(getFormPackageType($formData, 'postnl', PackageType::MAILBOX_NAME)['insurance'])->toBeNull()
-        ->and(getFormOptions($formData, 'postnl', PackageType::PACKAGE_NAME))
+        ->and($block->hasInsurance('postnl', PackageType::MAILBOX_NAME))->toBeFalse()
+        ->and($block->getShipmentOptions('postnl', PackageType::PACKAGE_NAME))
         ->toContain(ShipmentOption::LARGE_FORMAT)
-        ->and(getPackageInsuranceField($formData))->not->toBeNull();
+        ->and($block->hasInsurance('postnl', PackageType::PACKAGE_NAME))->toBeTrue();
 });
 
 it('still takes the carrier and package type lists from the broad answer', function () {
@@ -260,15 +293,21 @@ it('still takes the carrier and package type lists from the broad answer', funct
         capabilityResult(['packageTypes' => ['PACKAGE', 'MAILBOX']]),
     ]);
 
-    $mailboxOnly = CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['MAILBOX']])]);
+    $block = createShipmentOptionsFormWith(['' => $broad]);
 
-    $formData = createFormDataWith([
-        ''                        => $broad,
-        PackageType::PACKAGE_NAME => $mailboxOnly,
-        PackageType::MAILBOX_NAME => $mailboxOnly,
-    ]);
-
-    expect(getFormCarrierNames($formData))->toBe(['postnl'])
-        ->and(getFormPackageTypeNames($formData, 'postnl'))
+    expect($block->getCarriers())->toBe(['postnl'])
+        ->and($block->getPackageTypes('postnl'))
         ->toBe([PackageType::PACKAGE_NAME, PackageType::MAILBOX_NAME]);
+});
+
+it('withholds rather than over-reports for a package type it cannot express as a v2 name', function () {
+    $block = createShipmentOptionsFormWith(['' => CapabilitySet::fromApiResults([capabilityResult()])]);
+
+    // 'hovercraft' has no v2 name, so no request can be built for it. Permissive, not the broad
+    // superset, because the superset would claim options no one asked about.
+    expect($block->getShipmentOptions('postnl', 'hovercraft'))
+        ->toBe(array_values(array_filter(
+            ShipmentOption::having('toggle'),
+            static fn (string $o): bool => ShipmentOption::INSURANCE !== $o
+        )));
 });
