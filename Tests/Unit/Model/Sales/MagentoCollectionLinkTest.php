@@ -72,7 +72,8 @@ it('reads again once a row has been added, which the memo cannot describe', func
     $shipment       = createShipment(['getId' => 7, 'getEntityId' => 7, 'getTotalQty' => 1, 'getOrderId' => 3]);
     $shipmentTracks = shipmentTracksWith([], static fn() => recordingTrack(['save' => static fn() => null]), $reads);
     $collection     = orderCollectionOver([$shipment], [ShipmentTracks::class => $shipmentTracks]);
-    $collection->setOption('label_amount', 1);
+    // One label: the order stores no labelAmount, and DefaultOptions reads Config through the singleton.
+    mockLoggerFacade([\MyParcelNL\Magento\Service\Config::class => createConfig()]);
 
     $collection->getExportedShipmentIds();
     $collection->setMagentoTrack();

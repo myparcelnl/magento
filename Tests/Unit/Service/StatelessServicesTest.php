@@ -19,6 +19,7 @@ use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
 use MyParcelNL\Magento\Service\TrackTrace\StatusOrderSelection;
 use MyParcelNL\Magento\Service\AccountSettings\AccountLookup;
 use MyParcelNL\Magento\Service\AccountSettings\MailboxInternational;
+use MyParcelNL\Magento\Service\ShipmentOptions\OrderOptionsWriter;
 
 /** These services are shared between carriers and carts, so each may hold its injected collaborators only. */
 $statelessServices = [
@@ -39,6 +40,7 @@ $statelessServices = [
     GridCell::class                   => [GridCell::class],
     InsuranceAmountField::class       => [InsuranceAmountField::class],
     WeightTypeNoteText::class         => [WeightTypeNoteText::class],
+    OrderOptionsWriter::class         => [OrderOptionsWriter::class],
 ];
 
 it('holds no property that is not an injected collaborator', function (string $class) {

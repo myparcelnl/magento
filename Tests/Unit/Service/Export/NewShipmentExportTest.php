@@ -7,6 +7,7 @@ use Magento\Framework\Message\ManagerInterface;
 use MyParcelNL\Magento\Cron\UpdateStatus;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
 use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
+use MyParcelNL\Magento\Service\Export\ExportErrorRecorder;
 use MyParcelNL\Magento\Service\Export\NewShipmentExport;
 use MyParcelNL\Magento\Service\Export\ShipmentBuilderFactory;
 use MyParcelNL\Magento\Service\Export\ShipmentExportService;
@@ -47,7 +48,8 @@ function ppsShipmentExport(
         Mockery::mock(ShipmentTracks::class),
         Mockery::mock(ShipmentExportService::class),
         Mockery::mock(ShipmentBuilderFactory::class),
-        Mockery::mock(ManagerInterface::class)
+        Mockery::mock(ManagerInterface::class),
+        Mockery::spy(ExportErrorRecorder::class)
     );
 }
 

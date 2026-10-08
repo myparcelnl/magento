@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Magento\Framework\Message\ManagerInterface;
 use Magento\Sales\Model\ResourceModel\Order as OrderResource;
 use Magento\Sales\Model\ResourceModel\Order\Status\History\CollectionFactory as OrderStatusHistoryCollectionFactory;
+use MyParcelNL\Magento\Service\Export\ExportErrorRecorder;
 use MyParcelNL\Magento\Service\Export\FulfilmentExport;
 
 /**
@@ -58,7 +59,8 @@ function fulfilmentExportWith(OrderStatusHistoryCollectionFactory $factory): Ful
         createUserAgent(),
         Mockery::mock(ManagerInterface::class),
         Mockery::mock(OrderResource::class),
-        $factory
+        $factory,
+        Mockery::spy(ExportErrorRecorder::class)
     );
 }
 

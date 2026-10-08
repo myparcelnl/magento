@@ -30,7 +30,6 @@ function collectionWithForeignTrack(callable $collectionOver): array
 
     $collection = $collectionOver([createShipment(['getId' => 7, 'getEntityId' => 7])], [ShipmentTracks::class => $shipmentTracks]);
     $collection->setOption('create_track_if_one_already_exist', false);
-    $collection->setOption('label_amount', 1);
 
     return [$collection, $created];
 }
@@ -61,7 +60,8 @@ it('adds a MyParcel track to a shipment without a track', function () {
 
     $collection = orderCollectionOver([createShipment(['getId' => 7, 'getEntityId' => 7])], [ShipmentTracks::class => $shipmentTracks]);
     $collection->setOption('create_track_if_one_already_exist', false);
-    $collection->setOption('label_amount', 1);
+    // One label: the order stores no labelAmount, and DefaultOptions reads Config through the singleton.
+    mockLoggerFacade([\MyParcelNL\Magento\Service\Config::class => createConfig()]);
     $collection->setMagentoTrack();
 
     expect($created)->toBe(1);
