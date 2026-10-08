@@ -18,12 +18,12 @@ use MyParcelNL\Sdk\Model\Shipment\ShipmentOptions as SdkShipmentOptions;
  * The form renders the options capabilities offer, or the toggles when they cannot be read. The
  * tests use NL, standard delivery and a package, where no rule turns an option off.
  */
-function sdkOptionsFor(array $posted, ?array $storedDeliveryOptions = null, ?CapabilitySet $capabilities = null): SdkShipmentOptions
+function sdkOptionsFor(array $chosen, ?array $storedDeliveryOptions = null, ?CapabilitySet $capabilities = null): SdkShipmentOptions
 {
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::PACKAGE);
 
-    return createOrderShipmentOptions($posted, $storedDeliveryOptions, $defaultOptions, [], 'NL', $capabilities)
+    return createOrderShipmentOptions($chosen, $storedDeliveryOptions, $defaultOptions, [], 'NL', $capabilities)
         ->shipmentOptions();
 }
 
@@ -44,7 +44,7 @@ it('reads the option out of the posted changes', function (string $option) {
     expect(OptionChanges::fromRequest(['options' => [$option => '1']])->options()[$option] ?? null)->toBeTrue();
 })->with(ShipmentOption::having('toggle'));
 
-it('resolves the option from the posted options', function (string $option) {
+it('resolves the option the order holds', function (string $option) {
     $resolved = createShipmentOptions('NL', 'postnl', [$option => '1'])->resolve();
 
     expect($resolved->toArray()[$option] ?? null)->toBeTrue();

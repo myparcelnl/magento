@@ -165,7 +165,7 @@ it('refuses the export with the import error, before it reads the options, when 
     $written = [];
     $export  = ppsShipmentExport($written, [], storedAccountForStores([4 => 'old-row-key']));
 
-    // Unstubbed: reading the options, the first step of an export, fails this test.
+    // Unstubbed, and the shipment has no order: any step of an export fails this test.
     expect(fn() => $export->export(createShipment(['getStoreId' => 4]), Mockery::mock(MagentoOrderCollection::class)))
         ->toThrow(LocalizedException::class, StoredAccount::ERROR_FEATURES_UNKNOWN);
 });

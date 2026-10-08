@@ -56,14 +56,14 @@ class FulfilmentExport
      *
      * @param Order[] $magentoOrders
      */
-    public function exportChunk(FulfilmentOrderBuilder $builder, array $magentoOrders, array $options): void
+    public function exportChunk(FulfilmentOrderBuilder $builder, array $magentoOrders): void
     {
         $orderCollection = (new OrderCollection())->setUserAgents($this->userAgent->map());
         $sent            = [];
 
         foreach ($magentoOrders as $magentoOrder) {
             try {
-                $orderCollection->push($builder->build($magentoOrder, $options));
+                $orderCollection->push($builder->build($magentoOrder));
                 $sent[] = $magentoOrder;
             } catch (Throwable $e) {
                 $this->messageManager->addErrorMessage(
