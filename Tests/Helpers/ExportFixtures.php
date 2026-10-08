@@ -321,5 +321,5 @@ function optionsFromParams(array $params, ?string $paperType = null): array
         $request
     );
 
-    return $collection->setOptionsFromParameters()->getOptions();
+    return getPrivateProperty($collection->setOptionsFromParameters(), 'options');
 }

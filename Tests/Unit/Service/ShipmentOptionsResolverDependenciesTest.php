@@ -8,7 +8,7 @@ use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 it('adds the companions an option requires, and says so', function () {
     $notices = captureNotices();
 
-    $resolved = dependencyResolver(acceptanceOptionsFor('POSTNL'), [], [ShipmentOption::AGE_CHECK => OptionSource::CONFIGURATION])
+    $resolved = dependencyResolver(acceptanceOptionsFor('POSTNL'), [ShipmentOption::AGE_CHECK => OptionSource::CONFIGURATION])
         ->resolve()->toArray();
 
     expect($resolved[ShipmentOption::SIGNATURE])->toBeTrue()
@@ -21,7 +21,7 @@ it('adds the companions an option requires, and says so', function () {
 it('follows requires one level only, so receipt code keeps the options it excludes off', function () {
     captureNotices();
 
-    $resolved = dependencyResolver(acceptanceOptionsFor('POSTNL'), [], [ShipmentOption::RECEIPT_CODE => OptionSource::CONFIGURATION], 250)
+    $resolved = dependencyResolver(acceptanceOptionsFor('POSTNL'), [ShipmentOption::RECEIPT_CODE => OptionSource::CONFIGURATION], 250)
         ->resolve()->toArray();
 
     expect($resolved[ShipmentOption::RECEIPT_CODE])->toBeTrue()
@@ -38,7 +38,7 @@ it('adds the companion of a companion only when an option on requires it itself'
         'requiresAgeVerification' => ['requires' => ['requiresSignature'], 'excludes' => []],
         'requiresSignature'       => ['requires' => ['recipientOnlyDelivery'], 'excludes' => []],
         'recipientOnlyDelivery'   => ['requires' => [], 'excludes' => []],
-    ], [], [ShipmentOption::AGE_CHECK => OptionSource::CONFIGURATION])->resolve()->toArray();
+    ], [ShipmentOption::AGE_CHECK => OptionSource::CONFIGURATION])->resolve()->toArray();
 
     expect($resolved[ShipmentOption::SIGNATURE])->toBeTrue()
         ->and($resolved[ShipmentOption::ONLY_RECIPIENT])->toBeFalse();
@@ -52,7 +52,7 @@ it('adds no companion that a companion added just before excludes', function () 
         'requiresAgeVerification' => ['requires' => ['requiresSignature', 'recipientOnlyDelivery'], 'excludes' => []],
         'requiresSignature'       => ['requires' => [], 'excludes' => ['recipientOnlyDelivery']],
         'recipientOnlyDelivery'   => ['requires' => [], 'excludes' => []],
-    ], [], [ShipmentOption::AGE_CHECK => OptionSource::CONFIGURATION])->resolve()->toArray();
+    ], [ShipmentOption::AGE_CHECK => OptionSource::CONFIGURATION])->resolve()->toArray();
 
     expect($resolved[ShipmentOption::SIGNATURE])->toBeTrue()
         ->and($resolved[ShipmentOption::ONLY_RECIPIENT])->toBeFalse();
@@ -65,7 +65,7 @@ it('adds no companion that a shipment cannot take', function () {
     $resolved = dependencyResolver([
         'requiresAgeVerification' => ['requires' => ['requiresCashOnDelivery', 'requiresSignature'], 'excludes' => []],
         'requiresSignature'       => ['requires' => [], 'excludes' => []],
-    ], [], [ShipmentOption::AGE_CHECK => OptionSource::CONFIGURATION])->resolve()->toArray();
+    ], [ShipmentOption::AGE_CHECK => OptionSource::CONFIGURATION])->resolve()->toArray();
 
     expect($resolved[ShipmentOption::SIGNATURE])->toBeTrue()
         ->and($resolved)->not->toHaveKey('cash_on_delivery');
@@ -77,8 +77,9 @@ it('adds no companion that an option already on excludes', function () {
     // Configured insurance requires signature, but receipt code excludes it: a valid PostNL shipment.
     $resolved = dependencyResolver(
         acceptanceOptionsFor('POSTNL'),
-        [ShipmentOption::INSURANCE => 100],
-        [ShipmentOption::RECEIPT_CODE => OptionSource::CONFIGURATION]
+        [ShipmentOption::RECEIPT_CODE => OptionSource::CONFIGURATION],
+        0,
+        100
     )->resolve()->toArray();
 
     expect($resolved[ShipmentOption::INSURANCE])->toBe(100)
@@ -89,7 +90,7 @@ it('adds no companion that an option already on excludes', function () {
 it('settles a mutual exclusion by where each value came from', function (int $ageCheck, int $receiptCode, string $loser) {
     $notices = captureNotices();
 
-    $resolved = dependencyResolver(acceptanceOptionsFor('POSTNL'), [], [
+    $resolved = dependencyResolver(acceptanceOptionsFor('POSTNL'), [
         ShipmentOption::AGE_CHECK    => $ageCheck,
         ShipmentOption::RECEIPT_CODE => $receiptCode,
     ], 250)->resolve()->toArray();
@@ -111,26 +112,14 @@ it('settles a mutual exclusion by where each value came from', function (int $ag
     '18+ product beats a merchant receipt code'    => [OptionSource::PRODUCT, OptionSource::MERCHANT, ShipmentOption::RECEIPT_CODE],
 ]);
 
-it('ranks an option posted for this shipment below a product and above a customer choice', function (array $posted, array $sources, string $loser) {
-    captureNotices();
-
-    $resolved = dependencyResolver(acceptanceOptionsFor('POSTNL'), $posted, $sources, 250)->resolve()->toArray();
-    $winner   = ShipmentOption::AGE_CHECK === $loser ? ShipmentOption::RECEIPT_CODE : ShipmentOption::AGE_CHECK;
-
-    expect($resolved[$loser])->toBeFalse()
-        ->and($resolved[$winner])->toBeTrue();
-})->with([
-    '18+ product beats a posted receipt code' => [[ShipmentOption::RECEIPT_CODE => '1'], [ShipmentOption::AGE_CHECK => OptionSource::PRODUCT], ShipmentOption::RECEIPT_CODE],
-    'posted age check beats a customer choice' => [[ShipmentOption::AGE_CHECK => '1'], [ShipmentOption::RECEIPT_CODE => OptionSource::CHECKOUT], ShipmentOption::RECEIPT_CODE],
-]);
-
 it('switches off an excluded insurance as an amount of 0, and says so', function () {
     $notices = captureNotices();
 
     $resolved = dependencyResolver(
         acceptanceOptionsFor('POSTNL', ['hideSender' => ['requires' => [], 'excludes' => ['insurance']]]),
-        [ShipmentOption::INSURANCE => 100],
-        [ShipmentOption::HIDE_SENDER => OptionSource::PRODUCT]
+        [ShipmentOption::HIDE_SENDER => OptionSource::PRODUCT],
+        0,
+        100
     )->resolve()->toArray();
 
     expect($resolved[ShipmentOption::INSURANCE])->toBe(0)
@@ -140,24 +129,10 @@ it('switches off an excluded insurance as an amount of 0, and says so', function
         );
 });
 
-it('lets a posted option beat a configured one it excludes', function () {
-    captureNotices();
-
-    $resolved = dependencyResolver(
-        acceptanceOptionsFor('POSTNL'),
-        [ShipmentOption::RECEIPT_CODE => '1'],
-        [ShipmentOption::AGE_CHECK => OptionSource::CONFIGURATION],
-        250
-    )->resolve()->toArray();
-
-    expect($resolved[ShipmentOption::AGE_CHECK])->toBeFalse()
-        ->and($resolved[ShipmentOption::RECEIPT_CODE])->toBeTrue();
-});
-
 it('settles exclusions before requires, so a dropped option adds no companion', function () {
     captureNotices();
 
-    $resolved = dependencyResolver(acceptanceOptionsFor('POSTNL'), [], [
+    $resolved = dependencyResolver(acceptanceOptionsFor('POSTNL'), [
         ShipmentOption::AGE_CHECK    => OptionSource::PRODUCT,
         ShipmentOption::RECEIPT_CODE => OptionSource::CONFIGURATION,
     ], 250)->resolve()->toArray();
@@ -172,8 +147,7 @@ it('keeps both options of an equal tier and leaves the refusal to the API', func
 
     $resolved = dependencyResolver(
         acceptanceOptionsFor('POSTNL'),
-        [ShipmentOption::AGE_CHECK => '1', ShipmentOption::RECEIPT_CODE => '1'],
-        [],
+        [ShipmentOption::AGE_CHECK => OptionSource::CHECKOUT, ShipmentOption::RECEIPT_CODE => OptionSource::CHECKOUT],
         250
     )->resolve()->toArray();
 
@@ -184,7 +158,7 @@ it('keeps both options of an equal tier and leaves the refusal to the API', func
 it('changes nothing when the capabilities cannot be read', function () {
     captureNotices();
 
-    $resolved = dependencyResolver(null, [ShipmentOption::AGE_CHECK => '1', ShipmentOption::RECEIPT_CODE => '1'])
+    $resolved = dependencyResolver(null, [ShipmentOption::AGE_CHECK => OptionSource::CHECKOUT, ShipmentOption::RECEIPT_CODE => OptionSource::CHECKOUT])
         ->resolve()->toArray();
 
     expect($resolved[ShipmentOption::AGE_CHECK])->toBeTrue()
@@ -197,8 +171,8 @@ it('lets capabilities decide signature with only recipient on a BE shipment', fu
 
     $resolved = dependencyResolver(
         acceptanceOptionsFor('POSTNL', $overrides),
-        [],
         [ShipmentOption::SIGNATURE => OptionSource::CONFIGURATION, ShipmentOption::ONLY_RECIPIENT => OptionSource::CHECKOUT],
+        0,
         0,
         'BE'
     )->resolve()->toArray();
@@ -218,7 +192,7 @@ it('lets capabilities decide large format on a US shipment', function (bool $off
         unset($options['oversizedPackage']);
     }
 
-    $resolved = dependencyResolver($options, [], [ShipmentOption::LARGE_FORMAT => OptionSource::CONFIGURATION], 0, 'US')
+    $resolved = dependencyResolver($options, [ShipmentOption::LARGE_FORMAT => OptionSource::CONFIGURATION], 0, 0, 'US')
         ->resolve()->toArray();
 
     expect($resolved[ShipmentOption::LARGE_FORMAT])->toBe($offered)
@@ -237,7 +211,7 @@ it('insures a required companion at the contract minimum when nothing is configu
 
     $graph = acceptanceOptionsFor('POSTNL', ['insurance' => ['min' => ['amount' => 10000]]]);
 
-    $resolved = dependencyResolver($graph, [], [ShipmentOption::RECEIPT_CODE => OptionSource::CONFIGURATION])
+    $resolved = dependencyResolver($graph, [ShipmentOption::RECEIPT_CODE => OptionSource::CONFIGURATION])
         ->resolve()->toArray();
 
     expect($resolved[ShipmentOption::INSURANCE])->toBe(100);
@@ -246,7 +220,7 @@ it('insures a required companion at the contract minimum when nothing is configu
 it('leaves insurance off when no amount can be found, and says so', function () {
     $notices = captureNotices();
 
-    $resolved = dependencyResolver(acceptanceOptionsFor('POSTNL'), [], [ShipmentOption::RECEIPT_CODE => OptionSource::CONFIGURATION])
+    $resolved = dependencyResolver(acceptanceOptionsFor('POSTNL'), [ShipmentOption::RECEIPT_CODE => OptionSource::CONFIGURATION])
         ->resolve()->toArray();
 
     expect($resolved[ShipmentOption::INSURANCE])->toBe(0)
@@ -255,18 +229,18 @@ it('leaves insurance off when no amount can be found, and says so', function () 
         );
 });
 
-it('keeps tracking unless no tracking is chosen', function (array $posted, bool $noTracking) {
+it('keeps tracking unless no tracking is chosen', function (array $sources, bool $noTracking) {
     captureNotices();
 
     $resolved = dependencyResolver(
         acceptanceOptionsFor('POSTNL', ['noTracking' => ['requires' => [], 'excludes' => []]]),
-        $posted
+        $sources
     )->resolve();
 
     expect($resolved->getDiscovered())->toBe(['no_tracking' => $noTracking]);
 })->with([
-    'offered, nothing chosen' => [[], false],
-    'posted as on'            => [['no_tracking' => '1'], true],
+    'offered, nothing chosen'      => [[], false],
+    'switched on by the merchant'  => [['no_tracking' => OptionSource::MERCHANT], true],
 ]);
 
 it('resolves an option only capabilities offer, so it reaches the export', function () {
@@ -274,7 +248,6 @@ it('resolves an option only capabilities offer, so it reaches the export', funct
 
     $resolved = dependencyResolver(
         acceptanceOptionsFor('POSTNL', ['noTracking' => ['requires' => [], 'excludes' => []]]),
-        [],
         ['no_tracking' => OptionSource::CONFIGURATION]
     )->resolve();
 
