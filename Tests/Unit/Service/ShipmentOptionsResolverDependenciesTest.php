@@ -107,6 +107,8 @@ it('settles a mutual exclusion by where each value came from', function (int $ag
     '18+ product beats a configured receipt code'  => [OptionSource::PRODUCT, OptionSource::CONFIGURATION, ShipmentOption::RECEIPT_CODE],
     'customer choice beats a configured age check' => [OptionSource::CONFIGURATION, OptionSource::CHECKOUT, ShipmentOption::AGE_CHECK],
     '18+ product beats a customer choice'          => [OptionSource::PRODUCT, OptionSource::CHECKOUT, ShipmentOption::RECEIPT_CODE],
+    'merchant choice beats a customer age check'   => [OptionSource::CHECKOUT, OptionSource::MERCHANT, ShipmentOption::AGE_CHECK],
+    '18+ product beats a merchant receipt code'    => [OptionSource::PRODUCT, OptionSource::MERCHANT, ShipmentOption::RECEIPT_CODE],
 ]);
 
 it('ranks an option posted for this shipment below a product and above a customer choice', function (array $posted, array $sources, string $loser) {
