@@ -20,7 +20,7 @@ use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use Throwable;
 
 /**
- * Decides what shipment options one shipment gets, from the posted options, the configured
+ * Decides what shipment options one shipment gets, from the order's stored options, the configured
  * defaults, the country, the carrier and per-product attributes. Answers with a ShipmentOptions.
  *
  * Takes the parsed DeliveryOptions, never the order column: one parse keeps every reader in step.
@@ -46,8 +46,6 @@ class ShipmentOptionsResolver
     private DefaultOptions $defaultOptions;
 
     private ObjectManagerInterface $objectManager;
-
-    private array $options;
 
     private Config $config;
 
@@ -82,7 +80,6 @@ class ShipmentOptionsResolver
         DeliveryOptions        $deliveryOptions,
         ObjectManagerInterface $objectManager,
         string                 $carrier,
-        array                  $options = [],
         ?Shipment              $shipment = null,
         ?string                $packageType = null
     )
@@ -93,7 +90,6 @@ class ShipmentOptionsResolver
         $this->order          = $order;
         $this->objectManager  = $objectManager;
         $this->carrier        = $carrier;
-        $this->options        = $options;
         $this->cc             = $order->getShippingAddress() ? $order->getShippingAddress()->getCountryId() : null;
         $this->shipment       = $shipment;
         $this->packageType    = $packageType;
@@ -106,13 +102,11 @@ class ShipmentOptionsResolver
      */
     public function getInsurance(): int
     {
-        $configured = $this->options['insurance'] ?? $this->defaultOptions->getDefaultInsurance($this->carrier);
-
-        return $this->clampInsurance((int) $configured);
+        return $this->clampInsurance($this->defaultOptions->getDefaultInsurance($this->carrier));
     }
 
     /**
-     * The only clamp: the posted, the configured and the required insurance amount all pass through it.
+     * The only clamp: the saved, the configured and the required insurance amount all pass through it.
      * Falls open: bounds we cannot resolve leave the amount alone and let the API decide, rather than
      * shipping a parcel less insured than the merchant asked for.
      */
@@ -362,11 +356,9 @@ class ShipmentOptionsResolver
         return $this->labelProductRows = $conn->fetchAll($select);
     }
 
-    /** The option as chosen, or else what DefaultOptions::hasOptionSet() says. */
-    private function optionIsEnabled(string $optionKey): bool
+    private function optionIsEnabled(string $option): bool
     {
-        return (bool) ($this->options[$optionKey] ??
-                       $this->defaultOptions->hasOptionSet($optionKey, $this->carrier));
+        return $this->defaultOptions->hasOptionSet($option, $this->carrier);
     }
 
     /**
@@ -375,11 +367,6 @@ class ShipmentOptionsResolver
      */
     private function getDecidingSource(string $option): int
     {
-        if (isset($this->options[$option])) {
-            // A product option keeps its tier when the merchant also set it.
-            return min(OptionSource::MERCHANT, $this->defaultOptions->getSourceOf($option, $this->carrier) ?? OptionSource::MERCHANT);
-        }
-
         if (ShipmentOption::isAmount($option)) {
             return OptionSource::CONFIGURATION;
         }

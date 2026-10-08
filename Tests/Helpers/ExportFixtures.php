@@ -321,5 +321,12 @@ function optionsFromParams(array $params, ?string $paperType = null): array
         $request
     );
 
-    return $collection->setOptionsFromParameters()->getOptions();
+    $collection->setOptionsFromParameters();
+    $options = [];
+
+    foreach (['create_track_if_one_already_exist', 'request_type', 'positions'] as $option) {
+        $options[$option] = $collection->getOption($option);
+    }
+
+    return $options;
 }

@@ -8,15 +8,11 @@ use MyParcelNL\Sdk\Model\Carrier\CarrierPostNL;
 function builtPhysicalProperties(array $stored)
 {
     [$builder, $track] = createConvertibleShipmentBuilder(
-        ['carrier' => CarrierPostNL::NAME, 'deliveryType' => 'standard', 'packageType' => 'digital_stamp'] + $stored,
+        ['carrier' => CarrierPostNL::NAME, 'deliveryType' => 'standard', 'packageType' => 'digital_stamp', 'digitalStampWeight' => 500] + $stored,
         'test-api-key'
     );
 
-    return $builder->build(
-        $track,
-        ['carrier' => CarrierPostNL::NAME, 'package_type' => 'digital_stamp', 'digital_stamp_weight' => 500, 'insurance' => 0],
-        1
-    )->getShipment()->getPhysicalProperties();
+    return $builder->build($track, 1)->getShipment()->getPhysicalProperties();
 }
 
 it('sends the dimensions a merchant saved beside the weight', function () {
