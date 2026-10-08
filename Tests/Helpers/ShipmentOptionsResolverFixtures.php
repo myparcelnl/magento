@@ -54,6 +54,7 @@ function createShipmentOptions(
     $defaultOptions->shouldReceive('hasOptionSet')->andReturn($defaultOptionSet)->byDefault();
     $defaultOptions->shouldReceive('hasDefaultOption')->andReturn($defaultOptionSet)->byDefault();
     $defaultOptions->shouldReceive('getDefaultInsurance')->andReturn(0)->byDefault();
+    $defaultOptions->shouldReceive('getSourceOf')->andReturn(null)->byDefault();
 
     $deliveryOptions = storedDeliveryOptions($storedDeliveryOptions);
 
@@ -166,6 +167,7 @@ function createLabelDescriptionResolver(?array $shipmentItems, string $template,
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getDefaultInsurance')->andReturn(0);
     $defaultOptions->shouldReceive('hasOptionSet')->andReturn(false);
+    $defaultOptions->shouldReceive('getSourceOf')->andReturn(null);
 
     $resolver = new ShipmentOptionsResolver(
         $defaultOptions,
