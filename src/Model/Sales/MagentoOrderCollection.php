@@ -15,6 +15,7 @@ use Magento\Sales\Model\ResourceModel\Order\Shipment as ShipmentResource;
 use Magento\Shipping\Model\ShipmentNotifier;
 use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Service\Export\FulfilmentExport;
+use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use MyParcelNL\Magento\Service\Export\FulfilmentOrderBuilder;
 use MyParcelNL\Magento\Service\LogContext;
 use MyParcelNL\Magento\Service\TrackTrace\TrackNumber;
@@ -121,7 +122,9 @@ class MagentoOrderCollection extends MagentoCollection
                 ! isset($withTrack[(int) $shipment->getId()]) ||
                 $this->getOption('create_track_if_one_already_exist')
             ) {
-                while ($i <= $this->getOption('label_amount')) {
+                $amount = (new DefaultOptions($shipment->getOrder()))->getLabelAmount();
+
+                while ($i <= $amount) {
                     $this->setNewMagentoTrack($shipment);
                     $i++;
                 }
@@ -144,6 +147,20 @@ class MagentoOrderCollection extends MagentoCollection
         $builder          = new FulfilmentOrderBuilder($this->objectManager);
         $chunkSize        = $this->config->getExportChunkSize();
         $fulfilmentExport = $this->objectManager->get(FulfilmentExport::class);
+        $sentAgain = [];
+
+        // Sent again on purpose, but said: MyParcel creates a second order for each one.
+        foreach ($this->getOrders() as $magentoOrder) {
+            if ($magentoOrder->getData('myparcel_uuid')) {
+                $sentAgain[] = (string) $magentoOrder->getIncrementId();
+            }
+        }
+
+        if ($sentAgain) {
+            $this->messageManager->addNoticeMessage(
+                __('These orders were already sent to MyParcel before, and are sent again: %1', implode(', ', $sentAgain))
+            );
+        }
 
         foreach ($this->ordersByApiKey() as $magentoOrders) {
             foreach (array_chunk($magentoOrders, $chunkSize) as $chunk) {

@@ -30,18 +30,21 @@ class FulfilmentExport
     private ManagerInterface                    $messageManager;
     private OrderResource                       $orderResource;
     private OrderStatusHistoryCollectionFactory $historyCollectionFactory;
+    private ExportErrorRecorder                 $errorRecorder;
 
     public function __construct(
         UserAgent                           $userAgent,
         ManagerInterface                    $messageManager,
         OrderResource                       $orderResource,
-        OrderStatusHistoryCollectionFactory $historyCollectionFactory
+        OrderStatusHistoryCollectionFactory $historyCollectionFactory,
+        ExportErrorRecorder                 $errorRecorder
     )
     {
         $this->userAgent                = $userAgent;
         $this->messageManager           = $messageManager;
         $this->orderResource            = $orderResource;
         $this->historyCollectionFactory = $historyCollectionFactory;
+        $this->errorRecorder            = $errorRecorder;
     }
 
     /**
@@ -66,6 +69,7 @@ class FulfilmentExport
                 $this->messageManager->addErrorMessage(
                     sprintf('%s: %s', $magentoOrder->getIncrementId(), $e->getMessage())
                 );
+                $this->errorRecorder->write($magentoOrder, $e->getMessage());
             }
         }
 
@@ -84,6 +88,12 @@ class FulfilmentExport
 
         // Before the next request is made, so the grid shows which orders MyParcel has.
         $unconfirmed = $this->markOrdersExported($sent, $savedOrders);
+
+        foreach ($sent as $magentoOrder) {
+            if (! in_array($magentoOrder, $unconfirmed, true)) {
+                $this->errorRecorder->write($magentoOrder, null);
+            }
+        }
 
         if ($unconfirmed) {
             $this->reportUnconfirmed($unconfirmed, '');
@@ -260,6 +270,11 @@ class FulfilmentExport
         );
 
         // The reason is the API's or the SDK's own text, so it stays untranslated.
-        $this->messageManager->addErrorMessage(trim($message . ' ' . $reason));
+        $text = trim($message . ' ' . $reason);
+        $this->messageManager->addErrorMessage($text);
+
+        foreach ($magentoOrders as $magentoOrder) {
+            $this->errorRecorder->write($magentoOrder, $text);
+        }
     }
 }

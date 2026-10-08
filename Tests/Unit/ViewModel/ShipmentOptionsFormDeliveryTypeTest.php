@@ -2,20 +2,27 @@
 
 declare(strict_types=1);
 
-use MyParcelNL\Magento\Service\NewShipment\FormData;
+use MyParcelNL\Magento\ViewModel\ShipmentOptionsForm;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 
-function createNewShipmentBlockFor(?string $deliveryTypeName, string $incrementId = '100000042'): FormData
+/**
+ * The constructor is skipped: it stands up a Magento backend block context, while this method
+ * reads only $order.
+ */
+function createNewShipmentBlockFor(?string $deliveryTypeName, string $incrementId = '100000042'): ShipmentOptionsForm
 {
-    return createFormDataWith(CapabilitySet::permissive(), [
+    $block = newInstanceWithoutConstructor(ShipmentOptionsForm::class);
+    setPrivateProperty($block, 'order', createOrder([
         'getIncrementId'  => $incrementId,
         'deliveryOptions' => json_encode(
             null === $deliveryTypeName ? [] : ['deliveryType' => $deliveryTypeName]
         ),
-    ]);
+    ]));
+
+    return $block;
 }
 
 it('resolves a known delivery type without logging', function () {
@@ -51,13 +58,14 @@ it('returns null rather than standard when the stored delivery type is unrecogni
 it('withholds the receipt code option when the delivery type is unrecognised', function () {
     mockLoggerFacade()->shouldReceive('warning');
 
-    // The capabilities are permissive, so a false here is the module's own standard-only rule
+    $block = createNewShipmentBlockFor('teleport');
+    // Permissive says yes to everything, so a false here is the module's own standard-only rule
     // beating the capability answer rather than agreeing with it.
-    $formData = createNewShipmentBlockFor('teleport');
+    setPrivateProperty($block, 'capabilityLookup', capabilityLookupWith(CapabilitySet::permissive(), ''));
 
-    expect($formData->hasShipmentOption('postnl', PackageType::PACKAGE_NAME, ShipmentOption::RECEIPT_CODE))
+    expect($block->hasShipmentOption('postnl', PackageType::PACKAGE_NAME, ShipmentOption::RECEIPT_CODE))
         ->toBeFalse()
-        ->and($formData->hasShipmentOption('postnl', PackageType::PACKAGE_NAME, ShipmentOption::SIGNATURE))
+        ->and($block->hasShipmentOption('postnl', PackageType::PACKAGE_NAME, ShipmentOption::SIGNATURE))
         ->toBeTrue();
 });
 

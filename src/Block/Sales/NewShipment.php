@@ -2,116 +2,54 @@
 
 declare(strict_types=1);
 
-/**
- * The class to provide functions for new_shipment.phtml
- *
- * If you want to add improvements, please create a fork in our GitHub:
- * https://github.com/myparcelnl
- *
- * @author      Reindert Vetter <info@myparcel.nl>
- * @copyright   2010-2019 MyParcel
- * @license     http://creativecommons.org/licenses/by-nc-nd/3.0/nl/deed.en_US  CC BY-NC-ND 3.0 NL
- * @link        https://github.com/myparcelnl/magento
- * @since       File available since Release v0.1.0
- */
-
 namespace MyParcelNL\Magento\Block\Sales;
 
+use Magento\Backend\Block\Template;
 use Magento\Backend\Block\Template\Context;
-use Magento\CatalogInventory\Api\StockConfigurationInterface;
-use Magento\CatalogInventory\Api\StockRegistryInterface;
-use Magento\Framework\ObjectManagerInterface;
 use Magento\Framework\Registry;
-use Magento\Sales\Block\Adminhtml\Items\AbstractItems;
-use MyParcelNL\Magento\Model\Source\DefaultOptions;
-use MyParcelNL\Magento\Service\AccountSettings\ContractDefinitions;
-use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
-use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
-use MyParcelNL\Magento\Service\DigitalStampWeight;
-use MyParcelNL\Magento\Service\NewShipment\FormData;
-use MyParcelNL\Magento\Service\Weight;
+use Magento\Sales\Model\Order;
+use MyParcelNL\Magento\ViewModel\ShipmentOptionsForm;
+use MyParcelNL\Magento\ViewModel\ShipmentOptionsFormFactory;
 
 /**
- * The admin New Shipment form. The form data comes from Service\NewShipment\FormData; the template
- * must call getFormCarriers() before hasUnverifiedCapabilities().
+ * The MyParcel part of the admin New Shipment page: the export switch, a summary of the order's
+ * shipment options, and the button that opens the shared options modal.
  */
-class NewShipment extends AbstractItems
+class NewShipment extends Template
 {
-    private FormData $formData;
-
-    private NewShipmentForm $form;
-
-    private StoredAccount $storedAccount;
-
-    private int $storeId;
+    private Order               $order;
+    private ShipmentOptionsForm $optionsForm;
 
     public function __construct(
-        Context                     $context,
-        StockRegistryInterface      $stockRegistry,
-        StockConfigurationInterface $stockConfiguration,
-        Registry                    $registry,
-        ObjectManagerInterface      $objectManager,
-        CapabilitiesLookup          $capabilityLookup,
-        DigitalStampWeight          $digitalStampWeight,
-        ContractDefinitions         $contractDefinitions
+        Context                    $context,
+        Registry                   $registry,
+        ShipmentOptionsFormFactory $optionsFormFactory,
+        array                      $data = []
     )
     {
-        $order = $registry->registry('current_shipment')->getOrder();
+        $this->order       = $registry->registry('current_shipment')->getOrder();
+        $this->optionsForm = $optionsFormFactory->create(['order' => $this->order]);
 
-        $this->formData = new FormData(
-            $order,
-            $capabilityLookup,
-            $digitalStampWeight,
-            $objectManager->get(Weight::class),
-            new DefaultOptions($order),
-            $contractDefinitions
-        );
-        $this->storedAccount = $objectManager->get(StoredAccount::class);
-        $this->storeId       = (int) $order->getStoreId();
-        $this->form          = new NewShipmentForm();
-
-        parent::__construct($context, $stockRegistry, $stockConfiguration, $registry);
+        parent::__construct($context, $data);
     }
 
-    /** @param string $option 'signature', 'only_recipient' */
-    public function hasDefaultOption(string $option, string $carrier): bool
+    public function getOptionsForm(): ShipmentOptionsForm
     {
-        return $this->formData->hasDefaultOption($option, $carrier);
+        return $this->optionsForm;
     }
 
-    public function getDigitalStampWeight(): int
+    public function getOrderId(): int
     {
-        return $this->formData->getDigitalStampWeight();
+        return (int) $this->order->getId();
     }
 
-    public function getPackageTypeName(): string
+    public function getOptionsFormUrl(): string
     {
-        return $this->formData->getPackageTypeName();
+        return $this->getUrl('myparcel/shipmentOptions/form');
     }
 
-    public function getCarrier(): string
+    public function getOptionsSaveUrl(): string
     {
-        return $this->formData->getCarrier();
-    }
-
-    public function hasUnverifiedCapabilities(): bool
-    {
-        return $this->formData->hasUnverifiedCapabilities();
-    }
-
-    /** @return array<int,array{name:string,human:string,packageTypes:array}> */
-    public function getFormCarriers(): array
-    {
-        return $this->formData->getFormCarriers();
-    }
-
-    public function getNewShipmentForm(): NewShipmentForm
-    {
-        return $this->form;
-    }
-
-    public function hasOrderV1(): bool
-    {
-        return $this->storedAccount->hasOrderV1ForStore($this->storeId);
+        return $this->getUrl('myparcel/shipmentOptions/save');
     }
 }
