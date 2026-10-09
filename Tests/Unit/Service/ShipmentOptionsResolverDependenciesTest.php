@@ -129,6 +129,23 @@ it('switches off an excluded insurance as an amount of 0, and says so', function
         );
 });
 
+it('ranks the insurance a merchant saved above a configured option it excludes', function () {
+    $notices = captureNotices();
+
+    $resolved = dependencyResolver(
+        acceptanceOptionsFor('POSTNL', ['hideSender' => ['requires' => [], 'excludes' => ['insurance']]]),
+        [ShipmentOption::INSURANCE => OptionSource::MERCHANT, ShipmentOption::HIDE_SENDER => OptionSource::CONFIGURATION],
+        0,
+        250
+    )->resolve()->toArray();
+
+    expect($resolved[ShipmentOption::INSURANCE])->toBe(250)
+        ->and($resolved[ShipmentOption::HIDE_SENDER])->toBeFalse()
+        ->and($notices->getArrayCopy())->toContain(
+            'Shipment option hide_sender left off order 100000001: it excludes insurance, which came from a stronger source.'
+        );
+});
+
 it('settles exclusions before requires, so a dropped option adds no companion', function () {
     captureNotices();
 
