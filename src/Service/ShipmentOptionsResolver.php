@@ -368,10 +368,6 @@ class ShipmentOptionsResolver
      */
     private function getDecidingSource(string $option): int
     {
-        if (ShipmentOption::isAmount($option)) {
-            return OptionSource::CONFIGURATION;
-        }
-
         return $this->defaultOptions->getSourceOf($option, $this->carrier) ?? OptionSource::CONFIGURATION;
     }
 
