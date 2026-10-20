@@ -39,6 +39,7 @@ function productCollectionFor(array $rows, ?array &$loads = null): ProductCollec
 
                 $product = Mockery::mock();
                 $product->shouldReceive('getId')->andReturn((string) $productId);
+                $product->shouldReceive('getCountryOfManufacture')->andReturn($rows[$productId]['country_of_manufacture'] ?? null);
                 $product->shouldReceive('getData')->andReturnUsing(
                     static fn(string $code) => $rows[$productId][$code] ?? null
                 );
