@@ -71,10 +71,13 @@ steps in this order:
    `$eavSetup->addAttribute(Product::ENTITY, 'myparcel_<name>', …)` with `DEFAULT_ATTRIBUTES`, a
    `label`, a `note` and `'input' => 'boolean'`. Do not change an older step: an installed shop does
    not run it again. Do not change `setup_version` by hand; the release does that.
-2. **Translate it.** Add the `label` and the `note` to every locale file in `i18n/` except `en_US.csv`.
-3. **Name it for the readers.** Add the name without the `myparcel_` prefix to
+2. **Sort it.** Add `myparcel_<name>` to `Setup\Migrations\SortProductAttributes::ORDER`, and run
+   `$this->sortProductAttributes->run($eavSetup)` at the end of the new step. The sort must run after
+   the last `addAttribute`, or the new attribute goes to the end of the group.
+3. **Translate it.** Add the `label` and the `note` to every locale file in `i18n/` except `en_US.csv`.
+4. **Name it for the readers.** Add the name without the `myparcel_` prefix to
    `Service\ProductAttributes::ATTRIBUTES`, so that one load reads it with the others.
-4. **Read it where it applies:**
+5. **Read it where it applies:**
    - An attribute that forces the shipment option of the same name: give the option the
      `keepAtCheckout` flag in `ShipmentOption::DEFINITIONS`. `ShipmentOptionsResolver::getOptionFromProducts()`
      then reads it, `Model\Source\DefaultOptions::sourceOf()` returns `OptionSource::PRODUCT`, as for
@@ -84,7 +87,7 @@ steps in this order:
      a boolean.
    - Any other attribute decides what the consumer may choose at checkout: read it in
      `Service\CartShippingRules`. `priority_delivery` is the example of a boolean attribute.
-5. **Test it.** Test the reader with a product that has the attribute on, and with one that has it
+6. **Test it.** Test the reader with a product that has the attribute on, and with one that has it
    off. `Tests/Helpers/DeliveryOptionsFixtures.php` takes every toggle from `ShipmentOption::DEFINITIONS`.
 
 Use `ProductAttributes` to read the attribute, never the EAV tables: Adobe Commerce keys those tables
