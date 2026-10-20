@@ -95,10 +95,9 @@ All deliberate. A reader who finds them should treat them as decisions, not omis
    `ShipmentOptionsResolver` adds each missing companion one level deep, and never one that an
    option already on excludes. For `excludes`, the module ranks where each value came from
    (`OptionSource`): product, then the merchant (the options modal or the POST), then checkout, then
-   configuration. The stronger source
-   wins, so the outcome does not depend on the order of options in the code. On an equal source
-   both options stay and the API refuses the shipment, so an 18+ order never loses its age check
-   without a message. Each change is logged with the order.
+   configuration. The stronger source wins, so the outcome does not depend on the order of options
+   in the code. On an equal source both options stay and the API refuses the shipment, so an 18+
+   order never loses its age check without a message. Each change is logged with the order.
 
 ## Vocabulary per boundary
 
@@ -280,6 +279,8 @@ The module stores what the merchant types, up to 18 characters, and sends digits
 - The export switches on an option that a chosen option requires, such as signature with PostNL
   insurance. It switches off an option that a stronger source excludes, such as receipt code next
   to a product's age check. Each change is logged with the order.
+- The settings form shows, per scope, the carriers and options of that scope's contract. A new
+  install starts with every carrier, option and fee off. An existing install keeps its values.
 - A shipment options modal on the order grid, the shipment grid, the order and shipment views and
   the New Shipment page. It saves carrier, package type, options, insurance, label amount,
   digital stamp weight, the delivery date (or its removal) and the package dimensions on the order,
