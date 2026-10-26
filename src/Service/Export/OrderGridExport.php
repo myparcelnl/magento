@@ -38,7 +38,7 @@ class OrderGridExport
      * @param string[] $orderIds
      *
      * @return bool true when the orders went out as whole orders; false when the caller must create shipments
-     * @throws LocalizedException when the selection mixes order v1 accounts and others
+     * @throws LocalizedException when the selection mixes order v1 accounts and others, or an account has no stored features
      */
     public function export(MagentoOrderCollection $collection, array $orderIds): bool
     {
@@ -60,11 +60,11 @@ class OrderGridExport
         return true;
     }
 
-    /** @throws LocalizedException when some selected orders' accounts have order v1 and others do not */
+    /** @throws LocalizedException when some selected orders' accounts have order v1 and others do not, or one has no stored features */
     private function hasOrderV1(OrderCollection $orders): bool
     {
         $modes = array_unique(array_map(
-            fn($storeId): bool => $this->storedAccount->hasOrderV1ForStore((int) $storeId),
+            fn($storeId): bool => $this->storedAccount->hasOrderV1ForExport((int) $storeId),
             array_unique($orders->getColumnValues('store_id'))
         ));
 
