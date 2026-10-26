@@ -71,6 +71,7 @@ it('reads an empty delivery options column as no choice, rather than failing to 
     $objectManager->shouldReceive('get')
         ->with(Magento\Framework\Serialize\Serializer\Json::class)
         ->andReturn(new Magento\Framework\Serialize\Serializer\Json());
+    $objectManager->shouldReceive('get')->with(MyParcelNL\Magento\Service\Dating::class)->andReturn(datingOn(date('Y-m-d')));
 
     $options = new OrderShipmentOptions($objectManager, createOrder(['deliveryOptions' => '']), [], $defaultOptions);
 
