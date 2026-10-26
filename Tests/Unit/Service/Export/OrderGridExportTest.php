@@ -11,8 +11,11 @@ use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Export\OrderGridExport;
 
-/** @param array<int, bool> $orderV1ByStore the selected orders' stores and whether each account has order v1 */
-function buildOrderGridExport(array $orderV1ByStore): OrderGridExport
+/**
+ * @param array<int, bool>   $orderV1ByStore the selected orders' stores and whether each account has order v1
+ * @param StoredAccount|null $storedAccount  a real one to test the decision too; a mock of $orderV1ByStore when null
+ */
+function buildOrderGridExport(array $orderV1ByStore, ?StoredAccount $storedAccount = null): OrderGridExport
 {
     $orders = Mockery::mock(OrderCollection::class);
     $orders->shouldReceive('addAttributeToFilter')->once()->with('entity_id', ['in' => ['1', '2']]);
@@ -21,10 +24,12 @@ function buildOrderGridExport(array $orderV1ByStore): OrderGridExport
     $orderCollectionFactory = Mockery::mock(OrderCollectionFactory::class);
     $orderCollectionFactory->shouldReceive('create')->andReturn($orders);
 
-    $storedAccount = Mockery::mock(StoredAccount::class);
-    $storedAccount->shouldReceive('hasOrderV1ForStore')->andReturnUsing(
-        static fn(int $storeId): bool => $orderV1ByStore[$storeId]
-    );
+    if (null === $storedAccount) {
+        $storedAccount = Mockery::mock(StoredAccount::class);
+        $storedAccount->shouldReceive('hasOrderV1ForExport')->andReturnUsing(
+            static fn(int $storeId): bool => $orderV1ByStore[$storeId]
+        );
+    }
 
     return new OrderGridExport($storedAccount, $orderCollectionFactory);
 }
@@ -87,4 +92,23 @@ it('refuses selected orders without a shipment, and makes no concepts', function
 
     expect(fn () => buildOrderGridExport([1 => false])->export($collection, ['1', '2']))
         ->toThrow(LocalizedException::class, MagentoCollection::ERROR_ORDER_HAS_NO_SHIPMENT);
+});
+
+it('refuses the export with the import error when an account has no stored features', function () {
+    stubAccountSettingsReader([
+        settingsPathFor('v1-key')      => accountSettingsRow([], [
+            'account'  => ['id' => 7, 'proposition_id' => 1],
+            'features' => ['LEGACY_ORDER_MANAGEMENT'],
+        ]),
+        settingsPathFor('old-row-key') => accountSettingsRow([], ['account' => ['id' => 6, 'proposition_id' => 1]]),
+    ]);
+
+    $collection = Mockery::mock(MagentoOrderCollection::class);
+    $collection->shouldReceive('setOrderCollection')->once()->andReturnSelf();
+    $collection->shouldNotReceive('setOptionsFromParameters', 'setFulfilment');
+
+    $export = buildOrderGridExport([1 => true, 2 => false], storedAccountForStores([1 => 'v1-key', 2 => 'old-row-key']));
+
+    expect(fn() => $export->export($collection, ['1', '2']))
+        ->toThrow(LocalizedException::class, StoredAccount::ERROR_FEATURES_UNKNOWN);
 });

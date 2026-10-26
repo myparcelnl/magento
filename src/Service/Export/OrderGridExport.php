@@ -40,7 +40,8 @@ class OrderGridExport
      * @param string[] $orderIds
      *
      * @return bool true when the caller must fetch the labels; false after an order v1 export or a concept request
-     * @throws LocalizedException when the selection mixes order v1 accounts and others, or no selected order has a shipment
+     * @throws LocalizedException when the selection mixes order v1 accounts and others, an account has no
+     *                            stored features, or no selected order has a shipment
      */
     public function export(MagentoOrderCollection $collection, array $orderIds): bool
     {
@@ -77,11 +78,11 @@ class OrderGridExport
         return Config::REQUEST_TYPE_CONCEPT !== $collection->getOption('request_type');
     }
 
-    /** @throws LocalizedException when some selected orders' accounts have order v1 and others do not */
+    /** @throws LocalizedException when some selected orders' accounts have order v1 and others do not, or one has no stored features */
     private function hasOrderV1(OrderCollection $orders): bool
     {
         $modes = array_unique(array_map(
-            fn($storeId): bool => $this->storedAccount->hasOrderV1ForStore((int) $storeId),
+            fn($storeId): bool => $this->storedAccount->hasOrderV1ForExport((int) $storeId),
             array_unique($orders->getColumnValues('store_id'))
         ));
 
