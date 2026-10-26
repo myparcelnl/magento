@@ -14,6 +14,7 @@ use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesProvider;
 use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Magento\Service\Dating;
 use MyParcelNL\Magento\Service\Export\CustomsDeclarationBuilder;
 use MyParcelNL\Magento\Service\Export\FulfilmentRecipients;
 use MyParcelNL\Magento\Service\Export\OrderShipmentOptions;
@@ -48,6 +49,7 @@ function createOrderShipmentOptions(
     $objectManager = Mockery::mock(ObjectManagerInterface::class);
     $objectManager->shouldReceive('get')->with(JsonSerializer::class)->andReturn(new JsonSerializer());
     $objectManager->shouldReceive('get')->with(Config::class)->andReturn(createConfig($configValues));
+    $objectManager->shouldReceive('get')->with(Dating::class)->andReturn(datingOn(date('Y-m-d')));
 
     if (null !== $capabilities) {
         $provider = Mockery::mock(CapabilitiesProvider::class);
@@ -109,6 +111,7 @@ function mockExportObjectManager(Config $config): ObjectManagerInterface
     $objectManager->shouldReceive('get')->with(ShipmentApiProvider::class)
         ->andReturn(createShipmentApiProvider($config));
     $objectManager->shouldReceive('get')->with(ShipmentValidator::class)->andReturn(new ShipmentValidator());
+    $objectManager->shouldReceive('get')->with(Dating::class)->andReturn(datingOn(date('Y-m-d')));
     $storedAccount = storedAccountAt(CountryCodes::CC_NL);
     $objectManager->shouldReceive('get')->with(StoredAccount::class)->andReturn($storedAccount);
     $objectManager->shouldReceive('get')->with(RecipientFields::class)->andReturn(new RecipientFields());
