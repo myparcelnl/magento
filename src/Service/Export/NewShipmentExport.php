@@ -49,6 +49,9 @@ class NewShipmentExport
      */
     public function export(Shipment $shipment, MagentoOrderCollection $collection): void
     {
+        // First: it refuses an account without stored features, before a track exists.
+        $orderV1 = $this->storedAccount->hasOrderV1ForExport((int) $shipment->getStoreId());
+
         $options = $collection->setOptionsFromParameters()->getOptions();
 
         if (isset($options['carrier']) && false === $options['carrier']) {
@@ -57,7 +60,7 @@ class NewShipmentExport
 
         // a PPS order needs no label shipment: building one would only call capabilities, and a build
         // error would stop the export
-        if ($this->storedAccount->hasOrderV1ForStore((int) $shipment->getStoreId())) {
+        if ($orderV1) {
             $order      = $shipment->getOrder();
             $uuidBefore = $order->getData('myparcel_uuid');
 
