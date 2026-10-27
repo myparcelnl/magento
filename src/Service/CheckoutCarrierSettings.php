@@ -24,6 +24,7 @@ class CheckoutCarrierSettings
     private PackageTypeResolver $packageTypeResolver;
     private CartShippingRules   $cartRules;
     private CapabilitiesLookup  $capabilityLookup;
+    private DropOffSettings     $dropOffSettings;
 
     public function __construct(
         Tax                 $tax,
@@ -31,7 +32,8 @@ class CheckoutCarrierSettings
         DeliveryCosts       $deliveryCosts,
         PackageTypeResolver $packageTypeResolver,
         CartShippingRules   $cartRules,
-        CapabilitiesLookup  $capabilityLookup
+        CapabilitiesLookup  $capabilityLookup,
+        DropOffSettings     $dropOffSettings
     )
     {
         $this->tax                 = $tax;
@@ -40,6 +42,7 @@ class CheckoutCarrierSettings
         $this->packageTypeResolver = $packageTypeResolver;
         $this->cartRules           = $cartRules;
         $this->capabilityLookup    = $capabilityLookup;
+        $this->dropOffSettings     = $dropOffSettings;
     }
 
     /**
@@ -145,7 +148,7 @@ class CheckoutCarrierSettings
                 'allowSameDayDelivery'  => false,
                 'allowExpressDelivery'  => $allowExpressDelivery,
 
-                'dropOffDays' => $this->getDropOffDays($carrierName),
+                'dropOffDays' => $this->dropOffSettings->dropOffDays($carrierName),
 
                 // because of how the delivery options work, we need to put the correctly calculated price in separate keys:
                 'pricePackageTypeMailbox'      => $basePrice,
@@ -195,21 +198,5 @@ class CheckoutCarrierSettings
 
         // the difference first, so equal base prices leave the fee exactly as it was
         return max(-$standard, $basePrices[$deliveryType] - $standard + $fee);
-    }
-
-    private function getDropOffDays(string $carrierName): array
-    {
-        $carrierPath = Config::getCarrierPath($carrierName);
-        $dropOffDays = [];
-        for ($weekday = 0; $weekday < 7; $weekday++) {
-            if ($this->config->getBoolConfig($carrierPath, "drop_off_days/day_{$weekday}_active")) {
-                $dropOffDays[] = (object) [
-                    'weekday'    => $weekday,
-                    'cutoffTime' => $this->config->getTimeConfig($carrierPath, "drop_off_days/cutoff_time_$weekday"),
-                ];
-            }
-        }
-
-        return $dropOffDays;
     }
 }
