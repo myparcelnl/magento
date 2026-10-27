@@ -119,7 +119,7 @@ class NewShipmentExport
 
         // Each built shipment carries its own track, so nothing is paired by position.
         foreach ($builtShipments as $built) {
-            if (! $built->getTrack()->getData('myparcel_consignment_id')) {
+            if (! $built->getTrack()->getData(Config::FIELD_MYPARCEL_SHIPMENT_ID)) {
                 continue;
             }
 
