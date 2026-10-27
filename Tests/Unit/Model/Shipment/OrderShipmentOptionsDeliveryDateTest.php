@@ -19,7 +19,7 @@ it('sends the delivery date with a package small', function () {
         'DE'
     );
 
-    expect($subject->shipmentOptions()->getDeliveryDate())->toBe('2099-08-20 00:00:00');
+    expect($subject->sdkShipmentOptions()->getDeliveryDate())->toBe('2099-08-20 00:00:00');
 });
 
 /** The API refuses a delivery date for DPD and bpost, and together with collect. */
@@ -33,7 +33,7 @@ function deliveryDateSentFor(string $carrier, array $chosen = []): ?string
         $chosen,
         ['carrier' => $carrier, 'deliveryType' => 'standard', 'date' => '2099-08-20'],
         $defaultOptions
-    )->shipmentOptions()->getDeliveryDate();
+    )->sdkShipmentOptions()->getDeliveryDate();
 }
 
 it('sends no delivery date for a carrier that refuses one', function (string $carrier) {
@@ -51,5 +51,5 @@ it('sends no delivery date when none is stored', function () {
 
     $subject = createOrderShipmentOptions([], ['deliveryType' => 'standard', 'date' => ''], $defaultOptions);
 
-    expect($subject->shipmentOptions()->getDeliveryDate())->toBeNull();
+    expect($subject->sdkShipmentOptions()->getDeliveryDate())->toBeNull();
 });

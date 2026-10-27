@@ -18,7 +18,7 @@ function labelDescriptionFor(string $description): string
 
     $subject = createOrderShipmentOptions([], null, $defaultOptions, ['print/label_description' => $description], 'DE');
 
-    return (string) $subject->shipmentOptions()->getLabelDescription();
+    return (string) $subject->sdkShipmentOptions()->getLabelDescription();
 }
 
 it('leaves a description that already fits exactly alone', function () {
