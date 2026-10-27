@@ -253,7 +253,7 @@ class OrderOptionsWriter
 
     /**
      * Check what the save switches on or changes, and the package type and label amount a carrier or
-     * package type change keeps. Unverified capabilities check only the module's own rules.
+     * package type change keeps. Unverified capabilities check only the label amount.
      *
      * @throws LocalizedException
      */
@@ -267,13 +267,6 @@ class OrderOptionsWriter
         $refuse      = static function (string $what) use ($order): LocalizedException {
             return new LocalizedException(__('%1: %2 is not available for this account.', $order->getIncrementId(), $what));
         };
-
-        // The module's own rule, so also when capabilities are unverified: in bulk the form cannot ask it.
-        foreach (array_keys(array_filter($changes->options())) as $option) {
-            if (! ShipmentOption::allowedForDeliveryType($option, $stored['deliveryType'] ?? null)) {
-                throw new LocalizedException(__('%1: %2 is not available for this delivery type.', $order->getIncrementId(), $option));
-            }
-        }
 
         $moved       = null !== $changes->carrier() || null !== $changes->packageType();
         // A new carrier or package type can lower the maximum, so a kept amount is checked too.
@@ -295,7 +288,8 @@ class OrderOptionsWriter
             throw $refuse((string) $packageType);
         }
 
-        $narrow = $lookup->forRequest($storeId, $country, $packageType, $carrier);
+        // With the delivery type, so an option that the delivery type does not allow is refused.
+        $narrow = $lookup->forRequest($storeId, $country, $packageType, $carrier, $stored['deliveryType'] ?? null);
 
         foreach (array_keys(array_filter($changes->options())) as $option) {
             if (! $narrow->hasOption($carrier, $packageType, $option)) {

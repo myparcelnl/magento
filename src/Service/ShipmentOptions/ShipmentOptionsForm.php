@@ -52,9 +52,8 @@ class ShipmentOptionsForm
     private DigitalStampWeight $digitalStampWeight;
     private bool                $bulk = false;
 
-    /** Read once: the form asks per carrier, package type and option, and an unknown type logs. */
+    /** Read once, so delivery options that do not build log one warning per form. */
     private ?TypeValue          $storedDeliveryType = null;
-    private bool                $unknownDeliveryTypeLogged = false;
 
     public function __construct(
         Order                  $order,
@@ -168,34 +167,6 @@ class ShipmentOptionsForm
     public function isPickup(): bool
     {
         return DeliveryType::PICKUP === $this->readStoredDeliveryType()->id();
-    }
-
-    /**
-     * Null means the order carries a delivery type we do not recognise, so callers withhold
-     * anything that depends on it rather than guessing. Absent is different: no stored type means
-     * there was never a choice to honour, so it defaults quietly.
-     */
-    private function getDeliveryType(): ?int
-    {
-        $stored = $this->readStoredDeliveryType();
-
-        if ($stored->isAbsent()) {
-            return DeliveryType::DEFAULT;
-        }
-
-        $deliveryType = $stored->id();
-
-        if (null === $deliveryType && ! $this->unknownDeliveryTypeLogged) {
-            $this->unknownDeliveryTypeLogged = true;
-            Logger::warning(sprintf(
-                'Unrecognised delivery type "%s" on order %s; shipment options that depend on the '
-                . 'delivery type are withheld rather than guessed.',
-                (string) $stored->name(),
-                (string) $this->order->getIncrementId()
-            ));
-        }
-
-        return $deliveryType;
     }
 
     /** Absent, unparseable or unknown-shape options count as absent; a known shape that fails to build logs a warning. */
@@ -327,18 +298,6 @@ class ShipmentOptionsForm
 
     private function hasShipmentOption(string $carrier, string $packageType, string $shipmentOption): bool
     {
-        // getDeliveryType() answers null for a stored type the module does not know, and
-        // allowedForDeliveryType() reads that as standard, so name it explicitly instead. In bulk
-        // each order has its own delivery type, so the save decides instead.
-        if (! $this->bulk) {
-            $deliveryTypeId = $this->getDeliveryType();
-            $deliveryType   = null === $deliveryTypeId ? 'unknown' : DeliveryType::nameFromIdOrNull($deliveryTypeId);
-
-            if (! ShipmentOption::allowedForDeliveryType($shipmentOption, $deliveryType)) {
-                return false;
-            }
-        }
-
         return $this->getCapabilities($packageType)->hasOption($carrier, $packageType, $shipmentOption);
     }
 

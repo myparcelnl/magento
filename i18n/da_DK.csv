@@ -532,7 +532,6 @@ Reload the page,Genindlæs siden
 "The pickup location belongs to the current carrier. With another carrier, the order ships as a home delivery.","Afhentningsstedet hører til den nuværende transportør. Med en anden transportør leveres ordren til hjemmet."
 "Select orders of one MyParcel account. The selected orders belong to more than one.","Vælg ordrer fra én MyParcel-konto. De valgte ordrer hører til mere end én konto."
 "%1: %2 is not available for this account.","%1: %2 er ikke tilgængelig for denne konto."
-"%1: %2 is not available for this delivery type.","%1: %2 er ikke tilgængelig for denne leveringstype."
 "%1: %2 allows at most %3 labels.","%1: %2 tillader højst %3 labels."
 "%1: the pickup location of this order cannot be read. Choose a carrier to ship it as a home delivery.","%1: afhentningsstedet for denne ordre kan ikke læses. Vælg en transportør for at levere den til hjemmet."
 "The MyParcel options could not be processed. Please check the log.","MyParcel-indstillingerne kunne ikke behandles. Tjek loggen."

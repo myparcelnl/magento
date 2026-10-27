@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Magento\Framework\Exception\LocalizedException;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
+use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesProvider;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Dating;
@@ -11,27 +12,32 @@ use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
 use MyParcelNL\Magento\Service\OrderGridColumns;
 use MyParcelNL\Magento\Service\ShipmentOptions\OptionChanges;
 use MyParcelNL\Magento\Service\ShipmentOptions\OrderOptionsWriter;
+use MyParcelNL\Sdk\Model\Capabilities\CapabilitiesRequest;
 
 /**
  * A merchant's change lands in the order's stored delivery options, and only the fields it names.
  *
- * @param array<int,\Magento\Sales\Model\Order> $orders
- * @param array<int,string|null>                $apiKeyByStore
+ * @param array<int,\Magento\Sales\Model\Order>                             $orders
+ * @param CapabilitySet|callable(CapabilitiesRequest):CapabilitySet|null $capabilities one answer for every request, or one per request
+ * @param array<int,string|null>                                            $apiKeyByStore
  *
  * @return object{saved: array<int,array<string,mixed>>}
  */
 function writeOrderOptions(
-    array          $orders,
-    array          $changes,
-    ?CapabilitySet $capabilities = null,
-    array          $apiKeyByStore = [1 => 'key-a'],
-    ?Dating        $dating = null
+    array   $orders,
+    array   $changes,
+    $capabilities = null,
+    array   $apiKeyByStore = [1 => 'key-a'],
+    ?Dating $dating = null
 ): object
 {
     $did = new class { public array $saved = []; };
 
-    $repository = Mockery::mock(CapabilitiesProvider::class);
-    $repository->shouldReceive('forApiKey')->andReturn($capabilities ?? CapabilitySet::fromApiResults([capabilityResult()]));
+    $capabilities = $capabilities ?? CapabilitySet::fromApiResults([capabilityResult()]);
+    $repository   = Mockery::mock(CapabilitiesProvider::class);
+    $repository->shouldReceive('forApiKey')->andReturnUsing(
+        static fn(string $apiKey, CapabilitiesRequest $request): CapabilitySet => is_callable($capabilities) ? $capabilities($request) : $capabilities
+    );
 
     $apiProvider = Mockery::mock(ShipmentApiProvider::class);
     $apiProvider->shouldReceive('apiKeyForStoreOrNull')->andReturnUsing(
@@ -190,18 +196,31 @@ it('refuses an option the account does not offer for the request, and writes not
         ->toThrow(LocalizedException::class, 'age_check');
 });
 
-it('refuses an option the delivery type of an order does not allow, also while capabilities are unverified', function () {
+/** Capabilities that offer receipt code for standard delivery only. Without a delivery type, they offer it. */
+function receiptCodeOnStandardOnly(): callable
+{
+    return static function (CapabilitiesRequest $request): CapabilitySet {
+        $options = in_array($request->getDeliveryType(), [null, DeliveryType::toV2Name(DeliveryType::STANDARD_NAME)], true)
+            ? capabilityOptions(['requiresReceiptCode' => ['isRequired' => false, 'isSelectedByDefault' => false]])
+            : capabilityOptions();
+
+        return CapabilitySet::fromApiResults([capabilityResult(['options' => $options])]);
+    };
+}
+
+it('refuses an option that the account does not offer for the delivery type of the order', function () {
     $evening = writableOrder(['carrier' => 'postnl', 'deliveryType' => 'evening']);
 
-    expect(fn() => writeOrderOptions([$evening], ['options' => ['receipt_code' => '1']], CapabilitySet::permissive()))
-        ->toThrow(LocalizedException::class, 'receipt_code is not available for this delivery type');
+    expect(fn() => writeOrderOptions([$evening], ['options' => ['receipt_code' => '1']], receiptCodeOnStandardOnly()))
+        ->toThrow(LocalizedException::class, 'receipt_code is not available for this account')
+        ->and($evening->written)->toBe([]);
 });
 
-it('accepts an option that the delivery type of the order allows', function () {
+it('accepts an option that the account offers for the delivery type of the order', function () {
     $did = writeOrderOptions(
         [writableOrder(['carrier' => 'postnl', 'deliveryType' => 'standard'])],
         ['options' => ['receipt_code' => '1']],
-        CapabilitySet::permissive()
+        receiptCodeOnStandardOnly()
     );
 
     expect(writtenOptions($did)['shipmentOptions']['receipt_code'])->toBeTrue();
@@ -265,8 +284,8 @@ it('writes no order of a selection when a later order is refused', function () {
         writableOrder(['carrier' => 'postnl', 'deliveryType' => 'evening'], ['getId' => 2]),
     ];
 
-    expect(fn() => writeOrderOptions($orders, ['options' => ['receipt_code' => '1']], CapabilitySet::permissive()))
-        ->toThrow(LocalizedException::class, 'receipt_code is not available for this delivery type')
+    expect(fn() => writeOrderOptions($orders, ['options' => ['receipt_code' => '1']], receiptCodeOnStandardOnly()))
+        ->toThrow(LocalizedException::class, 'receipt_code is not available for this account')
         ->and($orders[0]->written)->toBe([])
         ->and($orders[1]->written)->toBe([]);
 });
