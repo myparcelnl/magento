@@ -41,7 +41,7 @@ function sdkOptionsFor(array $stored, ?CapabilitySet $capabilities = null): SdkS
 
     $objectManager = orderShipmentOptionsObjectManager($config, $capabilities);
 
-    return (new OrderShipmentOptions($objectManager, $order, new DefaultOptions($order)))->shipmentOptions();
+    return (new OrderShipmentOptions($objectManager, $order, new DefaultOptions($order)))->sdkShipmentOptions();
 }
 
 /** Delivery options in which the merchant saved $option on in the options modal. */

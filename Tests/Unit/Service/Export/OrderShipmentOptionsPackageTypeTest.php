@@ -13,7 +13,7 @@ function packageTypeOf(array $stored): int
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::PACKAGE);
 
-    return createOrderShipmentOptions([], $stored, $defaultOptions)->packageType();
+    return createOrderShipmentOptions([], $stored, $defaultOptions)->packageTypeToShip();
 }
 
 it('takes the package type the order stored', function () {
@@ -61,5 +61,5 @@ it('reads an empty delivery options column as no choice, rather than failing to 
         $defaultOptions
     );
 
-    expect($options->deliveryOptions()->getCarrier())->toBe('postnl');
+    expect($options->deliveryOptionsToShip()->getCarrier())->toBe('postnl');
 });
