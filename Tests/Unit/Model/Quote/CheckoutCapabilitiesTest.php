@@ -21,6 +21,7 @@ use MyParcelNL\Magento\Service\CartShippingRules;
 use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\DeliveryCosts;
+use MyParcelNL\Magento\Service\DropOffSettings;
 use MyParcelNL\Magento\Service\PackageTypeResolver;
 use MyParcelNL\Magento\Service\Tax;
 
@@ -102,6 +103,7 @@ function createCheckoutWith(array $capabilities, string $country = 'NL', array $
         $collaborators['capabilityLookup'],
         $collaborators['contractDefinitions'] ?? contractFor($capabilities),
         $collaborators['storedAccount'] ?? Mockery::mock(StoredAccount::class, ['propositionForStore' => null]),
+        new DropOffSettings($collaborators['config']),
         $session
     );
 
@@ -383,7 +385,8 @@ function carrierSettingsFor(
         $deliveryCosts,
         $collaborators['packageTypeResolver'],
         $cartRules,
-        $collaborators['capabilityLookup']
+        $collaborators['capabilityLookup'],
+        new DropOffSettings($collaborators['config'])
     );
 
     return $carrierSettings->getCarrierSettings($collaborators['quote'], 1, $packageType, 'NL', [$carrierName])[$carrierName] ?? null;

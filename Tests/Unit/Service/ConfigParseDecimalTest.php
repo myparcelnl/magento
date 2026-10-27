@@ -28,7 +28,7 @@ it('reads a decimal as entered in any common notation', function (string $entere
 it('reads a stored setting through getFloatConfig() in any notation', function (?string $stored, float $expected) {
     $config = Mockery::mock(Config::class)->makePartial();
     $config->shouldReceive('getConfigValue')
-        ->with('myparcelnl_magento_postnl_settings/delivery/signature_fee')
+        ->with('myparcelnl_magento_postnl_settings/delivery/signature_fee', null)
         ->andReturn($stored);
 
     expect($config->getFloatConfig('myparcelnl_magento_postnl_settings/', 'delivery/signature_fee'))->toBe($expected);

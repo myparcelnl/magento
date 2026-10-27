@@ -11,6 +11,7 @@ use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 use MyParcelNL\Magento\Service\CartShippingRules;
 use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
 use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Magento\Service\DropOffSettings;
 use MyParcelNL\Magento\Service\PackageTypeResolver;
 
 /**
@@ -38,6 +39,7 @@ function activeCarriersFor(array $contracted, array $switchedOn): array
         Mockery::mock(CapabilitiesLookup::class),
         storedContractFor(1, $contracted),
         Mockery::mock(StoredAccount::class),
+        Mockery::mock(DropOffSettings::class),
         $session
     );
 
