@@ -8,11 +8,11 @@ use Magento\Sales\Model\ResourceModel\Order as OrderResource;
 use Magento\Sales\Model\ResourceModel\Order\Status\History\CollectionFactory as OrderStatusHistoryCollectionFactory;
 use MyParcelNL\Magento\Service\Export\ExportErrorRecorder;
 use MyParcelNL\Magento\Service\Export\FulfilmentExport;
-use MyParcelNL\Magento\Service\Export\FulfilmentOrderBuilder;
+use MyParcelNL\Magento\Service\Export\OrderV1Builder;
 use MyParcelNL\Magento\Service\UserAgent;
 use MyParcelNL\Sdk\Helper\MyParcelCurl;
 use MyParcelNL\Sdk\Model\Carrier\CarrierPostNL;
-use MyParcelNL\Sdk\Model\Fulfilment\Order as FulfilmentOrder;
+use MyParcelNL\Sdk\Model\Fulfilment\Order as SdkOrderV1;
 use MyParcelNL\Sdk\Model\MyParcelRequest;
 
 /**
@@ -21,10 +21,10 @@ use MyParcelNL\Sdk\Model\MyParcelRequest;
  */
 
 /** Build an order with the real builder, with the given increment id as its external identifier. */
-function buildPpsOrder(string $incrementId): FulfilmentOrder
+function buildOrderV1Order(string $incrementId): SdkOrderV1
 {
-    return createFulfilmentOrderBuilder()->build(
-        createFulfilmentMagentoOrder(
+    return createOrderV1Builder()->build(
+        createOrderV1MagentoOrder(
             ['carrier' => CarrierPostNL::NAME, 'deliveryType' => 'standard'],
             ['getIncrementId' => $incrementId]
         ));
@@ -80,7 +80,7 @@ function createHistoryRows(array $rows): object
  *
  * @return array{0: FulfilmentExport, 1: Order[]}
  */
-function createPpsExport(array $incrementIds, object $did, callable $save, ?object $history = null): array
+function createOrderV1Export(array $incrementIds, object $did, callable $save, ?object $history = null): array
 {
     $orderResource = Mockery::mock(OrderResource::class);
     $orderResource->shouldReceive('save')->andReturnUsing($save);
@@ -126,13 +126,13 @@ function createPpsExport(array $incrementIds, object $did, callable $save, ?obje
 /**
  * Run exportChunk() for one chunk. $answer answers the order request, $noteAnswer every order-note request.
  *
- * @param array<string,FulfilmentOrder>                           $builtByIncrementId what the builder returns per order
+ * @param array<string,SdkOrderV1>                           $builtByIncrementId what the builder returns per order
  * @param array{response?: string, code?: int, timeout?: string} $answer
  * @param array{response: string, code: int}|null                $noteAnswer
  *
  * @return array{errors: string[], warnings: string[], exported: string[], sent: array<string, string[]>, headers: array<string, array<string, string>[]>, rows: array<string, string|null>}
  */
-function runPpsChunk(
+function runOrderV1Chunk(
     array    $builtByIncrementId,
     array    $answer,
     ?object  $history = null,
@@ -178,7 +178,7 @@ function runPpsChunk(
         return $curl;
     });
 
-    [$export, $magentoOrders] = createPpsExport(
+    [$export, $magentoOrders] = createOrderV1Export(
         array_keys($builtByIncrementId),
         $did,
         static function (Order $order) use ($save, $did): void {
@@ -192,7 +192,7 @@ function runPpsChunk(
         $history
     );
 
-    $builder = Mockery::mock(FulfilmentOrderBuilder::class);
+    $builder = Mockery::mock(OrderV1Builder::class);
 
     foreach ($magentoOrders as $order) {
         $builder->shouldReceive('build')->with($order)

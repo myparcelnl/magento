@@ -40,7 +40,7 @@ function createShipmentsModeCollection(string $requestType): MagentoOrderCollect
     $collection = Mockery::mock(MagentoOrderCollection::class);
     $collection->shouldReceive('setOrderCollection')->once()->andReturnSelf();
     $collection->shouldReceive('setOptionsFromParameters')->once()->ordered()->andReturnSelf();
-    $collection->shouldNotReceive('setFulfilment');
+    $collection->shouldNotReceive('exportAsOrderV1');
     $collection->shouldReceive('setNewMagentoShipment')->once()->ordered()->with(false)->andReturnSelf();
     $collection->shouldReceive('reload')->once()->ordered()->andReturnSelf();
     $collection->shouldReceive('hasShipment')->once()->ordered()->andReturnTrue();
@@ -57,7 +57,7 @@ it('sends whole orders for order v1 accounts and makes no shipments or concepts'
     $collection = Mockery::mock(MagentoOrderCollection::class);
     $collection->shouldReceive('setOrderCollection')->once()->with(Mockery::type(OrderCollection::class))->andReturnSelf();
     $collection->shouldReceive('setOptionsFromParameters')->once()->andReturnSelf();
-    $collection->shouldReceive('setFulfilment')->once()->andReturnSelf();
+    $collection->shouldReceive('exportAsOrderV1')->once()->andReturnSelf();
     $collection->shouldNotReceive('setNewMagentoShipment', 'createMyParcelConcepts');
 
     expect(buildOrderGridExport([1 => true, 2 => true])->export($collection, ['1', '2']))->toBeFalse();
@@ -78,7 +78,7 @@ it('asks for no labels after a concept request', function () {
 it('refuses a selection that mixes order v1 accounts and others, and exports nothing', function () {
     $collection = Mockery::mock(MagentoOrderCollection::class);
     $collection->shouldReceive('setOrderCollection')->once()->andReturnSelf();
-    $collection->shouldNotReceive('setOptionsFromParameters', 'setFulfilment');
+    $collection->shouldNotReceive('setOptionsFromParameters', 'exportAsOrderV1');
 
     expect(fn() => buildOrderGridExport([1 => true, 2 => false])->export($collection, ['1', '2']))
         ->toThrow(LocalizedException::class, OrderGridExport::ERROR_MIXED_ORDER_V1);
@@ -105,7 +105,7 @@ it('refuses the export with the import error when an account has no stored featu
 
     $collection = Mockery::mock(MagentoOrderCollection::class);
     $collection->shouldReceive('setOrderCollection')->once()->andReturnSelf();
-    $collection->shouldNotReceive('setOptionsFromParameters', 'setFulfilment');
+    $collection->shouldNotReceive('setOptionsFromParameters', 'exportAsOrderV1');
 
     $export = buildOrderGridExport([1 => true, 2 => false], storedAccountForStores([1 => 'v1-key', 2 => 'old-row-key']));
 

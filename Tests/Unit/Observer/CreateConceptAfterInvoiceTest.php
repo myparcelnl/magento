@@ -80,7 +80,7 @@ function invoiceExportCollection(): MagentoOrderCollection
 
 it('exports the entire order after an invoice for an order v1 account', function () {
     $collection = invoiceExportCollection();
-    $collection->shouldReceive('setFulfilment')->once()->andReturnSelf();
+    $collection->shouldReceive('exportAsOrderV1')->once()->andReturnSelf();
     // Unstubbed: setMagentoTrack(), where the shipment export branches off, fails this test.
 
     $event = invoicedOrderEvent(true); // first: it binds what the observer's constructor reads
@@ -90,7 +90,7 @@ it('exports the entire order after an invoice for an order v1 account', function
 
 it('creates a concept shipment after an invoice for another account', function () {
     $collection = invoiceExportCollection();
-    // Unstubbed: setFulfilment() fails this test.
+    // Unstubbed: exportAsOrderV1() fails this test.
     foreach (['setMagentoTrack', 'setNewMyParcelTracks', 'createMyParcelConcepts', 'updateMagentoTrack'] as $step) {
         $collection->shouldReceive($step)->once()->andReturnSelf();
     }
