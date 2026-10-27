@@ -126,7 +126,7 @@ it('leaves the grid alone when the PPS export did not confirm the order', functi
 /**
  * Runs a shipments-mode export and records what reaches each seam.
  *
- * A new track has no consignment id; createConcepts() stores one per built shipment, from
+ * A new track has no MyParcel shipment id; createConcepts() stores one per built shipment, from
  * $run['storedIds'] by position (null: the API refused it), else 11, 12, ...
  *
  * @param int|null $labelAmount the label amount in the order's delivery options; null stores none
@@ -157,7 +157,7 @@ function labelExportRun(
         public ?ExportReport $report = null;
     };
     $did->recorder = Mockery::spy(ExportErrorRecorder::class);
-    $consignmentIdOf = new SplObjectStorage();
+    $shipmentIdOf = new SplObjectStorage();
 
     $storedAccount = Mockery::mock(StoredAccount::class);
     $storedAccount->shouldReceive('hasOrderV1ForExport')->andReturn(false);
@@ -184,11 +184,11 @@ function labelExportRun(
 
     $shipmentTracks = Mockery::mock(ShipmentTracks::class);
     $shipmentTracks->shouldReceive('createTrack')->with($shipment)->andReturnUsing(
-        static function () use ($consignmentIdOf) {
+        static function () use ($shipmentIdOf) {
             $track = createShipmentTrack();
             $track->shouldReceive('getData')
-                  ->with('myparcel_consignment_id')
-                  ->andReturnUsing(static fn() => $consignmentIdOf[$track] ?? null);
+                  ->with('myparcel_shipment_id')
+                  ->andReturnUsing(static fn() => $shipmentIdOf[$track] ?? null);
 
             return $track;
         }
@@ -217,11 +217,11 @@ function labelExportRun(
 
     $exportService = Mockery::mock(ShipmentExportService::class);
     $exportService->shouldReceive('createConcepts')->andReturnUsing(
-        static function (array $builtShipments) use ($did, $run, $consignmentIdOf) {
+        static function (array $builtShipments) use ($did, $run, $shipmentIdOf) {
             $did->concepts[] = $builtShipments;
 
             foreach (array_values($builtShipments) as $index => $built) {
-                $consignmentIdOf[$built->getTrack()] = array_key_exists($index, $run['storedIds'] ?? [])
+                $shipmentIdOf[$built->getTrack()] = array_key_exists($index, $run['storedIds'] ?? [])
                     ? $run['storedIds'][$index]
                     : 11 + $index;
             }
@@ -279,7 +279,7 @@ it('builds one label per collo for the order', function () {
     $did->recorder->shouldHaveReceived('record')->once()->with($did->report, $did->concepts[0]);
 });
 
-it('adds a track only for the shipments the API gave a consignment id', function () {
+it('adds a track only for the shipments the API gave a MyParcel shipment id', function () {
     $did = labelExportRun(['track_status' => '', 'track_number' => ''], 3, ['storedIds' => [11, null, 13]]);
 
     $tracks = array_map(static fn($built) => $built->getTrack(), $did->concepts[0]);
