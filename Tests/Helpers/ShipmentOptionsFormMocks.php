@@ -61,7 +61,6 @@ function createShipmentOptionsFormWith(
         $defaultOptionsFactory,
         $weight,
         storedAccountAt('NL'),
-        datingOn(date('Y-m-d')),
         new DigitalStampWeight(),
         $bulk
     );
