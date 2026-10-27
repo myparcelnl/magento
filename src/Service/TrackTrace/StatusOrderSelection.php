@@ -34,7 +34,7 @@ class StatusOrderSelection
     }
 
     /**
-     * The PPS orders still waiting for a barcode.
+     * The Order v1 orders still waiting for a barcode.
      *
      * Keyed on the export marker and on the absence of a real barcode, on a track or on the order
      * row. Do not key on sales_order.track_number being null: a placeholder there is not a barcode.
