@@ -368,7 +368,7 @@ function capabilityLookupWith($answers, string $country = 'NL'): CapabilitiesLoo
 
 /**
  * A CapabilitiesProvider that answers only the seeded requests for CAPABILITIES_TEST_API_KEY in
- * $country, without a carrier. Keys as capabilityLookupWith() takes them.
+ * $country, without a carrier, delivery type or options. Keys as capabilityLookupWith() takes them.
  *
  * @param CapabilitySet|array<string,CapabilitySet> $answers
  */
@@ -390,7 +390,8 @@ function capabilitiesProviderAnswering($answers, string $country = 'NL'): Capabi
             $packageType = (string) $request->getPackageType();
 
             if (CAPABILITIES_TEST_API_KEY !== $apiKey || $country !== $request->getCountryCode()
-                || null !== $request->getCarrier() || ! isset($byV2Name[$packageType])) {
+                || null !== $request->getCarrier() || null !== $request->getDeliveryType()
+                || $request->getOptions() || ! isset($byV2Name[$packageType])) {
                 throw new LogicException("The test seeded no capabilities answer for {$request->getCountryCode()}, package type '$packageType'.");
             }
 
