@@ -21,6 +21,7 @@ use MyParcelNL\Magento\Service\CartShippingRules;
 use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\DeliveryCosts;
+use MyParcelNL\Magento\Service\DropOffSettings;
 use MyParcelNL\Magento\Service\PackageTypeResolver;
 use MyParcelNL\Magento\Service\Tax;
 
@@ -102,6 +103,7 @@ function createCheckoutWith(array $capabilities, string $country = 'NL', array $
         $collaborators['capabilityLookup'],
         $collaborators['activeCarriers'] ?? new ActiveCarriers($collaborators['config'], $collaborators['capabilityLookup']),
         $collaborators['storedAccount'] ?? Mockery::mock(StoredAccount::class, ['propositionForStore' => null]),
+        new DropOffSettings($collaborators['config']),
         $session
     );
 
@@ -261,7 +263,7 @@ it('offers only the carriers capabilities report for the country of the quote', 
 it('hands the widget the higher of the product and the configured drop-off delay', function (int $productDelay, int $configDelay, int $expected) {
     $overrides = widgetCollaborators();
     $overrides['config']->shouldReceive('getIntegerConfig')
-        ->with(Config::XML_PATH_GENERAL, 'date_settings/dropoff_delay')->andReturn($configDelay);
+        ->with(Config::XML_PATH_GENERAL, 'date_settings/dropoff_delay', null)->andReturn($configDelay);
 
     $checkoutSetup = createCheckoutWith(['' => CapabilitySet::permissive()], 'NL', [], $overrides);
     $checkoutSetup['cartRules']->shouldReceive('getDropOffDelay')->andReturn($productDelay);
@@ -458,7 +460,8 @@ function carrierSettingsFor(
         $deliveryCosts,
         $collaborators['packageTypeResolver'],
         $cartRules,
-        $collaborators['capabilityLookup']
+        $collaborators['capabilityLookup'],
+        new DropOffSettings($collaborators['config'])
     );
 
     return $carrierSettings->getCarrierSettings($collaborators['quote'], 1, $packageType, 'NL', [$carrierName])[$carrierName] ?? null;
@@ -623,6 +626,7 @@ function widgetConfigWithActiveCarriers(array $activeCarriers): array
         $collaborators['capabilityLookup'],
         Mockery::mock(ActiveCarriers::class, ['forCountry' => $activeCarriers]),
         Mockery::mock(StoredAccount::class, ['propositionForStore' => null]),
+        new DropOffSettings($config),
         $session
     );
 
