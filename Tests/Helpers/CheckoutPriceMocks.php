@@ -80,7 +80,7 @@ function packageTypeResolverMock(): PackageTypeResolver
 function cartShippingRulesMock(array $forced = []): CartShippingRules
 {
     $cartRules = Mockery::mock(CartShippingRules::class);
-    $cartRules->shouldReceive('getForcedOptions')->andReturn($forced)->byDefault();
+    $cartRules->shouldReceive('getForcedCheckoutOptions')->andReturn($forced)->byDefault();
     $cartRules->shouldReceive('hidesDeliveryOptions')->andReturn(false)->byDefault();
     $cartRules->shouldReceive('allowsPriorityDelivery')->andReturn(false)->byDefault();
 

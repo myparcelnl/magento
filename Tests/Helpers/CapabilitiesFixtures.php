@@ -356,8 +356,9 @@ function assertFlatInsuranceShape(array $results): void
  * A CapabilitiesLookup over capabilitiesProviderAnswering(). A request the test did not seed fails it:
  * that is the assertion that the code asked only the requests the test seeded.
  *
- * Requests are keyed by module package type name, with '' for the package-type-agnostic lookup. Pass a
- * single CapabilitySet to seed every request at once, for a test the request distinction is not about.
+ * Requests are keyed by module package type name, with '' for the package-type-agnostic lookup, and
+ * '<package type>|<option,option>' for a lookup with an option filter. Pass a single CapabilitySet
+ * to seed every unfiltered request at once, for a test the request distinction is not about.
  *
  * @param CapabilitySet|array<string,CapabilitySet> $answers
  */
@@ -368,36 +369,61 @@ function capabilityLookupWith($answers, string $country = 'NL'): CapabilitiesLoo
 
 /**
  * A CapabilitiesProvider that answers only the seeded requests for CAPABILITIES_TEST_API_KEY in
- * $country, without a carrier, delivery type or options. Keys as capabilityLookupWith() takes them.
+ * $country, without a carrier or delivery type. Keys as capabilityLookupWith() takes them.
  *
  * @param CapabilitySet|array<string,CapabilitySet> $answers
  */
 function capabilitiesProviderAnswering($answers, string $country = 'NL'): CapabilitiesProvider
 {
-    if ($answers instanceof CapabilitySet) {
-        $answers = array_fill_keys(array_merge([''], array_keys(PackageType::NAMES_IDS_MAP)), $answers);
-    }
+    // One set answers every package type, with or without options.
+    $everyRequest = $answers instanceof CapabilitySet ? $answers : null;
+    $answers      = $everyRequest ? [] : $answers;
+    $byV2Name     = [];
 
-    $byV2Name = [];
+    foreach ($answers as $request => $set) {
+        // A key is "<package type>" or "<package type>|<option,option>", the options sorted.
+        [$packageType, $options] = array_pad(explode('|', (string) $request, 2), 2, '');
+        $v2Name = '' === $packageType ? '' : (string) PackageType::toV2Name($packageType);
 
-    foreach ($answers as $packageType => $set) {
-        $byV2Name['' === $packageType ? '' : (string) PackageType::toV2Name($packageType)] = $set;
+        $byV2Name[$v2Name . '|' . $options] = $set;
     }
 
     $provider = Mockery::mock(CapabilitiesProvider::class);
     $provider->shouldReceive('forApiKey')->andReturnUsing(
-        static function (string $apiKey, CapabilitiesRequest $request) use ($byV2Name, $country): CapabilitySet {
-            $packageType = (string) $request->getPackageType();
+        static function (string $apiKey, CapabilitiesRequest $request) use ($byV2Name, $everyRequest, $country): CapabilitySet {
+            $options = array_keys($request->getOptions() ?? []);
+            sort($options);
+            $seeded = (string) $request->getPackageType() . '|' . implode(',', $options);
 
             if (CAPABILITIES_TEST_API_KEY !== $apiKey || $country !== $request->getCountryCode()
                 || null !== $request->getCarrier() || null !== $request->getDeliveryType()
-                || $request->getOptions() || ! isset($byV2Name[$packageType])) {
-                throw new LogicException("The test seeded no capabilities answer for {$request->getCountryCode()}, package type '$packageType'.");
+                || (! $everyRequest && ! isset($byV2Name[$seeded]))) {
+                throw new LogicException("The test seeded no capabilities answer for {$request->getCountryCode()}, '$seeded'.");
             }
 
-            return $byV2Name[$packageType];
+            return $everyRequest ?? $byV2Name[$seeded];
         }
     );
 
     return $provider;
+}
+
+/**
+ * A lookup whose provider records every request it is asked.
+ *
+ * @return array{0: CapabilitiesLookup, 1: ArrayObject<int, CapabilitiesRequest>}
+ */
+function recordingCapabilitiesLookup(): array
+{
+    $requests = new ArrayObject();
+    $provider = Mockery::mock(CapabilitiesProvider::class);
+    $provider->shouldReceive('forApiKey')->andReturnUsing(
+        static function (string $apiKey, CapabilitiesRequest $request) use ($requests): CapabilitySet {
+            $requests[] = $request;
+
+            return CapabilitySet::fromApiResults([]);
+        }
+    );
+
+    return [capabilitiesLookupOver($provider), $requests];
 }
