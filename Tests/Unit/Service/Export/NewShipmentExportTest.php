@@ -16,7 +16,7 @@ use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
 
 /**
  * Export from the New Shipment page. Magento saves $shipment->getOrder() once more after the
- * observer, so the uuid setFulfilment() stores has to land on that same instance. Exporting a
+ * observer, so the uuid exportAsOrderV1() stores has to land on that same instance. Exporting a
  * reload of the order puts it on a copy, and the later save writes myparcel_uuid back to null.
  */
 
@@ -66,7 +66,7 @@ function ppsOrderCollection(?array &$exported = null): MagentoOrderCollection
 
                    return $collection;
                });
-    $collection->shouldReceive('setFulfilment')->once()->andReturnSelf();
+    $collection->shouldReceive('exportAsOrderV1')->once()->andReturnSelf();
 
     return $collection;
 }

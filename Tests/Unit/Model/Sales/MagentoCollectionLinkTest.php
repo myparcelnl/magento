@@ -46,7 +46,7 @@ it('leaves a track the response said nothing about untouched', function () {
 });
 
 it('reads the tracks once per pass, and hands every caller the same objects', function () {
-    // updateMagentoTrack() reads the shipment id that setFulfilmentTrackData() wrote back off these
+    // updateMagentoTrack() reads the shipment id that setOrderV1TrackData() wrote back off these
     // objects, so fresh instances lose it unless every writer saves first.
     $track      = recordingTrack([], ['getParentId' => 7, 'getData' => 0]);
     $shipment   = createShipment(['getId' => 7, 'getEntityId' => 7]);
