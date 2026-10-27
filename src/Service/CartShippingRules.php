@@ -26,12 +26,13 @@ class CartShippingRules
     }
 
     /**
-     * Get the forced options this cart carries whatever the shopper picks.
+     * Get the forced options this cart carries whatever the shopper picks, by a product or by the
+     * carrier's default option setting.
      *
      * @param  \Magento\Quote\Model\Quote\Item[] $items
      * @return string[]
      */
-    public function getForcedOptions(array $items, string $carrierPath, ?int $storeId = null): array
+    public function getForcedCheckoutOptions(array $items, string $carrierPath, ?int $storeId = null): array
     {
         return array_values(array_filter(
             ShipmentOption::FORCED_OPTIONS,
