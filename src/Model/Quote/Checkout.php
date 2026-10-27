@@ -188,10 +188,14 @@ class Checkout
         return $packageType;
     }
 
-    /** @see CapabilitiesLookup::forRequest() for what a null package type asks, and what it must not be used for. */
-    private function getCapabilities(string $country, ?string $packageType = null): CapabilitySet
+    /**
+     * @see CapabilitiesLookup::forRequest() for what a null package type asks, and what it must not be used for.
+     *
+     * @param string[] $forced the forced ShipmentOption::FORCED_OPTIONS, sent as a filter
+     */
+    private function getCapabilities(string $country, ?string $packageType = null, array $forced = []): CapabilitySet
     {
-        return $this->capabilityLookup->forRequest($this->storeId, $country, $packageType);
+        return $this->capabilityLookup->forRequest($this->storeId, $country, $packageType, null, null, $forced);
     }
 
     /**
@@ -305,17 +309,21 @@ class Checkout
      */
     public function checkPackageType(string $carrierName, string $country): string
     {
-        // The package-type-agnostic question: this method is what decides the package type, so
-        // there is none to narrow by yet.
-        $capabilities = $this->getCapabilities($country);
+        $products = $this->quote->getAllItems();
 
-        $products     = $this->quote->getAllItems();
-        $forced       = $this->cartRules->getForcedOptions($products, $carrierName, $this->storeId);
+        // The package-type-agnostic question: this method is what decides the package type, so
+        // there is none to narrow by yet. The forced options filter it, so a package type that
+        // cannot carry them is not in the answer. A permissive answer restricts nothing.
+        $capabilities = $this->getCapabilities(
+            $country,
+            null,
+            $this->cartRules->getForcedCheckoutOptions($products, $carrierName, $this->storeId)
+        );
         $allowed      = [];
         $weightRanges = [];
 
         foreach (PackageTypeCandidates::ALL as $packageTypeName) {
-            $allowed[$packageTypeName] = $this->isPackageTypeCandidate($capabilities, $carrierName, $country, $packageTypeName, $forced);
+            $allowed[$packageTypeName] = $capabilities->hasPackageType($carrierName, $packageTypeName);
 
             // The weight range needs the answer per package type. Permissive means unreachable: do not ask again.
             $weightRanges[$packageTypeName] = $allowed[$packageTypeName] && ! $capabilities->isPermissive()
@@ -326,32 +334,6 @@ class Checkout
         $candidates = $this->packageTypeResolver->getCandidates($allowed, $carrierName, $country, $this->storeId);
 
         return $this->packageTypeResolver->resolve($products, $carrierName, $country, $candidates, $weightRanges, $this->storeId);
-    }
-
-    /**
-     * The carrier has this package type, and it can carry every option the order forces
-     * on: an 18+ order cannot go as a mailbox where the account has no age check on a mailbox.
-     *
-     * @param string[] $forcedOptions
-     */
-    private function isPackageTypeCandidate(
-        CapabilitySet $capabilities,
-        string        $carrierName,
-        string        $country,
-        string        $packageType,
-        array         $forcedOptions
-    ): bool
-    {
-        if (! $capabilities->hasPackageType($carrierName, $packageType)) {
-            return false;
-        }
-
-        // A permissive set means the service could not be reached: restrict nothing, the API decides.
-        if (! $forcedOptions || $capabilities->isPermissive()) {
-            return true;
-        }
-
-        return $this->getCapabilities($country, $packageType)->hasEveryOption($carrierName, $packageType, $forcedOptions);
     }
 
     /** With no active carrier there is no carrier age check to ask, only the general and product rules. */

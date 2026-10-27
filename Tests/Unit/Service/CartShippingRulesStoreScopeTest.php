@@ -26,8 +26,8 @@ it('reads the default age check of the store it is asked about', function () {
         2 => [CART_RULES_AGE_CHECK_PATH => '1'],
     ]);
 
-    expect($rules->getForcedOptions([], 'postnl', 2))->toBe([ShipmentOption::AGE_CHECK])
-        ->and($rules->getForcedOptions([], 'postnl', 1))->toBe([]);
+    expect($rules->getForcedCheckoutOptions([], 'postnl', 2))->toBe([ShipmentOption::AGE_CHECK])
+        ->and($rules->getForcedCheckoutOptions([], 'postnl', 1))->toBe([]);
 });
 
 it('reads the age check from price of the store it is asked about', function () {

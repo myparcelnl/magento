@@ -31,7 +31,8 @@ use MyParcelNL\Magento\Service\Tax;
  * unseeded request does.
  *
  * $forced is what the order carries whatever the shopper picks; an empty list is the ordinary
- * order, which asks the narrowed answer of an allowed package type only for its weight range.
+ * order, which asks without an option filter. A forced option is seeded as '<package type>|<option>'.
+ * Each allowed package type is asked once more, unfiltered, for its weight range.
  *
  * The cases read the PackageTypeCandidates that checkPackageType() hands to the resolver. The
  * resolver mock offers every package type the capabilities allow, as if every config toggle is on.
@@ -58,8 +59,12 @@ function checkoutCollaborators(array $capabilities, string $country = 'NL', arra
     // checkPackageType() asks each allowed package type for its weight range; a test that seeds
     // no answer for one gets the agnostic answer, which carries no weight range. Never for a permissive
     // answer: those tests prove that no narrowed question is asked.
-    if (isset($capabilities['']) && ! $capabilities['']->isPermissive()) {
-        $capabilities += array_fill_keys(PackageTypeCandidates::ALL, $capabilities['']);
+    $sortedForced = $forced;
+    sort($sortedForced);
+    $agnostic = $capabilities[''] ?? $capabilities['|' . implode(',', $sortedForced)] ?? null;
+
+    if (null !== $agnostic && ! $agnostic->isPermissive()) {
+        $capabilities += array_fill_keys(PackageTypeCandidates::ALL, $agnostic);
     }
 
     $quote = Mockery::mock(Quote::class);
@@ -258,16 +263,32 @@ it('answers per carrier, not once for the store', function () {
         ->and(candidateWasOffered($dpd['calls'], PackageType::DIGITAL_STAMP_NAME))->toBeFalse();
 });
 
-it('rules out a package type that cannot carry an option the order forces on', function () {
-    // An 18+ order cannot go as a mailbox when the account has no age check on a mailbox. The
-    // agnostic answer still lists mailbox. Only the narrowed one knows.
+it('sends the forced age check as a capabilities option filter', function () {
+    [$lookup, $requests] = recordingCapabilitiesLookup();
+
+    createCheckoutWith([], 'NL', [ShipmentOption::AGE_CHECK], ['capabilityLookup' => $lookup])['checkout']
+        ->checkPackageType('postnl', 'NL');
+
+    // The first request picks the package types; the later ones only ask a weight range.
+    expect($requests)->not->toBeEmpty()
+        ->and($requests[0]->getOptions())->toBe([ShipmentOption::AGE_CHECK => null]);
+});
+
+it('sends no option filter for a cart that forces nothing', function () {
+    [$lookup, $requests] = recordingCapabilitiesLookup();
+
+    createCheckoutWith([], 'NL', [], ['capabilityLookup' => $lookup])['checkout']->checkPackageType('postnl', 'NL');
+
+    expect($requests)->not->toBeEmpty();
+
+    foreach ($requests as $request) {
+        expect($request->getOptions())->toBeNull();
+    }
+});
+
+it('offers no mailbox when the filtered answer leaves it out', function () {
     $checkoutSetup = createCheckoutWith(
-        [
-            ''        => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['PACKAGE', 'MAILBOX']])]),
-            'mailbox'    => CapabilitySet::fromApiResults([
-                capabilityResult(['packageTypes' => ['MAILBOX'], 'options' => ['requiresSignature' => []]]),
-            ]),
-        ],
+        ['|age_check' => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['PACKAGE']])])],
         'NL',
         [ShipmentOption::AGE_CHECK]
     );
@@ -277,14 +298,9 @@ it('rules out a package type that cannot carry an option the order forces on', f
     expect(candidateWasOffered($checkoutSetup['calls'], PackageType::MAILBOX_NAME))->toBeFalse();
 });
 
-it('keeps a package type that can carry the forced option', function () {
+it('keeps mailbox when the filtered answer has it', function () {
     $checkoutSetup = createCheckoutWith(
-        [
-            ''        => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['PACKAGE', 'MAILBOX']])]),
-            'mailbox'    => CapabilitySet::fromApiResults([
-                capabilityResult(['packageTypes' => ['MAILBOX'], 'options' => ['requiresAgeVerification' => []]]),
-            ]),
-        ],
+        ['|age_check' => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['PACKAGE', 'MAILBOX']])])],
         'NL',
         [ShipmentOption::AGE_CHECK]
     );
@@ -295,20 +311,11 @@ it('keeps a package type that can carry the forced option', function () {
 });
 
 it('answers the forced-option question per carrier', function () {
-    // DPD may offer an age check on a mailbox where PostNL does not, so the same 18+ order gets a
-    // different answer per carrier. One narrowed set, two carriers, two outcomes.
+    // DPD may carry an age check on a mailbox where PostNL does not: one filtered answer, two outcomes.
     $capabilities = [
-        ''        => CapabilitySet::fromApiResults([
-            capabilityResult(['packageTypes' => ['PACKAGE', 'MAILBOX']]),
+        '|age_check' => CapabilitySet::fromApiResults([
+            capabilityResult(['packageTypes' => ['PACKAGE']]),
             capabilityResult(['carrier' => 'DPD', 'packageTypes' => ['PACKAGE', 'MAILBOX']]),
-        ]),
-        'mailbox' => CapabilitySet::fromApiResults([
-            capabilityResult(['packageTypes' => ['MAILBOX'], 'options' => ['requiresSignature' => []]]),
-            capabilityResult([
-                'carrier'      => 'DPD',
-                'packageTypes' => ['MAILBOX'],
-                'options'      => ['requiresAgeVerification' => []],
-            ]),
         ]),
     ];
 
@@ -325,9 +332,9 @@ it('answers the forced-option question per carrier', function () {
 it('restricts nothing when capabilities could not be reached, even with a forced option', function () {
     // Degrade, do not disappear: an unreachable capabilities service must not quietly reprice
     // every 18+ order as a package.
-    // Seeding only the agnostic request also proves no narrowed call is made: a permissive answer
+    // Seeding only the filtered request also proves no narrowed call is made: a permissive answer
     // means the service is unreachable, and asking it again per package type would only fail again.
-    $checkoutSetup = createCheckoutWith(['' => CapabilitySet::permissive()], 'NL', [ShipmentOption::AGE_CHECK]);
+    $checkoutSetup = createCheckoutWith(['|age_check' => CapabilitySet::permissive()], 'NL', [ShipmentOption::AGE_CHECK]);
 
     $checkoutSetup['checkout']->checkPackageType('postnl', 'NL');
 
@@ -339,6 +346,7 @@ it('restricts nothing when capabilities could not be reached, even with a forced
  *
  * @param array{hidesDeliveryOptions?: bool, fitsMailboxWeight?: bool|callable, pickupActive?: bool, allowsPriorityDelivery?: bool} $answers what the cart rules,
  *        the resolver and the carrier's pickup/active setting answer; a callable fitsMailboxWeight gets the resolver's arguments
+ * @return array<string,mixed>|null the carrier's settings for the widget, null when it is left out
  */
 function carrierSettingsFor(
     string $carrierName,
@@ -347,7 +355,7 @@ function carrierSettingsFor(
     string $packageType = PackageType::MAILBOX_NAME,
     float  $price = 0.0,
     array  $answers = []
-): array
+): ?array
 {
     $collaborators = checkoutCollaborators($capabilities, 'NL', $forced);
     $cartRules     = $collaborators['cartRules'];
@@ -378,25 +386,46 @@ function carrierSettingsFor(
         $collaborators['capabilityLookup']
     );
 
-    return $carrierSettings->getCarrierSettings($collaborators['quote'], 1, $packageType, 'NL', [$carrierName])[$carrierName];
+    return $carrierSettings->getCarrierSettings($collaborators['quote'], 1, $packageType, 'NL', [$carrierName])[$carrierName] ?? null;
 }
 
 it('does not offer a carrier that cannot carry a forced option on the resolved package type', function () {
-    // One package type serves the whole checkout, so DPD allowing an age check on a mailbox can
-    // still land mailbox in front of a PostNL customer. PostNL is dropped instead of failing later.
+    // One package type serves the whole checkout, so DPD carrying an age check on a mailbox can
+    // still land mailbox in front of a PostNL customer. PostNL is left out of carrierSettings instead
+    // of failing later: widget v7 ignores allowDeliveryOptions.
     $capabilities = [
-        'mailbox' => CapabilitySet::fromApiResults([
-            capabilityResult(['packageTypes' => ['MAILBOX'], 'options' => ['requiresSignature' => []]]),
-            capabilityResult([
-                'carrier'      => 'DPD',
-                'packageTypes' => ['MAILBOX'],
-                'options'      => ['requiresAgeVerification' => []],
-            ]),
+        'mailbox|age_check' => CapabilitySet::fromApiResults([
+            capabilityResult(['carrier' => 'DPD', 'packageTypes' => ['MAILBOX']]),
         ]),
     ];
 
-    expect(carrierSettingsFor('postnl', $capabilities, [ShipmentOption::AGE_CHECK])['allowDeliveryOptions'])->toBeFalse()
+    expect(carrierSettingsFor('postnl', $capabilities, [ShipmentOption::AGE_CHECK]))->toBeNull()
         ->and(carrierSettingsFor('dpd', $capabilities, [ShipmentOption::AGE_CHECK])['allowDeliveryOptions'])->toBeTrue();
+});
+
+/** An 18+ cart whose filtered package answer offers these delivery types. */
+function ageCheckedDeliveryTypes(array $deliveryTypes): array
+{
+    $answer = CapabilitySet::fromApiResults([
+        capabilityResult(['packageTypes' => ['PACKAGE'], 'deliveryTypes' => $deliveryTypes]),
+    ]);
+
+    return carrierSettingsFor('postnl', ['package|age_check' => $answer], [ShipmentOption::AGE_CHECK], PackageType::PACKAGE_NAME);
+}
+
+it('offers morning and evening when the filtered answer has them', function () {
+    // No module rule is left: capabilities decide what an age check excludes.
+    $settings = ageCheckedDeliveryTypes(['STANDARD_DELIVERY', 'MORNING_DELIVERY', 'EVENING_DELIVERY']);
+
+    expect($settings['allowMorningDelivery'])->toBeTrue()
+        ->and($settings['allowEveningDelivery'])->toBeTrue();
+});
+
+it('offers no morning or evening when the filtered answer leaves them out', function () {
+    $settings = ageCheckedDeliveryTypes(['STANDARD_DELIVERY', 'PICKUP_DELIVERY']);
+
+    expect($settings['allowMorningDelivery'])->toBeFalse()
+        ->and($settings['allowEveningDelivery'])->toBeFalse();
 });
 
 it('offers pickup for any package type whose capabilities have it', function (string $packageType, string $apiPackageType) {
@@ -430,16 +459,14 @@ it('prices only the options that capabilities offer', function () {
         ->and($settings['priceOnlyRecipient'])->toBe(0);
 });
 
-it('hides delivery options and pickup when a product in the cart forbids them', function () {
+it('leaves the carrier out when a product in the cart forbids delivery options', function () {
     $capabilities = [PackageType::PACKAGE_NAME => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['PACKAGE']])])];
 
-    $settings = carrierSettingsFor('postnl', $capabilities, [], PackageType::PACKAGE_NAME, 0.0, ['hidesDeliveryOptions' => true]);
-
-    expect($settings['allowDeliveryOptions'])->toBeFalse()
-        ->and($settings['allowPickupLocations'])->toBeFalse();
+    expect(carrierSettingsFor('postnl', $capabilities, [], PackageType::PACKAGE_NAME, 0.0, ['hidesDeliveryOptions' => true]))
+        ->toBeNull();
 });
 
-it('offers delivery options for a mailbox cart only when it fits the capability mailbox range', function (bool $fits) {
+it('offers a mailbox cart only when it fits the capability mailbox range', function (bool $fits) {
     $capabilities = [PackageType::MAILBOX_NAME => CapabilitySet::fromApiResults([capabilityResult([
         'packageTypes'       => ['MAILBOX'],
         'physicalProperties' => ['weight' => ['min' => ['value' => 0, 'unit' => 'g'], 'max' => ['value' => 2000, 'unit' => 'g']]],
@@ -453,7 +480,7 @@ it('offers delivery options for a mailbox cart only when it fits the capability 
 
     $settings = carrierSettingsFor('postnl', $capabilities, [], PackageType::MAILBOX_NAME, 0.0, ['fitsMailboxWeight' => $fitsMailbox]);
 
-    expect($settings['allowDeliveryOptions'])->toBe($fits)
+    expect(null !== $settings)->toBe($fits)
         ->and($asked['postnl'] ?? null)->toBe([2000, 1]);
 })->with(['within the maximum' => [true], 'above the maximum' => [false]]);
 
