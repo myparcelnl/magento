@@ -17,7 +17,7 @@ use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Export\FulfilmentExport;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
-use MyParcelNL\Magento\Service\Export\FulfilmentOrderBuilder;
+use MyParcelNL\Magento\Service\Export\OrderV1Builder;
 use MyParcelNL\Magento\Service\LogContext;
 use MyParcelNL\Magento\Service\TrackTrace\TrackNumber;
 use Throwable;
@@ -143,9 +143,9 @@ class MagentoOrderCollection extends MagentoCollection
      *
      * @return $this
      */
-    public function setFulfilment(): self
+    public function exportAsOrderV1(): self
     {
-        $builder          = new FulfilmentOrderBuilder($this->objectManager);
+        $builder          = new OrderV1Builder($this->objectManager);
         $chunkSize        = $this->config->getExportChunkSize();
         $fulfilmentExport = $this->objectManager->get(FulfilmentExport::class);
         $sentAgain = [];
@@ -205,22 +205,22 @@ class MagentoOrderCollection extends MagentoCollection
      * A PPS order has no myparcel_shipment_id until this runs; without one the track keeps its
      * placeholder and never joins the status refresh. A shipment without an id is logged.
      *
-     * @param array<string,array<int,array{barcode: string, shipmentId: int|null}>> $fulfilmentByIncrementId
+     * @param array<string,array<int,array{barcode: string, shipmentId: int|null}>> $orderV1ShipmentsByIncrementId
      */
-    public function setFulfilmentTrackData(array $fulfilmentByIncrementId): self
+    public function setOrderV1TrackData(array $orderV1ShipmentsByIncrementId): self
     {
         $tracks = $this->tracksByShipmentId();
 
         foreach ($this->shipmentsByIncrementId() as $incrementId => $magentoShipments) {
-            $fulfilment = $fulfilmentByIncrementId[$incrementId] ?? null;
+            $orderV1Shipments = $orderV1ShipmentsByIncrementId[$incrementId] ?? null;
 
-            if (null === $fulfilment) {
+            if (null === $orderV1Shipments) {
                 continue;
             }
 
             // One order whose tracks cannot be saved must not stop the orders behind it, run after run.
             try {
-                $this->allocateTracks((string) $incrementId, $magentoShipments, $fulfilment, $tracks);
+                $this->allocateTracks((string) $incrementId, $magentoShipments, $orderV1Shipments, $tracks);
             } catch (Throwable $e) {
                 Logger::warning(
                     sprintf('MyParcel: could not save the tracks of order %s', $incrementId),
@@ -270,13 +270,13 @@ class MagentoOrderCollection extends MagentoCollection
      * cannot be recognised again and gets another row on every run.
      *
      * @param Shipment[]                                              $magentoShipments all of one order's
-     * @param array<int,array{barcode: string, shipmentId: int|null}> $fulfilmentShipments
+     * @param array<int,array{barcode: string, shipmentId: int|null}> $orderV1Shipments
      * @param array<int,\Magento\Sales\Model\Order\Shipment\Track[]> $tracksByShipmentId the whole collection's
      */
     private function allocateTracks(
         string $incrementId,
         array $magentoShipments,
-        array $fulfilmentShipments,
+        array $orderV1Shipments,
         array $tracksByShipmentId
     ): void {
         $claimedIds = [];
@@ -302,15 +302,15 @@ class MagentoOrderCollection extends MagentoCollection
         $host    = $host ?? end($magentoShipments);
         $written = 0;
 
-        foreach ($fulfilmentShipments as $fulfilment) {
-            $shipmentId = $fulfilment['shipmentId'];
+        foreach ($orderV1Shipments as $orderV1Shipment) {
+            $shipmentId = $orderV1Shipment['shipmentId'];
 
             if (null !== $shipmentId && isset($claimedIds[$shipmentId])) {
                 continue;
             }
 
             $hasIdentity = null !== $shipmentId
-                || TrackNumber::isRealBarcode($fulfilment['barcode']);
+                || TrackNumber::isRealBarcode($orderV1Shipment['barcode']);
 
             if (! $free && ! $hasIdentity) {
                 continue;
@@ -318,7 +318,7 @@ class MagentoOrderCollection extends MagentoCollection
 
             $magentoTrack = $free ? array_shift($free) : $this->shipmentTracks->createTrack($host);
 
-            $magentoTrack->setTrackNumber($fulfilment['barcode']);
+            $magentoTrack->setTrackNumber($orderV1Shipment['barcode']);
 
             if (null !== $shipmentId) {
                 $magentoTrack->setData(Config::FIELD_MYPARCEL_SHIPMENT_ID, $shipmentId);
@@ -329,7 +329,7 @@ class MagentoOrderCollection extends MagentoCollection
                 Logger::warning(sprintf(
                     'MyParcel: fulfilment order %s came back with no shipment id for barcode %s, so its track gets no status',
                     $incrementId,
-                    $fulfilment['barcode']
+                    $orderV1Shipment['barcode']
                 ));
             }
 

@@ -14,7 +14,7 @@ use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
 use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
 use MyParcelNL\Magento\Service\LogContext;
-use MyParcelNL\Sdk\Model\Fulfilment\Order as FulfilmentOrder;
+use MyParcelNL\Sdk\Model\Fulfilment\Order as SdkOrderV1;
 use Throwable;
 
 /**
@@ -146,7 +146,7 @@ class PpsBarcodeUpdate
         $collection->setOption('create_track_if_one_already_exist', false)
                    ->setNewMagentoShipment(false)
                    ->setMagentoTrack()
-                   ->setFulfilmentTrackData($fulfilment)
+                   ->setOrderV1TrackData($fulfilment)
                    ->updateMagentoTrack();
 
         $tally['order_row'] = $this->writeBarcodeWhereNoTrack($fulfilment, $entityIdByIncrementId);
@@ -170,7 +170,7 @@ class PpsBarcodeUpdate
      *
      * @return array<int,array{barcode: string, shipmentId: int|null}>
      */
-    private function getShippedShipments(FulfilmentOrder $apiOrder): array
+    private function getShippedShipments(SdkOrderV1 $apiOrder): array
     {
         $shipments = [];
         $seenIds   = [];

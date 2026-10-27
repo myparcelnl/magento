@@ -155,13 +155,13 @@ class NewShipmentExport
      *
      * Magento saves $shipment->getOrder() once more after the observer, in
      * Shipment\Save::_saveShipment(). A second instance still carries myparcel_uuid => null, and that
-     * save writes the null back over the uuid setFulfilment() just stored.
+     * save writes the null back over the uuid exportAsOrderV1() just stored.
      *
      * @throws \Exception
      */
     private function exportEntireOrder(Shipment $shipment, MagentoOrderCollection $collection): void
     {
         $collection->setOrderCollection([$shipment->getOrder()]);
-        $collection->setFulfilment();
+        $collection->exportAsOrderV1();
     }
 }

@@ -16,7 +16,7 @@ use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
  *
  * The collection's constructor defaults are a mass action's, and OrderShipmentOptions reads a carrier
  * in them as the admin's override of the checkout carrier. So the request options are read before
- * setFulfilment(), or the modal's choice is ignored and a default is exported.
+ * exportAsOrderV1(), or the modal's choice is ignored and a default is exported.
  */
 class OrderGridExport
 {
@@ -55,7 +55,7 @@ class OrderGridExport
             return false;
         }
 
-        $collection->setFulfilment();
+        $collection->exportAsOrderV1();
 
         return true;
     }

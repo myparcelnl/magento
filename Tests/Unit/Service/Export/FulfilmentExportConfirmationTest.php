@@ -6,13 +6,13 @@ use Magento\Sales\Model\Order;
 use Magento\Sales\Model\ResourceModel\Order as OrderResource;
 use Magento\Sales\Model\ResourceModel\Order\Status\History\CollectionFactory as OrderStatusHistoryCollectionFactory;
 use MyParcelNL\Magento\Service\Export\FulfilmentExport;
-use MyParcelNL\Magento\Service\Export\FulfilmentOrderBuilder;
+use MyParcelNL\Magento\Service\Export\OrderV1Builder;
 use MyParcelNL\Magento\Service\Export\ExportErrorRecorder;
 use MyParcelNL\Magento\Service\UserAgent;
 use MyParcelNL\Sdk\Collection\Fulfilment\OrderCollection;
 use MyParcelNL\Sdk\Helper\MyParcelCurl;
 use MyParcelNL\Sdk\Model\Carrier\CarrierPostNL;
-use MyParcelNL\Sdk\Model\Fulfilment\Order as FulfilmentOrder;
+use MyParcelNL\Sdk\Model\Fulfilment\Order as SdkOrderV1;
 use MyParcelNL\Sdk\Model\MyParcelRequest;
 
 /**
@@ -28,10 +28,10 @@ afterEach(function () {
 });
 
 /** An order the real builder makes, with the given increment id as its external identifier. */
-function ppsBuiltOrder(string $incrementId): FulfilmentOrder
+function orderV1BuiltOrder(string $incrementId): SdkOrderV1
 {
-    return createFulfilmentOrderBuilder()->build(
-        createFulfilmentMagentoOrder(
+    return createOrderV1Builder()->build(
+        createOrderV1MagentoOrder(
             ['carrier' => CarrierPostNL::NAME, 'deliveryType' => 'standard'],
             ['getIncrementId' => $incrementId]
         ),
@@ -47,7 +47,7 @@ function ppsBuiltOrder(string $incrementId): FulfilmentOrder
  *
  * @return array{0: FulfilmentExport, 1: Order[]}
  */
-function ppsExport(array $incrementIds, object $did, callable $save): array
+function orderV1Export(array $incrementIds, object $did, callable $save): array
 {
     $orderResource = Mockery::mock(OrderResource::class);
     $orderResource->shouldReceive('save')->andReturnUsing($save);
@@ -86,12 +86,12 @@ function ppsExport(array $incrementIds, object $did, callable $save): array
 /**
  * Runs exportChunk() for one chunk, with every request answered by $answer.
  *
- * @param array<string,FulfilmentOrder> $builtByIncrementId what the builder returns per order
+ * @param array<string,SdkOrderV1> $builtByIncrementId what the builder returns per order
  * @param array{response?: string, code?: int, timeout?: string} $answer
  *
  * @return array{errors: string[], exported: string[], sent: string[], rows: array<string,string|null>}
  */
-function ppsChunkRun(array $builtByIncrementId, array $answer): array
+function orderV1ChunkRun(array $builtByIncrementId, array $answer): array
 {
     $did = new class { public array $errors = []; public array $exported = []; public array $sent = []; public array $rows = []; };
 
@@ -113,7 +113,7 @@ function ppsChunkRun(array $builtByIncrementId, array $answer): array
         return $curl;
     });
 
-    [$export, $magentoOrders] = ppsExport(
+    [$export, $magentoOrders] = orderV1Export(
         array_keys($builtByIncrementId),
         $did,
         static function (Order $order) use ($did): void {
@@ -121,7 +121,7 @@ function ppsChunkRun(array $builtByIncrementId, array $answer): array
         }
     );
 
-    $builder = Mockery::mock(FulfilmentOrderBuilder::class);
+    $builder = Mockery::mock(OrderV1Builder::class);
 
     foreach ($magentoOrders as $order) {
         $builder->shouldReceive('build')->with($order)
@@ -134,8 +134,8 @@ function ppsChunkRun(array $builtByIncrementId, array $answer): array
 }
 
 it('tells the admin that a chunk MyParcel did not answer may have been created', function () {
-    $run = ppsChunkRun(
-        ['100000001' => ppsBuiltOrder('100000001'), '100000002' => ppsBuiltOrder('100000002')],
+    $run = orderV1ChunkRun(
+        ['100000001' => orderV1BuiltOrder('100000001'), '100000002' => orderV1BuiltOrder('100000002')],
         ['timeout' => 'Operation timed out after 10000 milliseconds']
     );
 
@@ -148,8 +148,8 @@ it('tells the admin that a chunk MyParcel did not answer may have been created',
 
 it('does not mark an order exported when the answer leaves it out', function () {
     // A 5xx without a body throws nothing in the SDK: save() returns an empty collection.
-    $run = ppsChunkRun(
-        ['100000001' => ppsBuiltOrder('100000001'), '100000002' => ppsBuiltOrder('100000002')],
+    $run = orderV1ChunkRun(
+        ['100000001' => orderV1BuiltOrder('100000001'), '100000002' => orderV1BuiltOrder('100000002')],
         ['response' => '', 'code' => 502]
     );
 
@@ -166,7 +166,7 @@ it('marks the other orders exported and names the one whose save failed', functi
 
     $did = new class { public array $errors = []; public array $exported = []; public array $rows = []; };
 
-    [$export, $magentoOrders] = ppsExport(
+    [$export, $magentoOrders] = orderV1Export(
         ['100000001', '100000002'],
         $did,
         static function (Order $order) use ($did): void {
