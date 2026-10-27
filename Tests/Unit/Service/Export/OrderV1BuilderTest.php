@@ -48,7 +48,7 @@ it('sends the carrier the order stored, not the default carrier', function () {
     expect($order->getCarrier()->getName())->toBe(CarrierDHLForYou::NAME);
 });
 
-it('hands the fulfilment order the SDK shipment options', function () {
+it('hands the Order v1 order the SDK shipment options', function () {
     $order = createOrderV1Builder()->build(
         createOrderV1MagentoOrder([
             'carrier'      => CarrierPostNL::NAME,

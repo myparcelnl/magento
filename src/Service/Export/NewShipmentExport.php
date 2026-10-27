@@ -49,7 +49,7 @@ class NewShipmentExport
     }
 
     /**
-     * Export the shipment from the New Shipment page: the whole order in PPS mode, else one concept per collo.
+     * Export the shipment from the New Shipment page: the whole order in Order v1 mode, else one concept per collo.
      *
      * @throws \Exception
      */
@@ -58,7 +58,7 @@ class NewShipmentExport
         // First: it refuses an account without stored features, before a track exists.
         $orderV1 = $this->storedAccount->hasOrderV1ForExport((int) $shipment->getStoreId());
 
-        // a PPS order needs no label shipment: building one would only call capabilities, and a build
+        // an Order v1 order needs no label shipment: building one would only call capabilities, and a build
         // error would stop the export
         if ($orderV1) {
             $order      = $shipment->getOrder();
@@ -132,7 +132,7 @@ class NewShipmentExport
     /**
      * Write track_status and track_number for the shipment's order, and keep this order instance in step.
      *
-     * @param bool $exported a PPS export: the status is "exported", not what the tracks say
+     * @param bool $exported an Order v1 export: the status is "exported", not what the tracks say
      */
     private function writeGridColumns(Shipment $shipment, bool $exported): void
     {

@@ -106,7 +106,7 @@ function storedDeliveryOptions(?array $stored): DeliveryOptions
 /**
  * Resolver wired to a connection that records the select resolve() builds for the label description.
  *
- * @param array[]|null $shipmentItems the Magento shipment's items in memory, or null for the PPS path
+ * @param array[]|null $shipmentItems the Magento shipment's items in memory, or null for the Order v1 path
  *
  * @return array{resolver: ShipmentOptionsResolver, select: object}
  */
