@@ -54,13 +54,21 @@ class CheckoutCarrierSettings
         $showTotalPrice  = ! $this->config->isPriceShownAsSurcharge();
 
         $items           = $quote->getAllItems();
-        $capabilities    = $this->capabilityLookup->forRequest($storeId, $country, $packageType);
         $hidesForProduct = $this->cartRules->hidesDeliveryOptions($items);
         // once per request: every delivery type of every carrier compares the same amount
         $orderAmount     = $this->deliveryCosts->getOrderAmount($quote);
 
         foreach ($carrierNames as $carrierName) {
-            $carrierPath = Config::getCarrierPath($carrierName);
+            $carrierPath  = Config::getCarrierPath($carrierName);
+            // Per carrier: the carrier's own default option setting can force an option.
+            $capabilities = $this->capabilityLookup->forRequest(
+                $storeId,
+                $country,
+                $packageType,
+                null,
+                null,
+                $this->cartRules->getForcedCheckoutOptions($items, $carrierName, $storeId)
+            );
 
             $basePrices          = [];
             $canHaveDeliveryType = [];
@@ -79,10 +87,6 @@ class CheckoutCarrierSettings
             $canHaveReceiptCode      = $capabilities->hasOption($carrierName, $packageType, ShipmentOption::RECEIPT_CODE);
             $canHavePriorityDelivery = $capabilities->hasOption($carrierName, $packageType, ShipmentOption::PRIORITY_DELIVERY);
             $canHaveOnlyRecipient    = $capabilities->hasOption($carrierName, $packageType, ShipmentOption::ONLY_RECIPIENT);
-            $canHaveAgeCheck         = $capabilities->hasOption($carrierName, $packageType, ShipmentOption::AGE_CHECK);
-
-            $forcedOptions       = $this->cartRules->getForcedOptions($items, $carrierName, $storeId);
-            $isAgeCheckActive    = $canHaveAgeCheck && in_array(ShipmentOption::AGE_CHECK, $forcedOptions, true);
 
             $optionPrices = [];
             foreach (ShipmentOption::feePaths() as $option => $feePath) {
@@ -105,12 +109,11 @@ class CheckoutCarrierSettings
 
             $allowPickup           = $this->config->getBoolConfig($carrierPath, Config::CARRIER_PICKUP_ACTIVE);
             $allowStandardDelivery = $this->config->getBoolConfig($carrierPath, Config::CARRIER_DELIVERY_ACTIVE);
-            $allowMorningDelivery  = ! $isAgeCheckActive && $canHaveDeliveryType[DeliveryType::MORNING_NAME] && $this->config->getBoolConfig($carrierPath, 'morning/active');
-            $allowEveningDelivery  = ! $isAgeCheckActive && $canHaveDeliveryType[DeliveryType::EVENING_NAME] && $this->config->getBoolConfig($carrierPath, 'evening/active');
+            $allowMorningDelivery  = $canHaveDeliveryType[DeliveryType::MORNING_NAME] && $this->config->getBoolConfig($carrierPath, 'morning/active');
+            $allowEveningDelivery  = $canHaveDeliveryType[DeliveryType::EVENING_NAME] && $this->config->getBoolConfig($carrierPath, 'evening/active');
             $allowExpressDelivery  = $canHaveExpress && $this->config->getBoolConfig($carrierPath, 'express/active');
-            // one package type serves the whole checkout, so check that this carrier can carry the forced options on it
-            $canCarryForced        = $capabilities->hasEveryOption($carrierName, $packageType, $forcedOptions);
-            $allowDeliveryOptions  = $canCarryForced
+            // the capabilities are filtered by the forced options, so a carrier that cannot carry them has no result here
+            $allowDeliveryOptions  = $capabilities->hasPackageType($carrierName, $packageType)
                                      && ! $hidesForProduct
                                      && ($allowPickup || $allowStandardDelivery || $allowMorningDelivery || $allowEveningDelivery);
 
@@ -121,6 +124,11 @@ class CheckoutCarrierSettings
                     $capabilities->getWeightRangeFor($carrierName, PackageType::MAILBOX_NAME),
                     $storeId
                 );
+            }
+
+            if (! $allowDeliveryOptions) {
+                // Widget v7 ignores allowDeliveryOptions; a carrier missing from carrierSettings is not shown.
+                continue;
             }
 
             $carrierSettings[$carrierName] = [
