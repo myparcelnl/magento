@@ -8,6 +8,7 @@ use Magento\Framework\Message\ManagerInterface;
 use Magento\Sales\Model\Order\Shipment\Track;
 use Magento\Sales\Model\ResourceModel\Order\Shipment\Collection as ShipmentCollection;
 use MyParcelNL\Magento\Facade\Logger;
+use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\LogContext;
 use MyParcelNL\Magento\Service\TrackTrace\ReturnIds;
 use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
@@ -190,7 +191,7 @@ class ReturnLabelMails
 
         foreach ($tracksByShipmentId as $tracks) {
             foreach ($tracks as $track) {
-                $shipmentId           = (int) $track->getData('myparcel_consignment_id');
+                $shipmentId           = (int) $track->getData(Config::FIELD_MYPARCEL_SHIPMENT_ID);
                 $trackOf[$shipmentId] = $trackOf[$shipmentId] ?? $track;
             }
         }
