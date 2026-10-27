@@ -62,7 +62,7 @@ it('reads the tracks once per pass, and hands every caller the same objects', fu
     );
 
     $collection->getExportedShipmentIds();
-    $collection->getMyparcelConsignmentIdsByApiKey();
+    $collection->getMyParcelShipmentIdsByApiKey();
 
     expect($reads)->toBe(1)
         ->and($loads)->toBe(1);
