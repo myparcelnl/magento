@@ -17,6 +17,7 @@ use MyParcelNL\Magento\Model\Shipment\Capabilities\InsuranceRange;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\StoredAnswers;
+use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Proxy\ProxyConfig;
@@ -357,8 +358,9 @@ function assertFlatInsuranceShape(array $results): void
  * that is the assertion that the code asked only the requests the test seeded.
  *
  * Requests are keyed by module package type name, with '' for the package-type-agnostic lookup, and
- * '<package type>|<option,option>' for a lookup with an option filter. Pass a single CapabilitySet
- * to seed every unfiltered request at once, for a test the request distinction is not about.
+ * '<package type>|<option,option>|<delivery type>' for a lookup with an option filter or a delivery
+ * type; options in sorted order. Pass a single CapabilitySet to seed every unfiltered request at once,
+ * for a test the request distinction is not about.
  *
  * @param CapabilitySet|array<string,CapabilitySet> $answers
  */
@@ -369,7 +371,7 @@ function capabilityLookupWith($answers, string $country = 'NL'): CapabilitiesLoo
 
 /**
  * A CapabilitiesProvider that answers only the seeded requests for CAPABILITIES_TEST_API_KEY in
- * $country, without a carrier or delivery type. Keys as capabilityLookupWith() takes them.
+ * $country, without a carrier. Keys as capabilityLookupWith() takes them.
  *
  * @param CapabilitySet|array<string,CapabilitySet> $answers
  */
@@ -381,11 +383,12 @@ function capabilitiesProviderAnswering($answers, string $country = 'NL'): Capabi
     $byV2Name     = [];
 
     foreach ($answers as $request => $set) {
-        // A key is "<package type>" or "<package type>|<option,option>", the options sorted.
-        [$packageType, $options] = array_pad(explode('|', (string) $request, 2), 2, '');
-        $v2Name = '' === $packageType ? '' : (string) PackageType::toV2Name($packageType);
+        // A key is "<package type>[|<option,option>[|<delivery type>]]", the options sorted.
+        [$packageType, $options, $deliveryType] = array_pad(explode('|', (string) $request, 3), 3, '');
+        $v2Name         = '' === $packageType ? '' : (string) PackageType::toV2Name($packageType);
+        $v2DeliveryType = '' === $deliveryType ? '' : (string) DeliveryType::toV2Name($deliveryType);
 
-        $byV2Name[$v2Name . '|' . $options] = $set;
+        $byV2Name[$v2Name . '|' . $options . '|' . $v2DeliveryType] = $set;
     }
 
     $provider = Mockery::mock(CapabilitiesProvider::class);
@@ -393,10 +396,10 @@ function capabilitiesProviderAnswering($answers, string $country = 'NL'): Capabi
         static function (string $apiKey, CapabilitiesRequest $request) use ($byV2Name, $everyRequest, $country): CapabilitySet {
             $options = array_keys($request->getOptions() ?? []);
             sort($options);
-            $seeded = (string) $request->getPackageType() . '|' . implode(',', $options);
+            $seeded = (string) $request->getPackageType() . '|' . implode(',', $options) . '|' . (string) $request->getDeliveryType();
 
             if (CAPABILITIES_TEST_API_KEY !== $apiKey || $country !== $request->getCountryCode()
-                || null !== $request->getCarrier() || null !== $request->getDeliveryType()
+                || null !== $request->getCarrier()
                 || (! $everyRequest && ! isset($byV2Name[$seeded]))) {
                 throw new LogicException("The test seeded no capabilities answer for {$request->getCountryCode()}, '$seeded'.");
             }
