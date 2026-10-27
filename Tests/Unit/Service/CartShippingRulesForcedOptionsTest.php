@@ -10,13 +10,13 @@ use MyParcelNL\Magento\Service\Config;
 it('finds nothing forced when neither the product nor the default options say so', function () {
     $rules = createCartShippingRules([CART_RULES_AGE_CHECK_PATH => '0'], [1 => []]);
 
-    expect($rules->getForcedOptions([quoteItemFor()], 'postnl'))->toBe([]);
+    expect($rules->getForcedCheckoutOptions([quoteItemFor()], 'postnl'))->toBe([]);
 });
 
 it('reads a forced option from the carrier\'s default options', function () {
     $rules = createCartShippingRules([CART_RULES_AGE_CHECK_PATH => '1']);
 
-    expect($rules->getForcedOptions([], 'postnl'))->toBe([ShipmentOption::AGE_CHECK]);
+    expect($rules->getForcedCheckoutOptions([], 'postnl'))->toBe([ShipmentOption::AGE_CHECK]);
 });
 
 it('reads a forced option from a product, even with the default option off', function () {
@@ -25,7 +25,7 @@ it('reads a forced option from a product, even with the default option off', fun
         [1 => ['myparcel_age_check' => '1']]
     );
 
-    expect($rules->getForcedOptions([quoteItemFor()], 'postnl'))->toBe([ShipmentOption::AGE_CHECK]);
+    expect($rules->getForcedCheckoutOptions([quoteItemFor()], 'postnl'))->toBe([ShipmentOption::AGE_CHECK]);
 });
 
 it('treats a config path that does not exist as not forced', function () {
@@ -33,14 +33,14 @@ it('treats a config path that does not exist as not forced', function () {
     // never an error.
     $rules = createCartShippingRules([]);
 
-    expect($rules->getForcedOptions([], 'dpd'))->toBe([]);
+    expect($rules->getForcedCheckoutOptions([], 'dpd'))->toBe([]);
 });
 
 it('does not read a switched-off default option as on', function () {
     foreach (['0', ''] as $value) {
         $rules = createCartShippingRules([CART_RULES_AGE_CHECK_PATH => $value]);
 
-        expect($rules->getForcedOptions([], 'postnl'))
+        expect($rules->getForcedCheckoutOptions([], 'postnl'))
             ->toBe([], sprintf('"%s" was read as forced', $value));
     }
 });
@@ -60,7 +60,7 @@ it('loads the product batch once however often it is asked', function () {
     $products = [quoteItemFor(1), quoteItemFor(2)];
 
     foreach ([1, 2, 3] as $ignored) {
-        $rules->getForcedOptions($products, 'postnl');
+        $rules->getForcedCheckoutOptions($products, 'postnl');
     }
 
     expect($loads)->toHaveCount(1)
@@ -73,8 +73,8 @@ it('answers the second cart from its own items, so nothing carries over from the
         [1 => ['myparcel_age_check' => '1'], 2 => []]
     );
 
-    expect($rules->getForcedOptions([quoteItemFor(1)], 'postnl'))->toBe([ShipmentOption::AGE_CHECK])
-        ->and($rules->getForcedOptions([quoteItemFor(2)], 'postnl'))->toBe([]);
+    expect($rules->getForcedCheckoutOptions([quoteItemFor(1)], 'postnl'))->toBe([ShipmentOption::AGE_CHECK])
+        ->and($rules->getForcedCheckoutOptions([quoteItemFor(2)], 'postnl'))->toBe([]);
 });
 
 it('lets a product that says no beat the carrier default', function () {
