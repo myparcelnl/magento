@@ -8,6 +8,7 @@ use DateTime;
 use Magento\Sales\Model\ResourceModel\Order\CollectionFactory as OrderCollectionFactory;
 use Magento\Sales\Model\ResourceModel\Order\Shipment\Track\CollectionFactory as TrackCollectionFactory;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
+use MyParcelNL\Magento\Service\Config;
 
 /**
  * Selects the orders the status cron works on: PPS orders that wait for a barcode, and orders with
@@ -104,7 +105,7 @@ class StatusOrderSelection
         $trackCollection
             ->addFieldToSelect('order_id')
             ->addAttributeToFilter('myparcel_status', [1, 2, 3, 4, 5, 6, 8])
-            ->addAttributeToFilter('myparcel_consignment_id', ['notnull' => true])
+            ->addAttributeToFilter(Config::FIELD_MYPARCEL_SHIPMENT_ID, ['notnull' => true])
             ->setPageSize(self::PAGE_SIZE)
             ->setOrder('order_id', 'DESC');
         MyParcelTracks::scopeCollection($trackCollection);
