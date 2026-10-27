@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Magento\Sales\Model\Order;
-use MyParcelNL\Magento\Service\Export\FulfilmentOrderBuilder;
+use MyParcelNL\Magento\Service\Export\OrderV1Builder;
 use MyParcelNL\Sdk\Model\MyParcelRequest;
 
 /**
@@ -17,8 +17,8 @@ afterEach(function () {
 });
 
 it('tells the admin that a chunk MyParcel did not answer may have been created', function () {
-    $run = runPpsChunk(
-        ['100000001' => buildPpsOrder('100000001'), '100000002' => buildPpsOrder('100000002')],
+    $run = runOrderV1Chunk(
+        ['100000001' => buildOrderV1Order('100000001'), '100000002' => buildOrderV1Order('100000002')],
         ['timeout' => 'Operation timed out after 10000 milliseconds']
     );
 
@@ -31,8 +31,8 @@ it('tells the admin that a chunk MyParcel did not answer may have been created',
 
 it('does not mark an order exported when the answer leaves it out', function () {
     // A 5xx without a body throws nothing in the SDK: save() returns an empty collection.
-    $run = runPpsChunk(
-        ['100000001' => buildPpsOrder('100000001'), '100000002' => buildPpsOrder('100000002')],
+    $run = runOrderV1Chunk(
+        ['100000001' => buildOrderV1Order('100000001'), '100000002' => buildOrderV1Order('100000002')],
         ['response' => '', 'code' => 502]
     );
 
@@ -43,8 +43,8 @@ it('does not mark an order exported when the answer leaves it out', function () 
 });
 
 it('marks only the orders the answer confirms, and names the others', function () {
-    $run = runPpsChunk(
-        ['100000001' => buildPpsOrder('100000001'), '100000002' => buildPpsOrder('100000002')],
+    $run = runOrderV1Chunk(
+        ['100000001' => buildOrderV1Order('100000001'), '100000002' => buildOrderV1Order('100000002')],
         createOrdersAnswer(['100000002'])
     );
 
@@ -55,13 +55,13 @@ it('marks only the orders the answer confirms, and names the others', function (
 
 it('marks the other orders exported and names the one whose save failed', function () {
     // Built before the logger mock: the builder sets up its own object manager.
-    $built = ['100000001' => buildPpsOrder('100000001'), '100000002' => buildPpsOrder('100000002')];
+    $built = ['100000001' => buildOrderV1Order('100000001'), '100000002' => buildOrderV1Order('100000002')];
 
     $logger = mockLoggerFacade();
     $logger->shouldReceive('warning')->once()
         ->with('MyParcel export: order 100000001 created but not marked exported', Mockery::any());
 
-    $run = runPpsChunk(
+    $run = runOrderV1Chunk(
         $built,
         createOrdersAnswer(['100000001', '100000002']),
         null,
@@ -82,11 +82,11 @@ it('marks the other orders exported and names the one whose save failed', functi
 it('names an order that fails to build and sends no request for an empty chunk', function () {
     $did = new class { public array $errors = []; public array $warnings = []; public array $rows = []; };
 
-    [$export, $magentoOrders] = createPpsExport(['100000001'], $did, static function (): void {
+    [$export, $magentoOrders] = createOrderV1Export(['100000001'], $did, static function (): void {
     });
 
     // The only order fails to build, so the chunk is empty and no request goes out.
-    $builder = Mockery::mock(FulfilmentOrderBuilder::class);
+    $builder = Mockery::mock(OrderV1Builder::class);
     $builder->shouldReceive('build')->once()->with($magentoOrders[0])
         ->andThrow(new RuntimeException('stopped before the request'));
 

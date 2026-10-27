@@ -51,7 +51,7 @@ function collectionObjectManager(array $services = [], array $created = []): Obj
  * A real MagentoOrderCollection over these Magento shipments and $orders.
  *
  * Without a ShipmentApiProvider or OrderGridColumns in $services, apiKeyForStoreOrNull() gives 'key'
- * and the grid write does nothing. A setFulfilment() test must stub apiKeyForStore() itself.
+ * and the grid write does nothing. An exportAsOrderV1() test must stub apiKeyForStore() itself.
  *
  * @param \Magento\Sales\Model\Order\Shipment[] $shipments
  * @param array<string,object>                  $services
