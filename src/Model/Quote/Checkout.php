@@ -21,6 +21,7 @@ use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 use MyParcelNL\Magento\Service\CartShippingRules;
 use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
 use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Magento\Service\DropOffSettings;
 use MyParcelNL\Magento\Service\NeedsQuoteProps;
 use MyParcelNL\Magento\Service\PackageTypeResolver;
 use MyParcelNL\Sdk\Services\CountryCodes;
@@ -47,6 +48,7 @@ class Checkout
     private CapabilitiesLookup      $capabilityLookup;
     private ActiveCarriers          $activeCarriers;
     private StoredAccount           $storedAccount;
+    private DropOffSettings         $dropOffSettings;
 
     /** The quote's store, for the reads of the cart rules, the package type resolver and capabilities. */
     private int $storeId;
@@ -63,6 +65,7 @@ class Checkout
         CapabilitiesLookup      $capabilityLookup,
         ActiveCarriers          $activeCarriers,
         StoredAccount           $storedAccount,
+        DropOffSettings         $dropOffSettings,
         Session                 $checkoutSession
     )
     {
@@ -74,6 +77,7 @@ class Checkout
         $this->capabilityLookup    = $capabilityLookup;
         $this->activeCarriers      = $activeCarriers;
         $this->storedAccount       = $storedAccount;
+        $this->dropOffSettings     = $dropOffSettings;
         $this->quote               = $checkoutSession->getQuote();
         // A quote without a store id resolves as store 0, which is not the same as null.
         $this->storeId             = (int) $this->quote->getStoreId();
@@ -134,7 +138,7 @@ class Checkout
      */
     private function getGeneralData(string $country): array
     {
-        $deliveryDaysWindow = $this->config->getIntegerConfig(Config::XML_PATH_GENERAL, 'date_settings/deliverydays_window');
+        $deliveryDaysWindow = $this->dropOffSettings->deliveryDaysWindow();
 
         return [
             'platform'                          => $this->propositionName(),
@@ -329,11 +333,12 @@ class Checkout
         return false;
     }
 
-    private function getDropOffDelay(): int
+    /** The longest of the configured drop-off delay and the delay a product in the cart sets. */
+    public function getDropOffDelay(): int
     {
         $products     = $this->quote->getAllItems();
         $productDelay = $this->cartRules->getDropOffDelay($products);
-        $configDelay  = $this->config->getIntegerConfig(Config::XML_PATH_GENERAL, 'date_settings/dropoff_delay');
+        $configDelay  = $this->dropOffSettings->dropOffDelay();
 
         return max($productDelay, $configDelay);
     }
