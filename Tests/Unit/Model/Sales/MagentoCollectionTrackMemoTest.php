@@ -7,7 +7,7 @@ use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
 /**
  * The track memo is keyed by shipment id, so a collection handed a second set of orders answers the
  * new ones with the old ones' rows unless the setter clears it. The status cron does exactly that:
- * the PPS pass runs first, then the status poll replaces the collection on the same object.
+ * the Order v1 pass runs first, then the status poll replaces the collection on the same object.
  */
 
 it('forgets the tracks it read when the order collection is replaced', function () {

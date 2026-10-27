@@ -121,7 +121,7 @@ it('does not blank a column on the order that the tracks cannot fill', function 
     expect($set)->toBe(['track_status' => 'status_3']);
 });
 
-it('marks a PPS export exported rather than reading it off the tracks', function () {
+it('marks an Order v1 export exported rather than reading it off the tracks', function () {
     $set     = [];
     $written = [];
     $order   = orderRecordingSetData($set);

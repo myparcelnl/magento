@@ -32,7 +32,7 @@ function buildOrderGridExport(array $orderV1ByStore, ?StoredAccount $storedAccou
     return new OrderGridExport($storedAccount, $orderCollectionFactory);
 }
 
-it('reads the request options before a PPS export, as the shipment branch does', function () {
+it('reads the request options before an Order v1 export, as the shipment branch does', function () {
     $collection = Mockery::mock(MagentoOrderCollection::class);
     $collection->shouldReceive('setOrderCollection')->once()->with(Mockery::type(OrderCollection::class))->andReturnSelf();
     $collection->shouldReceive('setOptionsFromParameters')->once()->ordered()->andReturnSelf();
