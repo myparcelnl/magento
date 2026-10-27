@@ -23,7 +23,7 @@ use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
 
 /**
  * The service for an account with order v1, with the grid writes recorded. Only the stored account
- * and the grid columns answer, so a label build for a PPS export fails the test.
+ * and the grid columns answer, so a label build for an Order v1 export fails the test.
  *
  * @param array<string,string> $columns what the tracks add up to
  */
@@ -54,7 +54,7 @@ function ppsShipmentExport(
     );
 }
 
-/** A collection that exports in PPS mode; $exported receives the orders it was given. */
+/** A collection that exports in Order v1 mode; $exported receives the orders it was given. */
 function ppsOrderCollection(?array &$exported = null): MagentoOrderCollection
 {
     $collection = Mockery::mock(MagentoOrderCollection::class);
@@ -93,7 +93,7 @@ it('exports the order instance the shipment holds, not a reload of it', function
     expect($exported)->toBe([$order]);
 });
 
-/** Runs the PPS export; the order's uuid goes from $uuidBefore to $uuidAfter. */
+/** Runs the Order v1 export; the order's uuid goes from $uuidBefore to $uuidAfter. */
 function ppsExportGridWrites(?string $uuidBefore, ?string $uuidAfter): array
 {
     $set     = [];
@@ -107,14 +107,14 @@ function ppsExportGridWrites(?string $uuidBefore, ?string $uuidAfter): array
     return array_column($written, 1);
 }
 
-it('exports a PPS order without building a label shipment and marks it exported', function () {
+it('exports an Order v1 order without building a label shipment and marks it exported', function () {
     $written = ppsExportGridWrites(null, 'uuid-1');
 
     expect($written)->toHaveCount(1)
         ->and($written[0]['track_status'])->toBe(Config::ORDER_STATUS_EXPORTED);
 });
 
-it('leaves the grid alone when the PPS export did not confirm the order', function () {
+it('leaves the grid alone when the Order v1 export did not confirm the order', function () {
     expect(ppsExportGridWrites(null, null))->toBe([])
         ->and(ppsExportGridWrites('uuid-1', 'uuid-1'))->toBe([]);
 });

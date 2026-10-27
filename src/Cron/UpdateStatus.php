@@ -47,11 +47,11 @@ class UpdateStatus
      */
     public function execute(): self
     {
-        // One collection per run: loadRecentOrders() replaces the orders the PPS pass loaded.
+        // One collection per run: loadRecentOrders() replaces the orders the Order v1 pass loaded.
         $collection = $this->orderCollectionFactory->create();
 
-        // Not gated on the account's current mode: the PPS pass selects only orders a PPS export
-        // marked, so an account that moved off order v1 still gets its in-flight orders. PPS only
+        // Not gated on the account's current mode: the Order v1 pass selects only orders an Order v1 export
+        // marked, so an account that moved off order v1 still gets its in-flight orders. Order v1 only
         // acquires barcodes, and the poll below carries a shipment on from there, for either mode.
         $this->ppsBarcodeUpdate->update($collection);
 

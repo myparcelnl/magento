@@ -11,7 +11,7 @@ use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
 use MyParcelNL\Magento\Service\Config;
 
 /**
- * Selects the orders the status cron works on: PPS orders that wait for a barcode, and orders with
+ * Selects the orders the status cron works on: Order v1 orders that wait for a barcode, and orders with
  * a shipment whose status is not final yet. Both stay inside the same window of recent orders.
  */
 class StatusOrderSelection
@@ -34,7 +34,7 @@ class StatusOrderSelection
     }
 
     /**
-     * Get the PPS orders still waiting for a barcode.
+     * Get the Order v1 orders still waiting for a barcode.
      *
      * Keyed on the export marker and on the absence of a real barcode, on a track or on the order
      * row. Do not key on sales_order.track_number being null: a placeholder there is not a barcode.
