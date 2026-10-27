@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MyParcelNL\Magento\Service\ShipmentOptions;
 
 use BadMethodCallException;
+use InvalidArgumentException;
 use Magento\Sales\Model\Order;
 use Magento\Store\Model\ScopeInterface;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
@@ -451,6 +452,21 @@ class ShipmentOptionsForm
     {
         return DeliveryList::valueOf($this->readStoredDeliveryType()->name(), $this->getDeliveryDate())
                ?? DeliveryType::STANDARD_NAME . '|';
+    }
+
+    /** The stored delivery options; a pickup without a readable location counts as a home delivery. */
+    public function storedDelivery(): DeliveryOptions
+    {
+        try {
+            return DeliveryOptionsFactory::create($this->stored());
+        } catch (InvalidArgumentException $exception) {
+            return DeliveryOptions::fromOrderFallback(array_merge($this->stored(), [
+                'deliveryType'   => DeliveryType::STANDARD_NAME,
+                'pickupLocation' => null,
+            ]));
+        } catch (BadMethodCallException $exception) {
+            return DeliveryOptions::fromOrderFallback($this->stored());
+        }
     }
 
     public function storedPickupLocationCode(): ?string
