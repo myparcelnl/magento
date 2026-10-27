@@ -11,6 +11,9 @@ use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
  * The status cron selects on the track's own status, excludes nothing that failed before, and sorts
  * entity_id DESC. A row that throws on save gets the same place next tick, and every order behind it
  * stalls while the row stays broken.
+ *
+ * partialOrderCollection(), recordingExportService(), myParcelShipmentIdsStub() and apiShipment() live
+ * in Tests/Helpers/UpdateMagentoTrackFixtures.php; recordingTrack() in Tests/Helpers/ExportFixtures.php.
  */
 
 /**
@@ -25,24 +28,24 @@ function collectionWhoseFirstTrackCannotSave(): array
         public array $fetched = [];
     };
 
-    $track = static function (int $consignmentId, bool $throws) use ($saved) {
+    $track = static function (int $myParcelShipmentId, bool $throws) use ($saved) {
         return recordingTrack(
             [
                 'setTrackNumber' => static function (): void {
                 },
                 'setData'        => static function (): void {
                 },
-                'save'           => static function () use ($saved, $consignmentId, $throws): void {
+                'save'           => static function () use ($saved, $myParcelShipmentId, $throws): void {
                     if ($throws) {
                         throw new Exception('constraint violation on this row');
                     }
 
-                    $saved->saves[] = $consignmentId;
+                    $saved->saves[] = $myParcelShipmentId;
                 },
             ],
             [
-                'getData' => static function (?string $key = null) use ($consignmentId) {
-                    return 'myparcel_consignment_id' === $key ? $consignmentId : null;
+                'getData' => static function (?string $key = null) use ($myParcelShipmentId) {
+                    return 'myparcel_consignment_id' === $key ? $myParcelShipmentId : null;
                 },
             ]
         );

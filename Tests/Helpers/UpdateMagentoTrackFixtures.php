@@ -33,7 +33,7 @@ function recordingExportService(array $latest, object $saved): ShipmentExportSer
  * @return array{0: MagentoOrderCollection, 1: object, 2: ShipmentTracks} the collection, a recorder of what was set,
  *         and the ShipmentTracks mock
  */
-function collectionRefreshing(int $consignmentId, array $latest, bool $changed = true): array
+function collectionRefreshing(int $myParcelShipmentId, array $latest, bool $changed = true): array
 {
     $saved = new class {
         public array $numbers = [];
@@ -58,8 +58,8 @@ function collectionRefreshing(int $consignmentId, array $latest, bool $changed =
             },
         ],
         [
-            'getData'        => static function (?string $key = null) use ($consignmentId) {
-                return 'myparcel_consignment_id' === $key ? $consignmentId : null;
+            'getData'        => static function (?string $key = null) use ($myParcelShipmentId) {
+                return 'myparcel_consignment_id' === $key ? $myParcelShipmentId : null;
             },
             // False models a refresh that brought nothing new; the caller then skips the save.
             'hasDataChanges' => $changed,
@@ -78,13 +78,13 @@ function collectionRefreshing(int $consignmentId, array $latest, bool $changed =
  * rows beyond the first are spares waiting for an id of their own. collectionRefreshing() models
  * one row and cannot express it.
  *
- * @param int[]                           $consignmentIds one per existing row, in order
+ * @param int[]                           $myParcelShipmentIds one per existing row, in order
  * @param array<int,ShipmentDefsShipment> $latest         keyed by MyParcel shipment id
  *
  * @return array{0: MagentoOrderCollection, 1: object} the collection, and a recorder holding one
  *         entry per pre-existing row plus one per row this run created
  */
-function collectionRefreshingTracks(array $consignmentIds, array $latest): array
+function collectionRefreshingTracks(array $myParcelShipmentIds, array $latest): array
 {
     $saved = new class {
         /** @var array<int,array<string,int[]>> one per fetchLatest call, in order */
@@ -97,7 +97,7 @@ function collectionRefreshingTracks(array $consignmentIds, array $latest): array
 
     $existing = [];
 
-    foreach ($consignmentIds as $index => $consignmentId) {
+    foreach ($myParcelShipmentIds as $index => $myParcelShipmentId) {
         $saved->rows[$index] = ['number' => null, 'data' => []];
 
         $existing[] = recordingTrack(
@@ -109,8 +109,8 @@ function collectionRefreshingTracks(array $consignmentIds, array $latest): array
                     $saved->rows[$index]['data'][$key] = $value;
                 },
             ],
-            ['getData' => static function (?string $key = null) use ($consignmentId) {
-                return 'myparcel_consignment_id' === $key ? $consignmentId : null;
+            ['getData' => static function (?string $key = null) use ($myParcelShipmentId) {
+                return 'myparcel_consignment_id' === $key ? $myParcelShipmentId : null;
             }]
         );
     }
@@ -199,7 +199,7 @@ function apiShipmentWithColli(int $id, string $barcode, array $colli): ShipmentD
 }
 
 /**
- * @param array<int,array{number: string, carrier?: string, consignmentId?: int}> $tracks
+ * @param array<int,array{number: string, carrier?: string, myParcelShipmentId?: int}> $tracks
  *
  * @return array{0: MagentoOrderCollection, 1: object, 2: ShipmentTracks} the collection, a recorder that
  *         keeps what was written to the tracks that already existed apart from what was written to the
@@ -240,7 +240,7 @@ function collectionWithTracks(string $incrementId, array $tracks, int $shipmentC
                 'getCarrierCode' => $track['carrier'] ?? Carrier::CODE,
                 'getTrackNumber' => $track['number'],
                 'getData'        => static function (string $key) use ($track) {
-                    return 'myparcel_consignment_id' === $key ? ($track['consignmentId'] ?? null) : null;
+                    return 'myparcel_consignment_id' === $key ? ($track['myParcelShipmentId'] ?? null) : null;
                 },
             ]
         );
