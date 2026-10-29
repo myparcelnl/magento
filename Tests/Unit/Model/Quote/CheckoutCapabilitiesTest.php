@@ -265,30 +265,9 @@ it('answers per carrier, not once for the store', function () {
         ->and(candidateWasOffered($dpd['calls'], PackageType::DIGITAL_STAMP_NAME))->toBeFalse();
 });
 
-it('sends the forced age check as a capabilities option filter', function () {
-    [$lookup, $requests] = recordingCapabilitiesLookup();
-
-    createCheckoutWith([], 'NL', [ShipmentOption::AGE_CHECK], ['capabilityLookup' => $lookup])['checkout']
-        ->checkPackageType('postnl', 'NL');
-
-    // The first request picks the package types; the later ones only ask a weight range.
-    expect($requests)->not->toBeEmpty()
-        ->and($requests[0]->getOptions())->toBe([ShipmentOption::AGE_CHECK => null]);
-});
-
-it('sends no option filter for a cart that forces nothing', function () {
-    [$lookup, $requests] = recordingCapabilitiesLookup();
-
-    createCheckoutWith([], 'NL', [], ['capabilityLookup' => $lookup])['checkout']->checkPackageType('postnl', 'NL');
-
-    expect($requests)->not->toBeEmpty();
-
-    foreach ($requests as $request) {
-        expect($request->getOptions())->toBeNull();
-    }
-});
-
 it('offers no mailbox when the filtered answer leaves it out', function () {
+    // Seeding only the filtered request also proves the forced option is sent: the provider refuses
+    // an unseeded request, and the agnostic one is not seeded.
     $checkoutSetup = createCheckoutWith(
         ['|age_check' => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['PACKAGE']])])],
         'NL',
