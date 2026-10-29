@@ -16,7 +16,7 @@ use MyParcelNL\Magento\Service\Config;
  * The order grid's export of the selected orders: whole orders when their accounts have order v1,
  * else shipments and concepts.
  *
- * The collection's constructor defaults are a mass action's, and OrderShipmentOptions reads a carrier
+ * The collection's constructor defaults are a mass action's, and OrderExportOptions reads a carrier
  * in them as the admin's override of the checkout carrier. So the request options are read before
  * exportAsOrderV1(), or the modal's choice is ignored and a default is exported.
  */

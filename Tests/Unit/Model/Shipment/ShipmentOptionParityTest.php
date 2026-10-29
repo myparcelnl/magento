@@ -26,7 +26,7 @@ function sdkOptionsFor(array $chosen, ?array $storedDeliveryOptions = null, ?Cap
     $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::PACKAGE);
     $defaultOptions->shouldReceive('getSourceOf')->andReturnNull();
 
-    return createOrderShipmentOptions($chosen, $storedDeliveryOptions, $defaultOptions, [], 'NL', $capabilities)
+    return createOrderExportOptions($chosen, $storedDeliveryOptions, $defaultOptions, [], 'NL', $capabilities)
         ->sdkShipmentOptions();
 }
 
