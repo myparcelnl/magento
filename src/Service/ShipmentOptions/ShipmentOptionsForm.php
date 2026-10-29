@@ -163,11 +163,6 @@ class ShipmentOptionsForm
         return null === $error || '' === $error ? null : (string) $error;
     }
 
-    public function isPickup(): bool
-    {
-        return DeliveryType::PICKUP === $this->readStoredDeliveryType()->id();
-    }
-
     /** Absent, unparseable or unknown-shape options count as absent; a known shape that fails to build logs a warning. */
     private function readStoredDeliveryType(): TypeValue
     {

@@ -30,7 +30,7 @@ it('leaves receipt code to capabilities whatever the delivery type', function (s
 it('defaults silently when the order carries no delivery type', function () {
     mockLoggerFacade()->shouldNotReceive('warning');
 
-    expect(createNewShipmentBlockFor(null)->isPickup())->toBeFalse();
+    expect(createNewShipmentBlockFor(null)->storedDeliveryValue())->toBe('standard|');
 });
 
 it('logs delivery options that do not build once per form', function () {
@@ -43,13 +43,13 @@ it('logs delivery options that do not build once per form', function () {
         'deliveryOptions' => json_encode(['deliveryType' => ['standard'], 'carrier' => 'postnl']),
     ]);
 
-    expect($block->isPickup())->toBeFalse()
-        ->and($block->isPickup())->toBeFalse();
+    expect($block->storedDeliveryValue())->toBe('standard|')
+        ->and($block->storedDeliveryValue())->toBe('standard|');
 });
 
 it('logs a pickup without a pickup location and shows standard delivery', function () {
     mockLoggerFacade()->shouldReceive('warning')->once()
         ->with(Mockery::pattern('/order 100000042/'), Mockery::hasKey('error'));
 
-    expect(createNewShipmentBlockFor('pickup')->isPickup())->toBeFalse();
+    expect(createNewShipmentBlockFor('pickup')->storedDeliveryValue())->toBe('standard|');
 });
