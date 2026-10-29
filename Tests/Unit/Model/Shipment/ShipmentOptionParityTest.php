@@ -23,7 +23,7 @@ function sdkOptionsFor(array $chosen, ?array $storedDeliveryOptions = null, ?Cap
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::PACKAGE);
 
-    return createOrderShipmentOptions($chosen, $storedDeliveryOptions, $defaultOptions, [], 'NL', $capabilities)
+    return createOrderExportOptions($chosen, $storedDeliveryOptions, $defaultOptions, [], 'NL', $capabilities)
         ->sdkShipmentOptions();
 }
 

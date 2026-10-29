@@ -11,7 +11,7 @@ it('sends the delivery date with a package small', function () {
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::PACKAGE_SMALL);
 
-    $subject = createOrderShipmentOptions(
+    $subject = createOrderExportOptions(
         [],
         ['deliveryType' => 'standard', 'date' => '2099-08-20'],
         $defaultOptions,
@@ -29,7 +29,7 @@ function deliveryDateSentFor(string $carrier, array $chosen = []): ?string
     $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::PACKAGE);
     $defaultOptions->shouldReceive('getCarrierName')->andReturn($carrier);
 
-    return createOrderShipmentOptions(
+    return createOrderExportOptions(
         $chosen,
         ['carrier' => $carrier, 'deliveryType' => 'standard', 'date' => '2099-08-20'],
         $defaultOptions
@@ -49,7 +49,7 @@ it('sends no delivery date when none is stored', function () {
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::PACKAGE);
 
-    $subject = createOrderShipmentOptions([], ['deliveryType' => 'standard', 'date' => ''], $defaultOptions);
+    $subject = createOrderExportOptions([], ['deliveryType' => 'standard', 'date' => ''], $defaultOptions);
 
     expect($subject->sdkShipmentOptions()->getDeliveryDate())->toBeNull();
 });
