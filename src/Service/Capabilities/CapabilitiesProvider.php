@@ -56,8 +56,9 @@ class CapabilitiesProvider
     }
 
     /**
-     * Get the capabilities for this API key and request. When the lookup throws, serves the last stored
-     * answer. Answers permissive when the request cannot be built or was never answered.
+     * Get the capabilities for this API key and request, from the cache or the API. When the API, the cache or
+     * the lock fails, or another request is fetching the same shape, use the last stored answer, else
+     * a permissive set.
      */
     public function forApiKey(string $apiKey, CapabilitiesRequest $request): CapabilitySet
     {
