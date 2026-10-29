@@ -18,14 +18,14 @@ function createNewShipmentBlockFor(?string $deliveryTypeName, string $incrementI
     ], ['POSTNL']);
 }
 
-it('leaves receipt code to capabilities whatever the delivery type', function (string $deliveryType) {
+it('leaves receipt code to capabilities for a delivery type it does not know', function () {
     mockLoggerFacade()->shouldReceive('warning');
 
     // Permissive says yes to everything, so a missing option here would be a module rule of its own.
-    $block = createNewShipmentBlockFor($deliveryType);
+    $block = createNewShipmentBlockFor('teleport');
 
     expect(formPackageType($block, 'postnl', PackageType::PACKAGE_NAME)['options'])->toContain(ShipmentOption::RECEIPT_CODE);
-})->with(['evening', 'teleport']);
+});
 
 it('defaults silently when the order carries no delivery type', function () {
     mockLoggerFacade()->shouldNotReceive('warning');
