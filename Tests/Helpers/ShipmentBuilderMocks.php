@@ -17,7 +17,7 @@ use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Dating;
 use MyParcelNL\Magento\Service\Export\CustomsDeclarationBuilder;
 use MyParcelNL\Magento\Service\Export\FulfilmentRecipients;
-use MyParcelNL\Magento\Service\Export\OrderShipmentOptions;
+use MyParcelNL\Magento\Service\Export\OrderExportOptions;
 use MyParcelNL\Magento\Service\Export\RecipientFields;
 use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
 use MyParcelNL\Magento\Service\Export\ShipmentBuilder;
@@ -46,20 +46,20 @@ function orderShipmentOptionsObjectManager(Config $config, ?CapabilitySet $capab
 }
 
 /**
- * An OrderShipmentOptions for an order to $countryId with $stored as its delivery options column,
+ * An OrderExportOptions for an order to $countryId with $stored as its delivery options column,
  * through its constructor. The real resolver runs over $configValues, and over $capabilities as the
  * answer to every capabilities request; without them it falls open.
  *
  * @param array<string,mixed> $chosen the options the order holds on, as DefaultOptions answers them
  */
-function createOrderShipmentOptions(
+function createOrderExportOptions(
     array          $chosen,
     ?array         $stored,
     DefaultOptions $defaultOptions,
     array          $configValues = [],
     string         $countryId = 'NL',
     ?CapabilitySet $capabilities = null
-): OrderShipmentOptions {
+): OrderExportOptions {
     $defaultOptions->shouldReceive('getCarrierName')->andReturn('postnl')->byDefault();
     $defaultOptions->shouldReceive('hasOptionSet')->andReturnUsing(
         static fn(string $option): bool => (bool) ($chosen[$option] ?? false)
@@ -78,7 +78,7 @@ function createOrderShipmentOptions(
     // The resolver logs what it cannot resolve, such as the insurance range without capabilities.
     mockLoggerFacade()->shouldReceive('notice')->byDefault();
 
-    return new OrderShipmentOptions($objectManager, $order, $defaultOptions);
+    return new OrderExportOptions($objectManager, $order, $defaultOptions);
 }
 
 /**
