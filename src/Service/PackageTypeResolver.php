@@ -90,8 +90,8 @@ class PackageTypeResolver
             max(0, $mailboxMaxGrams - $this->weight->getEmptyPackageWeightInGrams(PackageType::MAILBOX))
         );
 
-        $digitalStamps = $this->attributes->getColumnForItems($items, 'digital_stamp');
-        $mailboxQtys   = $this->attributes->getColumnForItems($items, 'fit_in_mailbox');
+        $digitalStamps = $this->attributes->getColumnForItems($items, ProductAttributes::DIGITAL_STAMP);
+        $mailboxQtys   = $this->attributes->getColumnForItems($items, ProductAttributes::FIT_IN_MAILBOX);
 
         $weight       = $this->weight->getItemsWeight($items);
         $percentage   = 0.0;
