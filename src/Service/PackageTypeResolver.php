@@ -109,13 +109,13 @@ class PackageTypeResolver
                 continue;
             }
 
-            if ($digitalStamp && ! $this->attributes->getItemValue($item, 'digital_stamp')) {
+            if ($digitalStamp && ! $this->attributes->getItemValue($item, ProductAttributes::DIGITAL_STAMP)) {
                 $digitalStamp = false;
             }
 
             // No row means 0, so the weight decides. A product gets the -1 default only when it is
             // saved in the admin.
-            $mailboxQty = $this->attributes->getItemValue($item, 'fit_in_mailbox') ?? 0;
+            $mailboxQty = $this->attributes->getItemValue($item, ProductAttributes::FIT_IN_MAILBOX) ?? 0;
 
             if (-1 === $mailboxQty) {
                 $percentage = 101;

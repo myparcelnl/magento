@@ -66,7 +66,7 @@ class CartShippingRules
             }
 
             foreach ($items as $item) {
-                if ((bool) $this->attributes->getItemValue($item, 'exclude_parcel_lockers')) {
+                if ((bool) $this->attributes->getItemValue($item, ProductAttributes::EXCLUDE_PARCEL_LOCKERS)) {
                     return true;
                 }
             }
@@ -91,7 +91,7 @@ class CartShippingRules
         $this->attributes->preloadItems($items);
 
         foreach ($items as $item) {
-            if ((bool) $this->attributes->getItemValue($item, 'priority_delivery')) {
+            if ((bool) $this->attributes->getItemValue($item, ProductAttributes::PRIORITY_DELIVERY)) {
                 return true;
             }
         }
@@ -109,7 +109,7 @@ class CartShippingRules
         $this->attributes->preloadItems($items);
 
         foreach ($items as $item) {
-            if ((bool) $this->attributes->getItemValue($item, 'disable_checkout')) {
+            if ((bool) $this->attributes->getItemValue($item, ProductAttributes::DISABLE_CHECKOUT)) {
                 return true;
             }
         }
@@ -129,7 +129,7 @@ class CartShippingRules
         $highest = null;
 
         foreach ($items as $item) {
-            $delay = $this->attributes->getItemValue($item, 'dropoff_delay');
+            $delay = $this->attributes->getItemValue($item, ProductAttributes::DROPOFF_DELAY);
 
             if ($delay > $highest) {
                 $highest = $delay;
