@@ -62,7 +62,7 @@ class CartShippingRules
     {
         try {
             if ($this->config->getBoolConfig(Config::XML_PATH_GENERAL, 'shipping_methods/exclude_parcel_lockers', $storeId)
-                || $this->hasAnyItemWith($items, 'exclude_parcel_lockers')
+                || $this->hasAnyItemWith($items, ProductAttributes::EXCLUDE_PARCEL_LOCKERS)
             ) {
                 return true;
             }
@@ -86,7 +86,7 @@ class CartShippingRules
             return true;
         }
 
-        return $this->hasAnyItemWith($items, 'priority_delivery');
+        return $this->hasAnyItemWith($items, ProductAttributes::PRIORITY_DELIVERY);
     }
 
     /**
@@ -96,7 +96,7 @@ class CartShippingRules
      */
     public function hidesDeliveryOptions(array $items): bool
     {
-        return $this->hasAnyItemWith($items, 'disable_checkout');
+        return $this->hasAnyItemWith($items, ProductAttributes::DISABLE_CHECKOUT);
     }
 
     /**
@@ -106,7 +106,7 @@ class CartShippingRules
      */
     public function getDropOffDelay(array $items): int
     {
-        $delays = array_map('intval', $this->attributes->getColumnForItems($items, 'dropoff_delay'));
+        $delays = array_map('intval', $this->attributes->getColumnForItems($items, ProductAttributes::DROPOFF_DELAY));
 
         return max([0, ...$delays]);
     }
