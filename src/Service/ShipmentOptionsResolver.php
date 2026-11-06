@@ -200,7 +200,7 @@ class ShipmentOptionsResolver
     /** Check whether a product attribute can force this option; ask it before reading any items. */
     public static function canProductsForce(string $option): bool
     {
-        return in_array($option, ShipmentOption::FORCED_OPTIONS, true);
+        return in_array($option, ShipmentOption::having('keepAtCheckout'), true);
     }
 
 

@@ -26,8 +26,7 @@ class CartShippingRules
     }
 
     /**
-     * Get the forced options this cart carries whatever the shopper picks, by a product or by the
-     * carrier's default option setting.
+     * Get the keepAtCheckout options that a product or the carrier's default option setting forces on.
      *
      * @param  \Magento\Quote\Model\Quote\Item[] $items
      * @return string[]
@@ -35,7 +34,7 @@ class CartShippingRules
     public function getForcedCheckoutOptions(array $items, string $carrierPath, ?int $storeId = null): array
     {
         return array_values(array_filter(
-            ShipmentOption::FORCED_OPTIONS,
+            ShipmentOption::having('keepAtCheckout'),
             fn(string $option): bool => $this->isOptionForcedOn($items, $carrierPath, $option, $storeId)
         ));
     }
