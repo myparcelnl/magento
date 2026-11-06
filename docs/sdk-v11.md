@@ -86,9 +86,9 @@ All deliberate. A reader who finds them should treat them as decisions, not omis
 4. **An option the package type cannot carry also narrows the package type at checkout.** The
    export drops an option the carrier does not offer for the shipment, as the PDK does
    (`ShipmentOptionsResolver::dropNotOffered()`), so the API never refuses a shipment for it. The
-   checkout sends the forced options of `ShipmentOption::FORCED_OPTIONS` to capabilities as
-   a filter, so a package type or delivery type that cannot carry them is not offered, and an 18+
-   order keeps its age check. The PDK sends no options and drops the age check at export. An
+   checkout sends the forced `keepAtCheckout` options of `ShipmentOption::DEFINITIONS` to
+   capabilities as a filter, so a package type or delivery type that cannot carry them is not
+   offered, and an 18+ order keeps its age check. The PDK sends no options and drops the age check at export. An
    option dropped at export is logged.
 5. **`requires` goes one level deep, and `excludes` ranks where a value came from.** The PDK
    handles both differently. A `requires` chain contradicts itself: PostNL's receipt code requires
