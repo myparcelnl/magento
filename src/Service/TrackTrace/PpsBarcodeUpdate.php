@@ -162,7 +162,7 @@ class PpsBarcodeUpdate
     }
 
     /**
-     * Every shipped shipment of one Order v1 order, in the order the API listed them.
+     * Get every shipped shipment of one Order v1 order, in the order the API listed them.
      *
      * order_shipments passes through the SDK as a raw array with no model behind it, so each key is
      * read defensively. The shipped check is per entry: an Order v1 order can hold a concept or a
