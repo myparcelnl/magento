@@ -51,8 +51,8 @@ class CartShippingRules
 
     /**
      * Check whether parcel lockers are excluded: by the general setting, a product, or a forced age
-     * check. A null carrier skips the age check rule. An error answers "do not exclude", so a
-     * failed read never hides pickup locations.
+     * check (on a product or in the carrier's default options). A null carrier skips the age
+     * check rule. An error answers "do not exclude", so a failed read never hides pickup locations.
      *
      * @todo INT-1568 capabilities do not give "age check excludes parcel lockers" yet; read it from there when they do.
      *
