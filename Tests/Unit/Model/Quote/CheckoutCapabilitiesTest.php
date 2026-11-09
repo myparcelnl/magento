@@ -28,15 +28,10 @@ use MyParcelNL\Magento\Service\Tax;
 /**
  * The collaborators of Checkout and CheckoutCarrierSettings, for a cart without products in store 1.
  *
- * capabilityLookupWith() seeds the requests; see its doc block for the key format and for what an
- * unseeded request does.
- *
- * $forced is what the order carries whatever the shopper picks; an empty list is the ordinary
- * order, which asks without an option filter. A forced option is seeded as '<package type>|<option>'.
+ * capabilityLookupWith() seeds the requests. $forced is what the order carries whatever the shopper
+ * picks; an empty list asks without an option filter. Seed a forced option as '<package type>|<option>'.
  * Each allowed package type is asked once more, unfiltered, for its weight range.
- *
- * The cases read the PackageTypeCandidates that checkPackageType() hands to the resolver. The
- * resolver mock offers every package type the capabilities allow, as if every config toggle is on.
+ * The resolver mock offers every package type the capabilities allow, as if every config toggle is on.
  *
  * @return array{quote: Quote, cartRules: CartShippingRules, packageTypeResolver: PackageTypeResolver, config: Config, capabilityLookup: CapabilitiesLookup, calls: object}
  */
