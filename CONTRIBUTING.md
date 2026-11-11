@@ -2,12 +2,6 @@
 
 ## Adding a shipment option
 
-A `toggle` option needs its snake_case key in `RefShipmentShipmentOptions::setters()`:
-`OrderShipmentOptions` throws a `LogicException` without one. An option with only a label, such as
-`printerless_return`, needs a key that the SDK's `ShipmentOptionMapper` knows. If the SDK does not
-know the option, update the SDK first. The key in the request body comes from `ShipmentOptionMapper`;
-the module keeps no alias.
-
 An option that capabilities offer needs no code. `CapabilitySet::optionsFor()` derives its module
 name from the wire key (`noTracking` becomes `no_tracking`). The shipment options modal renders it
 under a label read from that name and stores it on the order. `ShipmentOptionsResolver::resolve()`
@@ -17,49 +11,55 @@ off an option that capabilities do not offer for the shipment. The settings form
 `Automate '<label>'` toggle for it, or `<label>` and `<label> fee` for a mailbox option: add those
 msgids to every locale file in `i18n/` except `en_US.csv`.
 
+A `toggle` option needs its snake_case key in `RefShipmentShipmentOptions::setters()`:
+`OrderExportOptions` throws a `LogicException` without one. An option with only a label, such as
+`printerless_return`, needs a key that the SDK's `ShipmentOptionMapper` knows. If the SDK does not
+know the option, update the SDK first. The key in the request body comes from `ShipmentOptionMapper`;
+the module keeps no alias.
+
 Add code only for what capabilities cannot say.
 
 ### A row in `ShipmentOption::DEFINITIONS`
 
-Everything the module knows about an option is one row in `ShipmentOption::DEFINITIONS`. Set only
-the facts the option needs. The docblocks of `ShipmentOption::FLAGS` and `ShipmentOption::TEXTS` say
-what each fact does.
+Everything else the module knows about an option is one row in `ShipmentOption::DEFINITIONS`. Set
+only the facts the option needs. The docblocks of `ShipmentOption::FLAGS` and `ShipmentOption::TEXTS`
+say what each fact does.
 
 - **A label of its own:** `label`, and its translation in `i18n/`. Without one, the label is the
-  name with spaces and a capital (`no_tracking` is "No tracking"), translated through `i18n/`. The shipping method title shows the label when the option is on.
-  `settingsLabel` and `tooltip` give the settings form its own label and tooltip.
+  name with spaces and a capital (`no_tracking` is "No tracking"), translated through `i18n/`. `settingsLabel` and `tooltip` give the settings form its own
+  label and tooltip.
 - **A fee or a from-price:** `checkout` for an option with a checkout fee, `fromPrice` (and
   `fromPriceTooltip`) for one that the settings automate above an order total. The rate adds the fee
   from `delivery/<name>_fee`, and the checkout widget shows it as `price<Name>` (`only_recipient` is
   `priceOnlyRecipient`).
 - **A mailbox option:** `mailbox`. Its settings then go in the mailbox group, not in the default
   options group, and its fee is `mailbox/<name>_fee`.
-- **A place in the fail-open form:** `toggle`. The New Shipment form shows these options when
-  capabilities could not be read. Each toggle is also a key stored on every order.
+- **A place in the fail-open form:** `toggle`. Each toggle is also a key stored on every order.
   `Tests/Unit/Model/Shipment/ShipmentOptionParityTest.php` fails when a toggle does not reach the
   shipment that the API receives.
+- **An option that an order must keep:** `keepAtCheckout`, as for the age check of an 18+ order. The
+  checkout then sends the option in its capabilities lookup, and does not offer a carrier, package
+  type or delivery type that cannot carry it.
 
 The row order is the order of every option list: the REST v1 `shipmentOptions` and the New Shipment
 form.
 
-### An option that an order must keep
-
-Add it to `ShipmentOption::LIMIT_CHECKOUT_OPTIONS`, as for the age check of an 18+ order. The checkout
-then sends the option in its capabilities lookup, and does not offer a carrier, package type or
-delivery type that cannot carry it. A default such as signature must not be one: the PostNL mailbox
-excludes it, so mailbox would disappear for every cart.
-
 ### An option in the checkout
 
 `checkout` adds the settings fields, the fee in the rate and the price in the widget. The checkout
-widget must support the option, and `Model\Quote\Checkout` must switch it on: add its `allow<Name>`
-key, from `hasOption()` and `delivery/<name>_active`, as `signature` does.
+widget must support the option, and `Model\Quote\Checkout` must switch it on:
+
+1. In `carrierSettings`, add `allow<Name>`, from `hasOption()` and `delivery/<name>_active`, as
+   `signature` does.
+2. Add a `<name>_title` row to `Catalogue::TITLES` with the fact `option:<name>`, and pass the title
+   to the widget with the other titles.
 
 ### A rule that capabilities do not give
 
-Add a method on `ShipmentOptionsResolver`, called from `resolve()` for that option. A delivery type
-rule needs no code, because the capabilities lookup sends the delivery type, and a combination rule
-needs none because the capabilities `requires` and `excludes` give it.
+Read the rule in `Model\Source\DefaultOptions::sourceOf()`, as for a product toggle. The New
+Shipment form and the export both read `DefaultOptions`, so they agree. A rule in
+`ShipmentOptionsResolver` is not enough: only the export calls `resolve()`. A delivery type rule needs
+no code, because the capabilities lookup sends the delivery type.
 
 ### A toggle on the product
 
@@ -67,19 +67,25 @@ A product toggle is not generic: each one is a Magento EAV attribute with its ow
 steps in this order:
 
 1. **Install the attribute.** Add a step in `Setup\UpgradeData::upgrade()`, gated with
-   `version_compare($context->getVersion(), '<next release>', '<')`, that calls
-   `$eavSetup->addAttribute()` for `myparcel_<name>`. Do not change an older step: an installed shop
-   does not run it again. Do not change `setup_version` by hand; the release does that.
-2. **Translate it.** Add the label and the note to every locale file in `i18n/` except `en_US.csv`.
+   `version_compare($context->getVersion(), '<next release>', '<')`. Call
+   `$eavSetup->addAttribute(Product::ENTITY, 'myparcel_<name>', …)` with `DEFAULT_ATTRIBUTES`, a
+   `label`, a `note` and `'input' => 'boolean'`. Do not change an older step: an installed shop does
+   not run it again. Do not change `setup_version` by hand; the release does that.
+2. **Translate it.** Add the `label` and the `note` to every locale file in `i18n/` except `en_US.csv`.
 3. **Name it for the readers.** Add the name without the `myparcel_` prefix to
    `Service\ProductAttributes::ATTRIBUTES`, so that one load reads it with the others.
-4. **Read it where it applies.** An attribute that forces the shipment option of the same name goes
-   in `ShipmentOption::FORCED_OPTIONS`: `ShipmentOptionsResolver::getOptionFromProducts()` then
-   reads it for the export and the checkout, as it reads `age_check`. The checkout then also rules out
-   every package type that cannot carry the option. Read any other attribute in
-   `Service\CartShippingRules`, as `priority_delivery` is read.
+4. **Read it where it applies:**
+   - An attribute that forces the shipment option of the same name: give the option the
+     `keepAtCheckout` flag in `ShipmentOption::DEFINITIONS`. `ShipmentOptionsResolver::getOptionFromProducts()`
+     then reads it, `Model\Source\DefaultOptions::sourceOf()` returns `OptionSource::PRODUCT`, as for
+     `age_check`, and the checkout rules out every package type that cannot carry the option. The New
+     Shipment form and the export both read `DefaultOptions`, so they show the same default, and the
+     exclusion ranking sees the product as the source. `age_check` is a select with three values, not
+     a boolean.
+   - Any other attribute decides what the consumer may choose at checkout: read it in
+     `Service\CartShippingRules`. `priority_delivery` is the example of a boolean attribute.
 5. **Test it.** Test the reader with a product that has the attribute on, and with one that has it
-   off.
+   off. `Tests/Helpers/DeliveryOptionsFixtures.php` takes every toggle from `ShipmentOption::DEFINITIONS`.
 
 Use `ProductAttributes` to read the attribute, never the EAV tables: Adobe Commerce keys those tables
 on `row_id`.
