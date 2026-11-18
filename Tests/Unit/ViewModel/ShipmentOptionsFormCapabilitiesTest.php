@@ -83,7 +83,7 @@ it('offers the package types the account reports for that carrier', function () 
 it('offers the package types that have a title when capabilities could not be reached', function () {
     $block = createShipmentOptionsFormWith(CapabilitySet::permissive());
 
-    // The types in PACKAGE_TYPE_HUMAN_MAP, not every type the module knows, so pallet and envelope
+    // The types in PackageType::TITLES, not every type the module knows, so pallet and envelope
     // stay off a form they never appeared on.
     expect($block->getPackageTypes('postnl'))->toBe([
         PackageType::PACKAGE_NAME,
