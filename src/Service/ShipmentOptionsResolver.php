@@ -220,16 +220,12 @@ class ShipmentOptionsResolver
         return $this->optionIsEnabled(ShipmentOption::RECEIPT_CODE);
     }
 
-    public function hasSameDayDelivery(): bool
-    {
-        return $this->optionIsEnabled(ShipmentOption::SAME_DAY_DELIVERY);
-    }
-
     /** Check whether a product attribute can force this option; ask it before reading any items. */
     public static function canProductsForce(string $option): bool
     {
         return in_array($option, ShipmentOption::FORCED_OPTIONS, true);
     }
+
 
     /**
      * Get what the products say about a forced option, or null when they say nothing. The export
@@ -415,7 +411,6 @@ class ShipmentOptionsResolver
         $values = [
             ShipmentOption::INSURANCE          => $this->getInsurance(),
             ShipmentOptions::LABEL_DESCRIPTION => $this->getLabelDescription(),
-            ShipmentOption::SAME_DAY_DELIVERY  => $this->hasSameDayDelivery(),
         ];
 
         foreach (ShipmentOption::having('toggle') as $option) {
