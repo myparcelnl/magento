@@ -610,7 +610,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
             foreach ($trackCollection as $magentoTrack) {
                 $consignmentId = (int) $magentoTrack->getData('myparcel_consignment_id');
                 if ($consignmentId) {
-                    $consignmentIds[$apiKey][] = $consignmentId;
+                    $consignmentIds[$apiKey ?? ''][] = $consignmentId;
                 }
             }
         }
