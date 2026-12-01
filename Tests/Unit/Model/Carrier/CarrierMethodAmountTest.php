@@ -14,7 +14,7 @@ use MyParcelNL\Sdk\Model\Consignment\AbstractConsignment;
  * @param array<string, bool>   $shipmentOptions
  */
 function methodAmountFor(
-    string $carrier,
+    ?string $carrier,
     array  $configValues,
     string $deliveryType = AbstractConsignment::DELIVERY_TYPE_EVENING_NAME,
     array  $shipmentOptions = ['signature' => true],
@@ -72,4 +72,27 @@ it('floors the delivery type at 0 before the option fees, as the checkout shows 
         $path . 'evening/fee'            => '-5',
         $path . 'delivery/signature_fee' => '1',
     ], AbstractConsignment::DELIVERY_TYPE_EVENING_NAME, ['signature' => true], 3.0))->toBe(1.0);
+});
+
+it('adds no carrier fees to a quote without a carrier', function () {
+    $path = Config::CARRIERS_XML_PATH_MAP['postnl'];
+
+    expect(methodAmountFor(null, [
+        $path . 'standard/fee'           => '2.5',
+        $path . 'delivery/signature_fee' => '1',
+    ], AbstractConsignment::DELIVERY_TYPE_STANDARD_NAME))->toBe(5.0);
+});
+
+it('leaves the package type out of the method title when the quote has none', function () {
+    $config = Mockery::mock(Config::class);
+    $config->shouldReceive('getGeneralConfig')->with('shipping_methods/show_details_in_summary')->andReturn('1');
+
+    $carrier = newInstanceWithoutConstructor(Carrier::class);
+    setPrivateProperty($carrier, 'config', $config);
+    setPrivateProperty($carrier, 'deliveryOptions', new DeliveryOptionsV3Adapter([
+        'carrier'      => 'postnl',
+        'deliveryType' => AbstractConsignment::DELIVERY_TYPE_STANDARD_NAME,
+    ]));
+
+    expect(invokePrivateMethod($carrier, 'getMethodTitle', [Mockery::mock(Quote::class)]))->toBe('PostNL Standard Delivery,');
 });
