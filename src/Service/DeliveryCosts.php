@@ -95,7 +95,7 @@ class DeliveryCosts
         $defaultOptions = new DefaultOptions($quote);
 
         $carrierName = $carrierName ?? $defaultOptions->getCarrierName();
-        $packageType = AbstractConsignment::PACKAGE_TYPES_NAMES_IDS_MAP[$packageTypeName] ?? $defaultOptions->getPackageType();
+        $packageType = AbstractConsignment::PACKAGE_TYPES_NAMES_IDS_MAP[$packageTypeName ?? ''] ?? $defaultOptions->getPackageType();
         $countryCode = $countryCode ?? $quote->getShippingAddress()->getCountryId() ?? AbstractConsignment::CC_NL;
         $weight      = $this->weight->getEmptyPackageWeightInGrams($packageType)
                        + $this->weight->getQuoteWeightInGrams($quote);
