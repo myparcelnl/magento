@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file. See
 [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.11.1](https://github.com/myparcelnl/magento/compare/v5.11.0...v5.11.1) (2026-12-01)
+
+### :bug: Bug Fixes
+
+* compile on Magento 2.4.6 again ([#1050](https://github.com/myparcelnl/magento/issues/1050)) ([2366252](https://github.com/myparcelnl/magento/commit/2366252fe3dd050ad3fb69a10f65c4f62c0a687e))
+* fix missing dpd carrier in the myparcel options modal ([#1052](https://github.com/myparcelnl/magento/issues/1052)) ([d0f4255](https://github.com/myparcelnl/magento/commit/d0f425513a5073128684e7acd9beb8680f53aed4))
+* fix saving shipments and paying invoices on PHP 8.4 ([#1015](https://github.com/myparcelnl/magento/issues/1015)) ([15f6f06](https://github.com/myparcelnl/magento/commit/15f6f0668a5e34b1764e9954f5b1844412ccf87a))
+
 ## [5.11.0](https://github.com/myparcelnl/magento/compare/v5.10.5...v5.11.0) (2026-11-13)
 
 ### :sparkles: New Features
