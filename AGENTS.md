@@ -13,19 +13,6 @@ What this module shares with the stack:
 
 Only change code in this repository. When a task needs an SDK change, explain the change to the user and do not make it.
 
-To find the local checkouts of the other repositories, read `.claude/int-branch.json` in a parent directory. Its `repos` list holds their paths. If there is none and the task needs another repository, tell the user once that the `int-branch` skill of the `external-integrations-basekit` plugin offers to write this file on its first run.
-
-## MyParcel employees: agent plugin
-
-If no skills from the `external-integrations-basekit` plugin are available in this session, tell the user once, at the start, that the plugin is missing and give these commands:
-
-```
-/plugin marketplace add mypadev/ai-plugins
-/plugin install external-integrations-basekit@myparcel-claude-code-marketplace
-```
-
-The marketplace is private, so only MyParcel employees can install it.
-
 ## Commands
 
 Run Magento CLI commands from the root of your local Magento install, as `php -dmemory_limit=-1 bin/magento`.
