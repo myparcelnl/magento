@@ -28,7 +28,7 @@ Run Magento CLI commands from the root of your local Magento install, as `php -d
 
 Run `vendor/bin/pest`, or `vendor/bin/pest --filter=WeightTest` for one test. Tests use Pest with Mockery and live in `Tests/Unit/`.
 
-CI runs Pest on PHP 8.1 to 8.4. PHP 7.4 and 8.0 are in `composer.json` but are not tested: no compatible `magento/framework` resolves on those versions.
+CI runs Pest on PHP 8.1 to 8.5. Composer picks the Pest major per PHP version from the range in `require-dev` of `composer.json`. PHP 7.4 and 8.0 are in `composer.json` but are not tested: no compatible `magento/framework` resolves on those versions.
 
 ## Architecture
 
