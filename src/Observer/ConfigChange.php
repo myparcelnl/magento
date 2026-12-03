@@ -108,8 +108,8 @@ class ConfigChange implements ObserverInterface
             }
 
             $this->accountSettingsMaintenance->reconcile();
-        } catch (\Exception $e) {
-            $this->messageManager->addErrorMessage(__('Error saving configuration: %1', $e->getMessage()));
+        } catch (\Exception $exception) {
+            $this->messageManager->addErrorMessage(__('Error saving configuration: %1', $exception->getMessage()));
         }
 
         return $this;
@@ -232,12 +232,12 @@ class ConfigChange implements ObserverInterface
     {
         try {
             $this->accountSettingsImporter->importFor($apiKey);
-        } catch (Throwable $e) {
-            Logger::warning('Could not import MyParcel account settings after an api key change.', LogContext::of($e));
+        } catch (Throwable $exception) {
+            Logger::warning('Could not import MyParcel account settings after an api key change.', LogContext::of($exception));
             $this->messageManager->addWarningMessage(
                 __(
                     'Your API key was saved, but the MyParcel account settings could not be imported: %1. Check the API key, then use the Import MyParcel Backoffice settings button.',
-                    $e->getMessage()
+                    $exception->getMessage()
                 )
             );
         }

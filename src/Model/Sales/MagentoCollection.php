@@ -142,7 +142,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
      *
      * @return string[]
      */
-    private function renderedOptions(): array
+    private function getRenderedOptions(): array
     {
         $rendered = $this->request->getParam('mypa_rendered_options');
 
@@ -159,7 +159,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
      */
     public function setOptionsFromParameters()
     {
-        $checkboxes = array_fill_keys(ShipmentOption::having('toggle'), null) + array_fill_keys($this->renderedOptions(), null);
+        $checkboxes = array_fill_keys(ShipmentOption::having('toggle'), null) + array_fill_keys($this->getRenderedOptions(), null);
 
         foreach (array_keys($this->options + $checkboxes) as $option) {
             if ($this->request->getParam('mypa_' . $option) === null) {
