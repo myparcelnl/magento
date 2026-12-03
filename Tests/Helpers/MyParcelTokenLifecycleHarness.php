@@ -128,7 +128,11 @@ final class MyParcelTokenLifecycleHarness
                         }
                     }
                     if ($ok) {
-                        $matched[] = new DataObject($row);
+                        // The database answers strings, scope_id included.
+                        $matched[] = new DataObject(array_map(
+                            static fn($value) => is_int($value) ? (string) $value : $value,
+                            $row
+                        ));
                     }
                 }
                 return $matched;
