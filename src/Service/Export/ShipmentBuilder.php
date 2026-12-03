@@ -202,7 +202,7 @@ class ShipmentBuilder
     }
 
     /**
-     * A digital stamp weight is always grams, whatever the weight unit setting says. A preset of
+     * A digital stamp weight is always grams, whatever the weight type setting says. A preset of
      * zero (nothing posted and no default configured) falls through to the item weights: the API
      * refuses a zero weight.
      */

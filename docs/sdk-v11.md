@@ -195,6 +195,10 @@ The module stores what the merchant types, up to 18 characters, and sends digits
   recipient" shipment, large format outside the EU, age check outside NL, and priority delivery and
   receipt code outside NL or for a carrier other than PostNL. The export sends an option that is
   chosen or on by default, and the API refuses one that the shipment cannot have.
+- The weight type (`print/weight_indication`) per website and per store view. Product weight is
+  global, so the setting exists at default scope only. The upgrade promotes the weight type every
+  store view reads; when they disagree it keeps the default and logs each row it removes. A wrong
+  weight type reads every weight 1000 times too high or too low.
 
 **Corrected**
 
