@@ -31,6 +31,6 @@ class InsuranceAmountSetting
             return null;
         }
 
-        return Config::carrierFromPath($path);
+        return Config::getCarrierFromPath($path);
     }
 }
