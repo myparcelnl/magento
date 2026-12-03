@@ -113,7 +113,7 @@ it('validates as a plain number when no bound could be resolved', function () {
         ->and(buildInsuranceAmountField([])->getValidationClass($range))->toBe('validate-number validate-zero-or-greater');
 });
 
-it('resolves the carrier from the path, not from the path segment', function () {
+it('finds the UPS Standard range from the upsstandard settings path', function () {
     $upsPath = 'myparcelnl_magento_upsstandard_settings/default_options/insurance_local_amount';
 
     $range = resolveInsuranceRange([
