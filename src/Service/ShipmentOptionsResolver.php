@@ -461,7 +461,7 @@ class ShipmentOptionsResolver
                     $values[$option] = ShipmentOption::isAmount($option) ? 0 : false;
 
                     Logger::notice(sprintf(
-                        'Shipment option %s left off order %s: it excludes %s, which was decided with more weight.',
+                        'Shipment option %s left off order %s: it excludes %s, which came from a stronger source.',
                         $option,
                         $this->order->getIncrementId(),
                         $winner

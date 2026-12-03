@@ -115,6 +115,19 @@ it('adds no companion that a companion added just before excludes', function () 
         ->and($resolved[ShipmentOption::ONLY_RECIPIENT])->toBeFalse();
 });
 
+it('adds no companion that a shipment cannot take', function () {
+    captureNotices();
+
+    // Cash on delivery is an amount the export cannot fill, so it is no companion.
+    $resolved = dependencyResolver([
+        'requiresAgeVerification' => ['requires' => ['requiresCashOnDelivery', 'requiresSignature'], 'excludes' => []],
+        'requiresSignature'       => ['requires' => [], 'excludes' => []],
+    ], [], [ShipmentOption::AGE_CHECK => OptionSource::CONFIGURATION])->resolve()->toArray();
+
+    expect($resolved[ShipmentOption::SIGNATURE])->toBeTrue()
+        ->and($resolved)->not->toHaveKey('cash_on_delivery');
+});
+
 it('adds no companion that an option already on excludes', function () {
     captureNotices();
 
@@ -143,7 +156,7 @@ it('settles a mutual exclusion by where each value came from', function (int $ag
     expect($resolved[$loser])->toBeFalse()
         ->and($resolved[$winner])->toBeTrue()
         ->and($notices->getArrayCopy())->toContain(sprintf(
-            'Shipment option %s left off order 100000001: it excludes %s, which was decided with more weight.',
+            'Shipment option %s left off order 100000001: it excludes %s, which came from a stronger source.',
             $loser,
             $winner
         ));
@@ -151,8 +164,19 @@ it('settles a mutual exclusion by where each value came from', function (int $ag
     '18+ product beats a configured receipt code'  => [OptionSource::PRODUCT, OptionSource::CONFIGURATION, ShipmentOption::RECEIPT_CODE],
     'customer choice beats a configured age check' => [OptionSource::CONFIGURATION, OptionSource::CHECKOUT, ShipmentOption::AGE_CHECK],
     '18+ product beats a customer choice'          => [OptionSource::PRODUCT, OptionSource::CHECKOUT, ShipmentOption::RECEIPT_CODE],
-    '18+ product beats a posted receipt code'      => [OptionSource::PRODUCT, OptionSource::POSTED, ShipmentOption::RECEIPT_CODE],
-    'posted option beats a customer choice'        => [OptionSource::CHECKOUT, OptionSource::POSTED, ShipmentOption::AGE_CHECK],
+]);
+
+it('ranks an option posted for this shipment below a product and above a customer choice', function (array $posted, array $sources, string $loser) {
+    captureNotices();
+
+    $resolved = dependencyResolver(acceptanceOptionsFor('POSTNL'), $posted, $sources, 250)->resolve()->toArray();
+    $winner   = ShipmentOption::AGE_CHECK === $loser ? ShipmentOption::RECEIPT_CODE : ShipmentOption::AGE_CHECK;
+
+    expect($resolved[$loser])->toBeFalse()
+        ->and($resolved[$winner])->toBeTrue();
+})->with([
+    '18+ product beats a posted receipt code' => [[ShipmentOption::RECEIPT_CODE => '1'], [ShipmentOption::AGE_CHECK => OptionSource::PRODUCT], ShipmentOption::RECEIPT_CODE],
+    'posted age check beats a customer choice' => [[ShipmentOption::AGE_CHECK => '1'], [ShipmentOption::RECEIPT_CODE => OptionSource::CHECKOUT], ShipmentOption::RECEIPT_CODE],
 ]);
 
 it('switches off an excluded insurance as an amount of 0, and says so', function () {
@@ -167,7 +191,7 @@ it('switches off an excluded insurance as an amount of 0, and says so', function
     expect($resolved[ShipmentOption::INSURANCE])->toBe(0)
         ->and($resolved[ShipmentOption::HIDE_SENDER])->toBeTrue()
         ->and($notices->getArrayCopy())->toContain(
-            'Shipment option insurance left off order 100000001: it excludes hide_sender, which was decided with more weight.'
+            'Shipment option insurance left off order 100000001: it excludes hide_sender, which came from a stronger source.'
         );
 });
 
