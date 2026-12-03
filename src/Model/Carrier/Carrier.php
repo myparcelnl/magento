@@ -32,6 +32,7 @@ use Magento\Shipping\Model\Carrier\AbstractCarrier;
 use Magento\Shipping\Model\Carrier\CarrierInterface;
 use Magento\Shipping\Model\Rate\ResultFactory;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\ShipmentOptions;
+use MyParcelNL\Magento\Model\Quote\Checkout;
 use MyParcelNL\Magento\Model\Shipment\Carrier as ShipmentCarrier;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
@@ -57,6 +58,7 @@ class Carrier extends AbstractCarrier implements CarrierInterface
     private DeliveryCosts $deliveryCosts;
     private ResultFactory $rateResultFactory;
     private MethodFactory $rateMethodFactory;
+    private Checkout      $checkout;
 
     /**
      * Carrier constructor.
@@ -69,6 +71,7 @@ class Carrier extends AbstractCarrier implements CarrierInterface
      * @param DeliveryCosts        $deliveryCosts
      * @param ResultFactory        $rateFactory
      * @param MethodFactory        $rateMethodFactory
+     * @param Checkout             $checkout
      * @param array                $data
      */
     public function __construct(
@@ -80,6 +83,7 @@ class Carrier extends AbstractCarrier implements CarrierInterface
         DeliveryCosts        $deliveryCosts,
         ResultFactory        $rateFactory,
         MethodFactory        $rateMethodFactory,
+        Checkout             $checkout,
         array                $data = []
     )
     {
@@ -98,6 +102,7 @@ class Carrier extends AbstractCarrier implements CarrierInterface
         $this->rateResultFactory = $rateFactory;
         $this->rateMethodFactory = $rateMethodFactory;
         $this->deliveryCosts     = $deliveryCosts;
+        $this->checkout          = $checkout;
     }
 
     public function collectRates(RateRequest $request)
@@ -110,6 +115,13 @@ class Carrier extends AbstractCarrier implements CarrierInterface
 
         if (null === $quote) {
             throw new InvalidArgumentException('No quote found in request');
+        }
+
+        // Where the delivery options are off, the merchant does not want MyParcel to ship this cart.
+        $country = (string) $request->getDestCountryId();
+
+        if ('' !== $country && ! $this->checkout->forQuote($quote)->hasCarrierToOffer($country)) {
+            return false;
         }
 
         $result = $this->rateResultFactory->create();

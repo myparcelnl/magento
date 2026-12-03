@@ -364,3 +364,61 @@ it('offers no pickup locations when the carrier switched pickup off', function (
 
     expect($settings['allowPickupLocations'])->toBeFalse();
 });
+
+/**
+ * Answer the questions hasCarrierToOffer() asks with one set: the one without a package type, and one
+ * per package type.
+ *
+ * @return array<string, CapabilitySet>
+ */
+function answeringEveryRequest(CapabilitySet $capabilities): array
+{
+    return array_fill_keys(['', PackageType::PACKAGE_NAME, PackageType::MAILBOX_NAME], $capabilities);
+}
+
+it('offers a carrier when one can take the cart', function () {
+    $capabilities = CapabilitySet::fromApiResults([capabilityResult()]);
+
+    expect(createCheckoutWith(answeringEveryRequest($capabilities))['checkout']->hasCarrierToOffer('NL'))->toBeTrue();
+});
+
+it('offers every carrier when capabilities could not be reached', function () {
+    // A permissive set names no carrier, so the contract has to.
+    $checkoutSetup = createCheckoutWith(answeringEveryRequest(CapabilitySet::permissive()));
+    setPrivateProperty($checkoutSetup['checkout'], 'contractDefinitions', storedContractFor(1, ['POSTNL']));
+
+    expect($checkoutSetup['checkout']->hasCarrierToOffer('NL'))->toBeTrue();
+});
+
+it('offers no carrier when a product in the cart hides the delivery options', function () {
+    $checkoutSetup = createCheckoutWith(answeringEveryRequest(CapabilitySet::fromApiResults([capabilityResult()])));
+    $checkoutSetup['cartRules']->shouldReceive('hidesDeliveryOptions')->andReturn(true);
+
+    expect($checkoutSetup['checkout']->hasCarrierToOffer('NL'))->toBeFalse();
+});
+
+it('offers no carrier whose capabilities lack the package type of the cart', function () {
+    $capabilities = CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['MAILBOX']])]);
+
+    expect(createCheckoutWith(answeringEveryRequest($capabilities))['checkout']->hasCarrierToOffer('NL'))->toBeFalse();
+});
+
+it('offers no carrier for a mailbox cart above every mailbox maximum', function () {
+    $checkoutSetup = createCheckoutWith(answeringEveryRequest(CapabilitySet::fromApiResults([capabilityResult()])));
+    $checkoutSetup['packageTypeResolver']->shouldReceive('resolve')->andReturn(PackageType::MAILBOX_NAME);
+    $checkoutSetup['packageTypeResolver']->shouldReceive('fitsMailboxWeight')->andReturn(false);
+
+    expect($checkoutSetup['checkout']->hasCarrierToOffer('NL'))->toBeFalse();
+});
+
+it('answers for the quote it was given, and leaves the shared instance alone', function () {
+    $checkoutSetup = createCheckoutWith(answeringEveryRequest(CapabilitySet::fromApiResults([capabilityResult()])));
+    $hiding        = quoteItemFor(7);
+    $otherQuote    = Mockery::mock(Quote::class);
+    $otherQuote->shouldReceive('getAllItems')->andReturn([$hiding]);
+    $otherQuote->shouldReceive('getStoreId')->andReturn(1);
+    $checkoutSetup['cartRules']->shouldReceive('hidesDeliveryOptions')->with([$hiding])->andReturn(true);
+
+    expect($checkoutSetup['checkout']->forQuote($otherQuote)->hasCarrierToOffer('NL'))->toBeFalse()
+        ->and($checkoutSetup['checkout']->hasCarrierToOffer('NL'))->toBeTrue();
+});

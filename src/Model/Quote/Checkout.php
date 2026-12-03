@@ -97,9 +97,33 @@ class Checkout
         $this->contractDefinitions = $contractDefinitions;
         $this->storedAccount       = $storedAccount;
         $this->dropOffSettings     = $dropOffSettings;
-        $this->quote               = $this->getQuoteFromCurrentSession();
-        // A quote without a store id resolves as store 0, which is not the same as null.
-        $this->storeId             = (int) $this->quote->getStoreId();
+    }
+
+    /** Get a copy that works on this quote instead of the session's, for a rate request. */
+    public function forQuote(Quote $quote): self
+    {
+        $checkout = clone $this;
+        $checkout->useQuote($quote);
+
+        return $checkout;
+    }
+
+    /** Check whether at least one carrier offers delivery options for this cart going to $country. */
+    public function hasCarrierToOffer(string $country): bool
+    {
+        $this->loadSessionQuoteIfUnset();
+
+        $packageType     = $this->getPackageType($country);
+        $items           = $this->quote->getAllItems();
+        $hidesForProduct = $this->cartRules->hidesDeliveryOptions($items);
+
+        foreach ($this->getActiveCarriers() as $carrierName) {
+            if ($this->isCarrierOffered($carrierName, $packageType, $country, $items, $hidesForProduct)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -113,6 +137,8 @@ class Checkout
      */
     public function getDeliveryOptions(array $forAddress = []): array
     {
+        $this->loadSessionQuoteIfUnset();
+
         $country = $forAddress['countryId'] ?? null;
 
         if ($country
@@ -228,6 +254,11 @@ class Checkout
         $orderAmount     = $this->deliveryCosts->getOrderAmount($quote);
 
         foreach ($activeCarriers as $carrierName) {
+            if (! $this->isCarrierOffered($carrierName, $packageType, $country, $items, $hidesForProduct)) {
+                // Widget v7 ignores allowDeliveryOptions; a carrier missing from carrierSettings is not shown.
+                continue;
+            }
+
             $carrierPath  = Config::getCarrierPath($carrierName);
             // Per carrier: the carrier's own default option setting can force an option.
             $capabilities = $this->getCapabilities(
@@ -280,22 +311,8 @@ class Checkout
             $allowMorningDelivery  = $canHaveDeliveryType[DeliveryType::MORNING_NAME] && $this->config->getBoolConfig($carrierPath, 'morning/active');
             $allowEveningDelivery  = $canHaveDeliveryType[DeliveryType::EVENING_NAME] && $this->config->getBoolConfig($carrierPath, 'evening/active');
             $allowExpressDelivery  = $canHaveExpress && $this->config->getBoolConfig($carrierPath, 'express/active');
-            // the capabilities are filtered by the forced options, so a carrier that cannot carry them has no result here
-            $allowDeliveryOptions  = $capabilities->hasPackageType($carrierName, $packageType)
-                                     && ! $hidesForProduct
-                                     && ($allowPickup || $allowStandardDelivery || $allowMorningDelivery || $allowEveningDelivery);
-
-            if ($allowDeliveryOptions && $packageType === PackageType::MAILBOX_NAME) {
-                $allowDeliveryOptions = $this->packageTypeResolver->fitsMailboxWeight($items, $carrierPath, $this->storeId);
-            }
-
-            if (! $allowDeliveryOptions) {
-                // Widget v7 ignores allowDeliveryOptions; a carrier missing from carrierSettings is not shown.
-                continue;
-            }
-
             $myParcelConfig['carrierSettings'][$carrierName] = [
-                'allowDeliveryOptions'  => $allowDeliveryOptions,
+                'allowDeliveryOptions'  => true,
                 'allowStandardDelivery' => $allowStandardDelivery,
                 'allowSignature'        => $canHaveSignature && $this->config->getBoolConfig($carrierPath, 'delivery/signature_active'),
                 'allowReceiptCode'      => $canHaveReceiptCode && $this->config->getBoolConfig($carrierPath, 'delivery/receipt_code_active'),
@@ -303,7 +320,7 @@ class Checkout
                 'allowPriorityDelivery' => $canHavePriorityDelivery && $this->cartRules->allowsPriorityDelivery($items, $carrierPath, $this->storeId),
                 'allowMorningDelivery'  => $allowMorningDelivery,
                 'allowEveningDelivery'  => $allowEveningDelivery,
-                'allowPickupLocations'  => $canHaveDeliveryType[DeliveryType::PICKUP_NAME] && $allowPickup && ! $hidesForProduct,
+                'allowPickupLocations'  => $canHaveDeliveryType[DeliveryType::PICKUP_NAME] && $allowPickup,
                 // Not a capability the API reports, so never offered, whatever a stored row says.
                 'allowMondayDelivery'   => false,
                 // @TODO INT-1464: no admin field switches it on and the export has no same day time check.
@@ -328,6 +345,67 @@ class Checkout
      *
      * @param string[] $forced the forced keepAtCheckout options, sent as a filter
      */
+    /**
+     * Check whether the carrier offers delivery options for this cart: no product hides them, the
+     * capabilities filtered by the forced options carry the package type, one delivery type is on,
+     * and a mailbox cart fits the carrier's mailbox maximum.
+     *
+     * @param \Magento\Quote\Model\Quote\Item[] $items
+     */
+    private function isCarrierOffered(
+        string $carrierName,
+        string $packageType,
+        string $country,
+        array  $items,
+        bool   $hidesForProduct
+    ): bool
+    {
+        if ($hidesForProduct) {
+            return false;
+        }
+
+        $carrierPath  = Config::getCarrierPath($carrierName);
+        $capabilities = $this->getCapabilities(
+            $country,
+            $packageType,
+            $this->cartRules->getForcedCheckoutOptions($items, $carrierPath, $this->storeId)
+        );
+
+        if (! $capabilities->hasPackageType($carrierName, $packageType)) {
+            return false;
+        }
+
+        $hasDeliveryType = $this->config->getBoolConfig($carrierPath, 'pickup/active')
+            || $this->config->getBoolConfig($carrierPath, 'delivery/active')
+            || ($capabilities->hasDeliveryType($carrierName, $packageType, DeliveryType::MORNING_NAME)
+                && $this->config->getBoolConfig($carrierPath, 'morning/active'))
+            || ($capabilities->hasDeliveryType($carrierName, $packageType, DeliveryType::EVENING_NAME)
+                && $this->config->getBoolConfig($carrierPath, 'evening/active'));
+
+        if (! $hasDeliveryType) {
+            return false;
+        }
+
+        return PackageType::MAILBOX_NAME !== $packageType
+               || $this->packageTypeResolver->fitsMailboxWeight($items, $carrierPath, $this->storeId);
+    }
+
+    private function useQuote(Quote $quote): void
+    {
+        $this->quote          = $quote;
+        // A quote without a store id resolves as store 0, which is not the same as null.
+        $this->storeId        = (int) $quote->getStoreId();
+        $this->activeCarriers = null;
+    }
+
+    /** Use the session's quote unless forQuote() or a test gave one: a rate request may have no session. */
+    private function loadSessionQuoteIfUnset(): void
+    {
+        if (! isset($this->quote)) {
+            $this->useQuote($this->getQuoteFromCurrentSession());
+        }
+    }
+
     private function getCapabilities(string $country, ?string $packageType = null, array $forced = []): CapabilitySet
     {
         return $this->capabilityLookup->forRequest($this->storeId, $country, $packageType, null, null, $forced);
@@ -381,6 +459,10 @@ class Checkout
      */
     public function getActiveCarriers(): array
     {
+        if (! isset($this->storeId)) {
+            $this->loadSessionQuoteIfUnset();
+        }
+
         if (null !== $this->activeCarriers) {
             return $this->activeCarriers;
         }
@@ -483,6 +565,8 @@ class Checkout
      */
     public function checkPackageType(string $carrierName, string $country): string
     {
+        $this->loadSessionQuoteIfUnset();
+
         $carrierPath = Config::getCarrierPath($carrierName);
         $products    = $this->quote->getAllItems();
 
