@@ -14,7 +14,8 @@ use MyParcelNL\Sdk\Model\Shipment\ShipmentOptions as SdkShipmentOptions;
 use Psr\Log\LoggerInterface;
 
 /**
- * Every checkbox the New Shipment form can render, from the POST to the shipment the API receives.
+ * Every toggle of the New Shipment form, and an option only capabilities name, from the POST to the
+ * shipment the API receives.
  *
  * The form renders the options capabilities offer, or the toggles when they cannot be read. The
  * tests use NL, standard delivery and a package, where no rule turns an option off.

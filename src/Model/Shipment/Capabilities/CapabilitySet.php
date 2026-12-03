@@ -158,7 +158,7 @@ class CapabilitySet
     }
 
     /**
-     * Get the options this option requires, in module names.
+     * Get the options this option requires that a shipment can take, in module names.
      *
      * Single level: the caller must not follow a companion's own requires, see docs/sdk-v11.md.
      * Empty when permissive: an account we could not read forces no companion on.
@@ -167,7 +167,10 @@ class CapabilitySet
      */
     public function requiresFor(string $carrier, ?string $packageType, string $option): array
     {
-        return $this->getDependencies($carrier, $packageType, $option, 'getRequires');
+        return array_values(array_filter(
+            $this->getDependencies($carrier, $packageType, $option, 'getRequires'),
+            static fn (string $name): bool => ShipmentOption::isSendable($name)
+        ));
     }
 
     /**
