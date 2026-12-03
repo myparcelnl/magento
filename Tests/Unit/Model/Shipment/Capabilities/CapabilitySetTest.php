@@ -48,12 +48,13 @@ it('answers nothing for a carrier the account has no contract for', function () 
         ->and($set->hasOption(Carrier::DPD, null, ShipmentOption::SIGNATURE))->toBeFalse();
 });
 
-it('reports a value the SDK does not know, and offers no option the SDK does not know', function () {
+it('reports a value the SDK does not know, and offers no option the SDK or the module does not know', function () {
     $set = CapabilitySet::fromApiResults([
         capabilityResult([
             'packageTypes'  => ['PACKAGE', 'HOVERCRAFT'],
             'deliveryTypes' => ['STANDARD_DELIVERY', 'TELEPORT_DELIVERY'],
-            'options'       => ['requiresSignature' => [], 'aBrandNewOption' => []],
+            // saturdayDelivery is in the SDK model but not in ShipmentOption::DEFINITIONS.
+            'options'       => ['requiresSignature' => [], 'aBrandNewOption' => [], 'saturdayDelivery' => []],
         ]),
         capabilityResult(['carrier' => 'FUTURE_CARRIER']),
     ]);
