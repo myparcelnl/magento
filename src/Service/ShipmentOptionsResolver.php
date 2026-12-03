@@ -200,8 +200,8 @@ class ShipmentOptionsResolver
                 $this->packageType,
                 $this->carrier
             );
-        } catch (Throwable $e) {
-            Logger::notice('Could not resolve the capabilities for this shipment', LogContext::of($e));
+        } catch (Throwable $exception) {
+            Logger::notice('Could not resolve the capabilities for this shipment', LogContext::of($exception));
         }
 
         return $this->requestCapabilities;
@@ -369,7 +369,7 @@ class ShipmentOptionsResolver
      * Which OptionSource tier decided an option that is on. The sibling of optionIsEnabled(), read
      * only to settle an excludes conflict.
      */
-    private function decidedBy(string $option): int
+    private function getDecidingSource(string $option): int
     {
         if (isset($this->options[$option])) {
             return OptionSource::POSTED;
@@ -379,7 +379,7 @@ class ShipmentOptionsResolver
             return OptionSource::CONFIGURATION;
         }
 
-        return $this->defaultOptions->sourceOf($option, $this->carrier) ?? OptionSource::CONFIGURATION;
+        return $this->defaultOptions->getSourceOf($option, $this->carrier) ?? OptionSource::CONFIGURATION;
     }
 
     /**
@@ -429,13 +429,13 @@ class ShipmentOptionsResolver
     {
         $ranked = [];
 
-        foreach (array_keys($this->optionsOn($values)) as $position => $option) {
-            $ranked[] = [$this->decidedBy($option), $position, $option];
+        foreach (array_keys($this->getOptionsOn($values)) as $position => $option) {
+            $ranked[] = [$this->getDecidingSource($option), $position, $option];
         }
 
         // The position breaks ties, because usort() is not stable before PHP 8.
-        usort($ranked, static function (array $a, array $b): int {
-            return [$a[0], $a[1]] <=> [$b[0], $b[1]];
+        usort($ranked, static function (array $left, array $right): int {
+            return [$left[0], $left[1]] <=> [$right[0], $right[1]];
         });
 
         $kept = [];
@@ -468,16 +468,16 @@ class ShipmentOptionsResolver
      */
     private function addRequired(CapabilitySet $capabilities, array $values): array
     {
-        $on = array_keys($this->optionsOn($values));
+        $optionsOn = array_keys($this->getOptionsOn($values));
 
-        foreach ($on as $option) {
+        foreach ($optionsOn as $option) {
             foreach ($capabilities->requiresFor($this->carrier, $this->packageType, $option) as $companion) {
-                if ($this->isOn($values, $companion) || $this->excludedByAny($capabilities, $companion, $on)) {
+                if ($this->isOn($values, $companion) || $this->isExcludedByAny($capabilities, $companion, $optionsOn)) {
                     continue;
                 }
 
                 if (ShipmentOption::INSURANCE === $companion) {
-                    $amount = $this->requiredInsurance();
+                    $amount = $this->getRequiredInsuranceAmount();
 
                     if (0 === $amount) {
                         Logger::notice(sprintf(
@@ -508,7 +508,7 @@ class ShipmentOptionsResolver
     }
 
     /** The configured amount without the from-price, then the contract minimum, clamped. */
-    private function requiredInsurance(): int
+    private function getRequiredInsuranceAmount(): int
     {
         $amount = $this->defaultOptions->getRequiredInsurance($this->carrier);
 
@@ -521,7 +521,7 @@ class ShipmentOptionsResolver
     }
 
     /** @return array<string,mixed> the entries of $values that are shipment options and on */
-    private function optionsOn(array $values): array
+    private function getOptionsOn(array $values): array
     {
         unset($values[ShipmentOptions::LABEL_DESCRIPTION]);
 
@@ -547,7 +547,7 @@ class ShipmentOptionsResolver
     }
 
     /** @param string[] $options */
-    private function excludedByAny(CapabilitySet $capabilities, string $option, array $options): bool
+    private function isExcludedByAny(CapabilitySet $capabilities, string $option, array $options): bool
     {
         foreach ($options as $other) {
             if ($this->excludes($capabilities, $option, $other)) {

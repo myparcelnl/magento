@@ -189,7 +189,7 @@ class OrderShipmentOptions
             $options->{$setter}($this->flag($resolved->option($option)));
         }
 
-        foreach ($resolved->discovered() as $option => $chosen) {
+        foreach ($resolved->getDiscovered() as $option => $chosen) {
             $setter = SdkShipmentOptions::setters()[$option] ?? null;
 
             if (null !== $setter) {
