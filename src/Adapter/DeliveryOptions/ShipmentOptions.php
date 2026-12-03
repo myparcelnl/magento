@@ -57,7 +57,7 @@ class ShipmentOptions
     }
 
     /**
-     * A set from the current checkout shape as stored, the resolver's own output, or nothing at all.
+     * A set from the current checkout shape as stored, or nothing at all.
      * It keeps the values raw; the getters cast them.
      *
      * fromLegacyCheckoutData() and fromMagentoOptions() exist because those two shapes disagree on
