@@ -27,6 +27,7 @@ class RenameUpsSettingsPath
         $this->configWriter      = $configWriter;
     }
 
+    /** Move every row to the new path in every scope; a row that already exists there wins. */
     public function run(): void
     {
         $existing = [];
