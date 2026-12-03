@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MyParcelNL\Magento\Model\Shipment;
 
 /**
- * Where a shipment option's value came from, ranked: a lower tier wins an `excludes` conflict.
+ * Where a shipment option's value came from. A lower number is a stronger source and wins an `excludes` conflict.
  *
  * Ranked by provenance, never by option name, so a new option needs no entry. Two options on the
  * same tier are both kept, and the API refuses the shipment: the module does not choose between

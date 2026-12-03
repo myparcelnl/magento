@@ -423,8 +423,8 @@ class ShipmentOptionsResolver
     }
 
     /**
-     * Switches off each option that conflicts with one decided on a higher tier. Options are visited
-     * best tier first, so an option only ever loses to one that stays.
+     * Switches off each option that conflicts with one from a stronger source. Options are visited
+     * strongest source first, so an option only ever loses to one that stays.
      */
     private function dropExcluded(CapabilitySet $capabilities, array $values): array
     {
