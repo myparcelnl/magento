@@ -6,6 +6,7 @@ namespace MyParcelNL\Magento\Service;
 
 use Magento\Quote\Model\Quote;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
+use MyParcelNL\Magento\Model\Source\WeightType;
 
 class Weight
 {
@@ -27,13 +28,46 @@ class Weight
      */
     public function convertToGrams(?float $weight): int
     {
-        $weightType = $this->config->getGeneralConfig('print/weight_indication');
-
-        if ('kilo' === $weightType) {
+        if ($this->isKiloWeightType()) {
             return (int) ($weight * 1000) ?: self::DEFAULT_WEIGHT;
         }
 
         return (int) $weight ?: self::DEFAULT_WEIGHT;
+    }
+
+    /** Convert grams to the merchant's own unit. */
+    public function convertFromGrams(int $grams): float
+    {
+        return $this->isKiloWeightType() ? $grams / 1000.0 : (float) $grams;
+    }
+
+    /** Check whether the merchant weighs products in kilos; the setting exists at default scope only. */
+    public function isKiloWeightType(): bool
+    {
+        return WeightType::KILO === $this->config->getConfigValue(Config::XML_PATH_WEIGHT_TYPE);
+    }
+
+    /**
+     * Get the weight of the items in the merchant's own unit. Skips items with qty < 1 or no weight.
+     *
+     * @param \Magento\Quote\Model\Quote\Item[] $items
+     */
+    public function getItemsWeight(array $items): float
+    {
+        $weight = 0.0;
+
+        foreach ($items as $item) {
+            $itemQty    = (float) $item->getQty();
+            $itemWeight = (float) $item->getWeight();
+
+            if ($itemQty < 1 || $itemWeight <= 0) {
+                continue;
+            }
+
+            $weight += $itemWeight * $itemQty;
+        }
+
+        return $weight;
     }
 
     /**
@@ -62,19 +96,6 @@ class Weight
      */
     public function getQuoteWeightInGrams(Quote $quote): int
     {
-        $products = $quote->getAllItems();
-        $weight   = 0;
-
-        foreach ($products as $product) {
-            $productQty    = (float) $product->getQty();
-            $productWeight = (float) $product->getWeight();
-            if ($productQty < 1 || $productWeight <= 0) {
-                continue;
-            }
-
-            $weight += $productWeight * $productQty;
-        }
-
-        return $this->convertToGrams($weight);
+        return $this->convertToGrams($this->getItemsWeight($quote->getAllItems()));
     }
 }

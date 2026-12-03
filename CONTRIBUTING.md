@@ -61,9 +61,11 @@ steps in this order:
 2. **Translate it.** Add the label and the note to every locale file in `i18n/` except `en_US.csv`.
 3. **Name it for the readers.** Add the name without the `myparcel_` prefix to
    `Service\ProductAttributes::ATTRIBUTES`, so that one load reads it with the others.
-4. **Read it where it applies.** For the shipment, read it in `ShipmentOptionsResolver`, as
-   `getAgeCheckFromProduct()` reads `age_check`. At checkout, read it in `Model\Sales\Repository\PackageRepository`,
-   as `priority_delivery` is read.
+4. **Read it where it applies.** An attribute that forces the shipment option of the same name goes
+   in `ShipmentOption::FORCED_OPTIONS`: `ShipmentOptionsResolver::getOptionFromProducts()` then
+   reads it for the export and the checkout, as it reads `age_check`. The checkout then also rules out
+   every package type that cannot carry the option. Read any other attribute in
+   `Service\CartShippingRules`, as `priority_delivery` is read.
 5. **Test it.** Test the reader with a product that has the attribute on, and with one that has it
    off.
 
