@@ -502,3 +502,5 @@ this order is a pickup but carries no pickup location,"denne ordre er en afhentn
 "%1: %2 of %3 order notes were not exported to MyParcel.","%1: %2 af %3 ordrenoter blev ikke eksporteret til MyParcel."
 "MyParcel reads every product weight with this one unit, so this setting exists in default scope only.","MyParcel læser hver produktvægt med denne ene enhed, så denne indstilling findes kun i standardomfang."
 "Careful: product weight is not a global attribute in this installation, so a product can weigh a different number per scope. MyParcel still reads every one of them with the unit above.","Pas på: produktvægt er ikke en global attribut i denne installation, så et produkt kan veje et andet tal per omfang. MyParcel læser dem stadig alle med enheden ovenfor."
+Additional insurance,Ekstra forsikring
+Drop off at a postal point,Indlever selv på et posthus
