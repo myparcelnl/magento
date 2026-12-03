@@ -35,7 +35,7 @@ function dependencyResolver(
 
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('hasOptionSet')->andReturnUsing(static fn(string $option): bool => isset($sources[$option]));
-    $defaultOptions->shouldReceive('sourceOf')->andReturnUsing(static fn(string $option): ?int => $sources[$option] ?? null);
+    $defaultOptions->shouldReceive('getSourceOf')->andReturnUsing(static fn(string $option): ?int => $sources[$option] ?? null);
     $defaultOptions->shouldReceive('getDefaultInsurance')->andReturn(0);
     $defaultOptions->shouldReceive('getRequiredInsurance')->andReturn($requiredInsurance);
 
@@ -226,5 +226,5 @@ it('resolves an option only capabilities offer, so it reaches the export', funct
         ['no_tracking' => OptionSource::CONFIGURATION]
     )->resolve();
 
-    expect($resolved->discovered())->toBe(['no_tracking' => true]);
+    expect($resolved->getDiscovered())->toBe(['no_tracking' => true]);
 });
