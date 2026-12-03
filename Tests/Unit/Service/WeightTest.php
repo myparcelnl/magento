@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Magento\Quote\Model\Quote;
 use Magento\Quote\Model\Quote\Item as QuoteItem;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
+use MyParcelNL\Magento\Model\Source\WeightType;
+use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Weight;
 
 function createQuoteItem(float $weight, float $qty): QuoteItem
@@ -24,6 +26,15 @@ it('converts kilograms to grams', function () {
 
     expect($weight->convertToGrams(2.5))->toBe(2500);
 });
+
+it('converts grams to the weight type of the merchant', function (string $weightType, float $expected) {
+    $weight = new Weight(createConfig(['print/weight_indication' => $weightType]));
+
+    expect($weight->convertFromGrams(2000))->toBe($expected);
+})->with([
+    'kilo' => [WeightType::KILO, 2.0],
+    'gram' => [WeightType::GRAM, 2000.0],
+]);
 
 it('returns weight as-is when unit is grams', function () {
     $config = createConfig(['print/weight_indication' => 'gram']);
@@ -140,4 +151,13 @@ it('returns 0 for package types that have no empty weight configured', function 
     expect($weight->getEmptyPackageWeightInGrams(PackageType::PALLET))->toBe(0)
         ->and($weight->getEmptyPackageWeightInGrams(PackageType::ENVELOPE))->toBe(0)
         ->and($weight->getEmptyPackageWeightInGrams(PackageType::PACKAGE))->toBe(200);
+});
+
+it('sums the items weight in the merchant unit without reading any setting', function () {
+    $config = Mockery::mock(Config::class);
+    $config->shouldNotReceive('getConfigValue', 'getGeneralConfig');
+
+    $items = [createQuoteItem(1.5, 2.0), createQuoteItem(99.0, 0.5), createQuoteItem(0.0, 1.0)];
+
+    expect((new Weight($config))->getItemsWeight($items))->toBe(3.0);
 });
