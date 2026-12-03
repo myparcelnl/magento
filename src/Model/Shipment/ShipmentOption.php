@@ -48,7 +48,7 @@ class ShipmentOption
     private const TEXTS = ['label'];
 
     /** Options the export fills with an amount of its own; it sends every other option as on/off. */
-    public const AMOUNT_OPTIONS = [self::INSURANCE];
+    private const AMOUNT_OPTIONS = [self::INSURANCE];
 
     /** @var array<string,string[]> having() per flag */
     private static $having = [];
