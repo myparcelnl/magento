@@ -28,7 +28,7 @@ afterEach(function () {
 /**
  * NL 6.95, free pickup, standard 1.00 from 50.
  *
- * @param array<string, float> $fees by key, such as 'evening/fee'; the checkout and the order read the same values
+ * @param array<string, float|string> $fees stored values by key, such as 'evening/fee'; the checkout and the order read the same values
  */
 function parityConfig(bool $totalView, array $fees = [], string $carrier = 'postnl'): Config
 {
@@ -45,7 +45,8 @@ function parityConfig(bool $totalView, array $fees = [], string $carrier = 'post
         ]],
     ];
 
-    $config = checkoutPriceConfig($totalView, $fees, array_map('strval', $fees), $carrier);
+    $stored = array_map('strval', $fees);
+    $config = checkoutPriceConfig($totalView, array_map(static fn (string $value): float => Config::parseDecimal($value), $stored), $stored, $carrier);
     $config->shouldReceive('getGeneralConfig')->with('matrix/delivery_costs')->andReturn(json_encode($matrix));
     $config->shouldReceive('getGeneralConfig')->andReturn('')->byDefault();
     $config->shouldReceive('getMagentoCarrierConfig')->with('shipping_cost')->andReturn('9.99');
@@ -157,6 +158,18 @@ it('the checkout shows per option the fee the order charges', function () {
         expect($widget)->toHaveKey($priceKey)
             ->and($orderPrice)->toBe($widget['priceStandardDelivery'] + $widget[$priceKey], "order and widget disagree on $option");
     }
+});
+
+it('the order charges a fee stored with a comma as the checkout shows it', function () {
+    $config = parityConfig(true, ['evening/fee' => '2,50', 'delivery/signature_fee' => '0,95']);
+    parityObjectManager($config);
+
+    $widget     = checkoutCarrierSettings($config, parityTax(), parityDeliveryCosts($config, 120.0), parityQuote());
+    $priceKey   = invokePrivateMethod(newInstanceWithoutConstructor(Checkout::class), 'getPriceKeyFromOption', [ShipmentOption::SIGNATURE]);
+    $orderPrice = parityOrderAmount($config, 120.0, 'evening', 'postnl', [ShipmentOption::SIGNATURE => true]);
+
+    expect($widget[$priceKey])->toBe(0.95)
+        ->and($orderPrice)->toBe($widget['priceEveningDelivery'] + $widget[$priceKey]);
 });
 
 it('surcharge view shows the difference with standard delivery', function () {

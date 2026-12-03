@@ -22,7 +22,8 @@ function methodAmountFor(
     float  $basePrice = 5.0,
     ?DeliveryCosts $deliveryCosts = null
 ): float {
-    $config = Mockery::mock(Config::class);
+    // partial, so the real getFloatConfig() reads the stored strings
+    $config = Mockery::mock(Config::class)->makePartial();
     $config->shouldReceive('getConfigValue')->andReturnUsing(static function (string $path) use ($configValues) {
         return $configValues[$path] ?? null;
     });
@@ -53,6 +54,15 @@ it('adds the fee of the delivery type and of the options to the base price', fun
         $path . 'evening/fee'            => '2.5',
         $path . 'delivery/signature_fee' => '1',
     ]))->toBe(8.5);
+});
+
+it('reads a fee stored with a comma as the checkout reads it', function () {
+    $path = Config::CARRIERS_XML_PATH_MAP['postnl'];
+
+    expect(methodAmountFor('postnl', [
+        $path . 'evening/fee'            => '2,5',
+        $path . 'delivery/signature_fee' => '1,25',
+    ]))->toBe(8.75);
 });
 
 it('prices the delivery type chosen in the checkout', function () {
