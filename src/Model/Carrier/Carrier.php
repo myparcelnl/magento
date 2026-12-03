@@ -160,13 +160,13 @@ class Carrier extends AbstractCarrier implements CarrierInterface
         // the nulls take carrier, package type and country from the quote
         $amount = $this->deliveryCosts->getBasePrice($quote, null, null, null, $deliveryType);
         // the delivery type is never below 0 before the option fees, as Checkout::deliveryTypePrice() shows it
-        $amount = max(0.0, $amount + (float) $this->config->getConfigValue("$configPath$deliveryType/fee"));
+        $amount = max(0.0, $amount + $this->config->getFloatConfig($configPath, "$deliveryType/fee"));
 
         foreach (ShipmentOption::feePaths() as $option => $feePath) {
             if (! $shipmentOptions->option($option)) {
                 continue;
             }
-            $amount += (float) $this->config->getConfigValue("$configPath$feePath");
+            $amount += $this->config->getFloatConfig($configPath, $feePath);
         }
 
         // the method should never give a discount on the order, so we return 0 if the amount is negative
