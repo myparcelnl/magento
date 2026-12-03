@@ -217,6 +217,7 @@ Printerless return, Retour sans imprimante
 Frozen, Congelé
 Fresh food, Produits frais
 Priority delivery,Livraison prioritaire
+"No tracking","Sans suivi"
 Morning title,Titre de livraison du matin
 Evening title,Titre de livraison du soir
 Mailbox title,Titre de la boîte aux lettres
@@ -505,3 +506,5 @@ this order is a pickup but carries no pickup location,"cette commande est un ret
 "%1: %2 of %3 order notes were not exported to MyParcel.","%1 : %2 notes de commande sur %3 n'ont pas été exportées vers MyParcel."
 "MyParcel reads every product weight with this one unit, so this setting exists in default scope only.","MyParcel lit chaque poids de produit avec cette seule unité, donc ce paramètre n'existe qu'à la portée par défaut."
 "Careful: product weight is not a global attribute in this installation, so a product can weigh a different number per scope. MyParcel still reads every one of them with the unit above.","Attention : le poids du produit n'est pas un attribut global dans cette installation, donc un produit peut peser un nombre différent selon la portée. MyParcel les lit quand même tous avec l'unité ci-dessus."
+Additional insurance,Assurance complémentaire
+Drop off at a postal point,Déposer soi-même dans un point postal

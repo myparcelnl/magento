@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MyParcelNL\Magento\Model\Shipment;
 
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\CapabilitiesOptionsV2;
+use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\RefTypesIntBoolean;
+use MyParcelNL\Sdk\Model\Shipment\ShipmentOptions as SdkShipmentOptions;
 use MyParcelNL\Sdk\Services\Mapping\ShipmentOptionMapper;
 
 /**
@@ -30,6 +32,10 @@ class ShipmentOption
     public const FRESH_FOOD         = 'fresh_food';
     public const FROZEN             = 'frozen';
 
+    // The shipment field names; capabilities v2 call them additionalInsurance and deliverAtPostalPoint.
+    public const EXTRA_ASSURANCE          = 'extra_assurance';
+    public const DROP_OFF_AT_POSTAL_POINT = 'drop_off_at_postal_point';
+
     /**
      * The yes/no facts having() takes; a missing one is false. toggle: a yes/no option of the shipment,
      * resolved and sent on every export, stored on the order, and shown when capabilities cannot be
@@ -40,6 +46,9 @@ class ShipmentOption
 
     /** The text facts fact() takes; a missing one is null. label is English and the i18n msgid. */
     private const TEXTS = ['label'];
+
+    /** Options the export fills with an amount of its own; it sends every other option as on/off. */
+    private const AMOUNT_OPTIONS = [self::INSURANCE];
 
     /** @var array<string,string[]> having() per flag */
     private static $having = [];
@@ -56,19 +65,21 @@ class ShipmentOption
      */
     public const DEFINITIONS
         = [
-            self::SIGNATURE          => ['toggle' => true, 'checkout' => true, 'label' => 'Signature on receipt'],
-            self::RECEIPT_CODE       => ['toggle' => true, 'checkout' => true, 'label' => 'Receipt code'],
-            self::ONLY_RECIPIENT     => ['toggle' => true, 'checkout' => true, 'label' => 'Only recipient'],
-            self::RETURN             => ['toggle' => true, 'label' => 'Return if no answer'],
-            self::LARGE_FORMAT       => ['toggle' => true, 'label' => 'Large package'],
-            self::COLLECT            => ['toggle' => true, 'label' => 'Collect package'],
-            self::AGE_CHECK          => ['toggle' => true, 'label' => 'Age check 18+'],
-            self::HIDE_SENDER        => ['toggle' => true, 'label' => 'Hide sender'],
-            self::FRESH_FOOD         => ['toggle' => true, 'label' => 'Fresh food'],
-            self::FROZEN             => ['toggle' => true, 'label' => 'Frozen'],
-            self::PRIORITY_DELIVERY  => ['toggle' => true, 'mailbox' => true, 'label' => 'Priority delivery'],
-            self::SAME_DAY_DELIVERY  => ['label' => 'Same day delivery'],
-            self::PRINTERLESS_RETURN => ['label' => 'Printerless return'],
+            self::SIGNATURE                => ['toggle' => true, 'checkout' => true, 'label' => 'Signature on receipt'],
+            self::RECEIPT_CODE             => ['toggle' => true, 'checkout' => true, 'label' => 'Receipt code'],
+            self::ONLY_RECIPIENT           => ['toggle' => true, 'checkout' => true, 'label' => 'Only recipient'],
+            self::RETURN                   => ['toggle' => true, 'label' => 'Return if no answer'],
+            self::LARGE_FORMAT             => ['toggle' => true, 'label' => 'Large package'],
+            self::COLLECT                  => ['toggle' => true, 'label' => 'Collect package'],
+            self::AGE_CHECK                => ['toggle' => true, 'label' => 'Age check 18+'],
+            self::HIDE_SENDER              => ['toggle' => true, 'label' => 'Hide sender'],
+            self::FRESH_FOOD               => ['toggle' => true, 'label' => 'Fresh food'],
+            self::FROZEN                   => ['toggle' => true, 'label' => 'Frozen'],
+            self::PRIORITY_DELIVERY        => ['toggle' => true, 'mailbox' => true, 'label' => 'Priority delivery'],
+            self::SAME_DAY_DELIVERY        => ['label' => 'Same day delivery'],
+            self::PRINTERLESS_RETURN       => ['label' => 'Printerless return'],
+            self::EXTRA_ASSURANCE          => ['label' => 'Additional insurance'],
+            self::DROP_OFF_AT_POSTAL_POINT => ['label' => 'Drop off at a postal point'],
         ];
 
     /**
@@ -88,7 +99,7 @@ class ShipmentOption
     }
 
     /**
-     * Get the fee path of each option with a checkout fee, under the carrier's config path.
+     * Get the fee path of each option with a checkout or mailbox fee, under the carrier's config path.
      *
      * @return array<string, string> option => fee path
      */
@@ -181,10 +192,13 @@ class ShipmentOption
         return self::$v2Names[$name];
     }
 
-    /** A wire key back to the module name: a known option by its v2 name, any other by snake_case. */
+    /**
+     * A wire key back to the module name: an option with a row, or a field of the SDK shipment model,
+     * by its v2 name; any other by snake_case.
+     */
     public static function fromV2Name(string $v2Name): string
     {
-        foreach (self::getKnownNames() as $name) {
+        foreach (array_merge(array_keys(self::DEFINITIONS), array_keys(SdkShipmentOptions::openAPITypes())) as $name) {
             if (self::toV2Name($name) === $v2Name) {
                 return $name;
             }
@@ -193,15 +207,16 @@ class ShipmentOption
         return strtolower((string) preg_replace('/(?<!^)[A-Z]/', '_$0', $v2Name));
     }
 
-    /** Whether the wire key names an option the module supports, rather than one it only derives. */
-    public static function knowsV2Name(string $v2Name): bool
+    /** Whether the option holds an amount, not on/off. */
+    public static function isAmount(string $option): bool
     {
-        return in_array(self::fromV2Name($v2Name), self::getKnownNames(), true);
+        return in_array($option, self::AMOUNT_OPTIONS, true);
     }
 
-    /** @return string[] the options with a row, and insurance */
-    private static function getKnownNames(): array
+    /** Whether the export can send the option: an amount it fills itself, or an on/off field of the shipment. */
+    public static function isSendable(string $option): bool
     {
-        return array_merge(array_keys(self::DEFINITIONS), [self::INSURANCE]);
+        return self::isAmount($option)
+            || RefTypesIntBoolean::class === ltrim(SdkShipmentOptions::openAPITypes()[$option] ?? '', '\\');
     }
 }

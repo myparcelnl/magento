@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use MyParcelNL\Magento\Block\Sales\NewShipmentForm;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
@@ -85,8 +86,8 @@ it('offers the package types the account reports for that carrier', function () 
 it('degrades to the package types this form has always offered', function () {
     $block = createNewShipmentBlockWith(CapabilitySet::permissive());
 
-    // The five in PACKAGE_TYPE_HUMAN_MAP: what the form showed before capabilities existed. Not
-    // every type the module knows, so pallet and envelope stay off a form they never appeared on.
+    // The types in PACKAGE_TYPE_HUMAN_MAP, not every type the module knows, so pallet and envelope
+    // stay off a form they never appeared on.
     expect($block->getPackageTypes(Carrier::POSTNL))->toBe([
         PackageType::PACKAGE_NAME,
         PackageType::MAILBOX_NAME,
@@ -116,6 +117,17 @@ it('renders the options the account reports, insurance excluded', function () {
         ->not->toContain(ShipmentOption::INSURANCE)
         ->and($block->getShipmentOptions(Carrier::DPD, PackageType::PACKAGE_NAME))
         ->toBe([ShipmentOption::SIGNATURE]);
+});
+
+it('renders an option only capabilities name, under a label read from its name', function () {
+    $block = createNewShipmentBlockWith(CapabilitySet::fromApiResults([
+        capabilityResult(['options' => ['requiresSignature' => [], 'noTracking' => []]]),
+    ]));
+
+    expect($block->getShipmentOptions(Carrier::POSTNL, PackageType::PACKAGE_NAME))
+        ->toBe([ShipmentOption::SIGNATURE, 'no_tracking'])
+        ->and((new NewShipmentForm())->labelFor('no_tracking'))->toBe('No tracking')
+        ->and((new NewShipmentForm())->labelFor(ShipmentOption::SIGNATURE))->toBe('Signature on receipt');
 });
 
 it('drops receipt code from a non-standard delivery even when the account has it', function () {
