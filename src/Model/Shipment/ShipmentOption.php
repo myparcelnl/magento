@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MyParcelNL\Magento\Model\Shipment;
 
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\CapabilitiesOptionsV2;
+use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\RefTypesIntBoolean;
+use MyParcelNL\Sdk\Model\Shipment\ShipmentOptions as SdkShipmentOptions;
 use MyParcelNL\Sdk\Services\Mapping\ShipmentOptionMapper;
 
 /**
@@ -40,6 +42,9 @@ class ShipmentOption
 
     /** The text facts fact() takes; a missing one is null. label is English and the i18n msgid. */
     private const TEXTS = ['label'];
+
+    /** Options the export fills with an amount of its own; it sends every other option as on/off. */
+    public const AMOUNT_OPTIONS = [self::INSURANCE];
 
     /** @var array<string,string[]> having() per flag */
     private static $having = [];
@@ -181,15 +186,25 @@ class ShipmentOption
         return self::$v2Names[$name];
     }
 
-    /** A wire key back to the module name: an option with a row by its v2 name, any other by snake_case. */
+    /**
+     * A wire key back to the module name: an option with a row, or a field of the SDK shipment model,
+     * by its v2 name; any other by snake_case.
+     */
     public static function fromV2Name(string $v2Name): string
     {
-        foreach (array_keys(self::DEFINITIONS) as $name) {
+        foreach (array_merge(array_keys(self::DEFINITIONS), array_keys(SdkShipmentOptions::openAPITypes())) as $name) {
             if (self::toV2Name($name) === $v2Name) {
                 return $name;
             }
         }
 
         return strtolower((string) preg_replace('/(?<!^)[A-Z]/', '_$0', $v2Name));
+    }
+
+    /** Whether the export can send the option: an amount it fills itself, or an on/off field of the shipment. */
+    public static function isSendable(string $option): bool
+    {
+        return in_array($option, self::AMOUNT_OPTIONS, true)
+            || RefTypesIntBoolean::class === ltrim(SdkShipmentOptions::openAPITypes()[$option] ?? '', '\\');
     }
 }
