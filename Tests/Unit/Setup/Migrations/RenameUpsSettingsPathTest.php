@@ -27,6 +27,17 @@ it('moves every ups row to the upsstandard path, in every scope', function () {
     ]);
 });
 
+it('moves a null value as null, not as an empty string', function () {
+    $harness = new MyParcelTokenLifecycleHarness();
+    $harness->save('myparcelnl_magento_ups_settings/delivery/signature_fee', null, 'default', 0);
+
+    renameUpsSettingsPath($harness)->run();
+
+    expect($harness->rows)->toBe([
+        ['path' => 'myparcelnl_magento_upsstandard_settings/delivery/signature_fee', 'value' => null, 'scope' => 'default', 'scope_id' => 0],
+    ]);
+});
+
 it('leaves paths the LIKE wildcards also match', function () {
     $harness = new MyParcelTokenLifecycleHarness();
     $harness->save('myparcelnl_magento_upsXsettings/delivery/active', '1', 'default', 0);
@@ -62,7 +73,7 @@ it('is a no-op on a second run', function () {
     expect($harness->rows)->toBe($afterFirst);
 });
 
-it('leaves no old ups pickup mailbox row when the removal runs after it, as UpgradeData orders them', function () {
+it('leaves no old ups pickup mailbox row when the removal runs after the rename', function () {
     $harness = new MyParcelTokenLifecycleHarness();
     $harness->save('myparcelnl_magento_ups_settings/mailbox/pickup_mailbox', '1', 'default', 0);
 
