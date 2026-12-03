@@ -130,7 +130,7 @@ class CapabilitySet
     }
 
     /**
-     * Get every option offered that the SDK knows, in the order of ShipmentOption::DEFINITIONS.
+     * Get every option offered that a shipment can take, in the order of ShipmentOption::DEFINITIONS.
      *
      * @return string[] module option names
      */
@@ -141,8 +141,14 @@ class CapabilitySet
             $names   = [];
 
             foreach (null === $options ? [] : $options::getters() as $property => $getter) {
-                if (null !== $options->$getter()) {
-                    $names[] = ShipmentOption::fromV2Name($options::attributeMap()[$property]);
+                if (null === $options->$getter()) {
+                    continue;
+                }
+
+                $name = ShipmentOption::fromV2Name($options::attributeMap()[$property]);
+
+                if (ShipmentOption::isSendable($name)) {
+                    $names[] = $name;
                 }
             }
 

@@ -67,6 +67,21 @@ it('reports a value the SDK does not know, and offers no option the SDK does not
         ->and($set->optionsFor(Carrier::POSTNL))->toBe([ShipmentOption::SIGNATURE]);
 });
 
+it('offers only the options a shipment can take, under their shipment names', function () {
+    $set = CapabilitySet::fromApiResults([
+        capabilityResult([
+            'options' => [
+                'requiresSignature'         => [],
+                'additionalInsurance'       => [],
+                'printReturnLabelAtDropOff' => [],
+                'requiresCashOnDelivery'    => [],
+            ],
+        ]),
+    ]);
+
+    expect($set->optionsFor(Carrier::POSTNL))->toEqualCanonicalizing([ShipmentOption::SIGNATURE, 'extra_assurance']);
+});
+
 it('names a carrier it has no settings for, and still reports it', function () {
     $set = CapabilitySet::fromApiResults([capabilityResult(['carrier' => 'HOOPLA'])]);
 
