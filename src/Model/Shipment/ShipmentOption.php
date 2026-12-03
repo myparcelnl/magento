@@ -181,7 +181,7 @@ class ShipmentOption
         return self::$v2Names[$name];
     }
 
-    /** A wire key back to the module name: a known option by its alias, any other by snake_case. */
+    /** A wire key back to the module name: a known option by its v2 name, any other by snake_case. */
     public static function fromV2Name(string $v2Name): string
     {
         foreach (self::getKnownNames() as $name) {
