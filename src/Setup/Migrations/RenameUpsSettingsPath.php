@@ -15,7 +15,7 @@ use Magento\Framework\App\Config\Storage\WriterInterface;
  */
 class RenameUpsSettingsPath
 {
-    private const OLD_PREFIX = 'myparcelnl_magento_ups_settings/';
+    public const OLD_PREFIX = 'myparcelnl_magento_ups_settings/';
     private const NEW_PREFIX = 'myparcelnl_magento_upsstandard_settings/';
 
     private CollectionFactory $collectionFactory;
