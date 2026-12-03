@@ -87,6 +87,20 @@ it('follows requires one level only, so receipt code keeps the options it exclud
         ->and($resolved[ShipmentOption::ONLY_RECIPIENT])->toBeFalse();
 });
 
+it('adds the companion of a companion only when an option on requires it itself', function () {
+    captureNotices();
+
+    // Age check requires signature, and signature requires only recipient: a chain, without excludes.
+    $resolved = dependencyResolver([
+        'requiresAgeVerification' => ['requires' => ['requiresSignature'], 'excludes' => []],
+        'requiresSignature'       => ['requires' => ['recipientOnlyDelivery'], 'excludes' => []],
+        'recipientOnlyDelivery'   => ['requires' => [], 'excludes' => []],
+    ], [], [ShipmentOption::AGE_CHECK => OptionSource::CONFIGURATION])->resolve()->toArray();
+
+    expect($resolved[ShipmentOption::SIGNATURE])->toBeTrue()
+        ->and($resolved[ShipmentOption::ONLY_RECIPIENT])->toBeFalse();
+});
+
 it('adds no companion that an option already on excludes', function () {
     captureNotices();
 
@@ -122,7 +136,26 @@ it('settles a mutual exclusion by where each value came from', function (int $ag
 })->with([
     '18+ product beats a configured receipt code'  => [OptionSource::PRODUCT, OptionSource::CONFIGURATION, ShipmentOption::RECEIPT_CODE],
     'customer choice beats a configured age check' => [OptionSource::CONFIGURATION, OptionSource::CHECKOUT, ShipmentOption::AGE_CHECK],
+    '18+ product beats a customer choice'          => [OptionSource::PRODUCT, OptionSource::CHECKOUT, ShipmentOption::RECEIPT_CODE],
+    '18+ product beats a posted receipt code'      => [OptionSource::PRODUCT, OptionSource::POSTED, ShipmentOption::RECEIPT_CODE],
+    'posted option beats a customer choice'        => [OptionSource::CHECKOUT, OptionSource::POSTED, ShipmentOption::AGE_CHECK],
 ]);
+
+it('switches off an excluded insurance as an amount of 0, and says so', function () {
+    $notices = captureNotices();
+
+    $resolved = dependencyResolver(
+        acceptanceOptionsFor('POSTNL', ['hideSender' => ['requires' => [], 'excludes' => ['insurance']]]),
+        [ShipmentOption::INSURANCE => 100],
+        [ShipmentOption::HIDE_SENDER => OptionSource::PRODUCT]
+    )->resolve()->toArray();
+
+    expect($resolved[ShipmentOption::INSURANCE])->toBe(0)
+        ->and($resolved[ShipmentOption::HIDE_SENDER])->toBeTrue()
+        ->and($notices->getArrayCopy())->toContain(
+            'Shipment option insurance left off order 100000001: it excludes hide_sender, which was decided with more weight.'
+        );
+});
 
 it('lets a posted option beat a configured one it excludes', function () {
     captureNotices();
@@ -216,6 +249,20 @@ it('leaves insurance off when no amount can be found, and says so', function () 
             'Order 100000001: receipt_code requires insurance, but no insurance amount is configured and the contract sets no minimum.'
         );
 });
+
+it('keeps tracking unless no tracking is chosen', function (array $posted, bool $noTracking) {
+    captureNotices();
+
+    $resolved = dependencyResolver(
+        acceptanceOptionsFor('POSTNL', ['noTracking' => ['requires' => [], 'excludes' => []]]),
+        $posted
+    )->resolve();
+
+    expect($resolved->getDiscovered())->toBe(['no_tracking' => $noTracking]);
+})->with([
+    'offered, nothing chosen' => [[], false],
+    'posted as on'            => [['no_tracking' => '1'], true],
+]);
 
 it('resolves an option only capabilities offer, so it reaches the export', function () {
     captureNotices();

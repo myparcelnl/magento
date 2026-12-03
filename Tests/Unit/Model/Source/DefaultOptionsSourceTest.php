@@ -30,8 +30,8 @@ it('names the configuration when only the carrier setting forces the option', fu
     expect(optionSourceFor(ShipmentOption::SIGNATURE, ['signature_active' => '1']))->toBe(OptionSource::CONFIGURATION);
 });
 
-it('names the checkout when the customer chose the option', function () {
-    expect(optionSourceFor(ShipmentOption::SIGNATURE, [], [ShipmentOption::SIGNATURE => true]))
+it('names the checkout when the customer chose the option, also when the carrier setting forces it', function () {
+    expect(optionSourceFor(ShipmentOption::SIGNATURE, ['signature_active' => '1'], [ShipmentOption::SIGNATURE => true]))
         ->toBe(OptionSource::CHECKOUT);
 });
 
