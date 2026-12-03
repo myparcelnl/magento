@@ -809,7 +809,10 @@ class UpgradeData implements UpgradeDataInterface
 
                 // The carriers that had these per-carrier date rows; a later carrier never stored one.
                 foreach (['postnl', 'dhlforyou', 'dhleuroplus', 'dhlparcelconnect', 'upsstandard', 'dpd', 'gls', 'trunkrs'] as $carrierName) {
-                    $carrierPath = Config::getCarrierPath($carrierName);
+                    // UPS rows are still under the old path here: RenameUpsSettingsPath moves them in the 6.0.0 block.
+                    $carrierPath = 'upsstandard' === $carrierName
+                        ? RenameUpsSettingsPath::OLD_PREFIX
+                        : Config::getCarrierPath($carrierName);
                     echo "\nMigrating $carrierName for scope $scope ($scopeId)";
                     /**
                      * update the carrier specific date settings to a single setting for later
