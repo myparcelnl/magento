@@ -31,14 +31,14 @@ class RenameUpsSettingsPath
     {
         $existing = [];
 
-        foreach ($this->rowsUnder(self::NEW_PREFIX) as $row) {
-            $existing[$this->key($row['path'], $row['scope'], $row['scope_id'])] = true;
+        foreach ($this->fetchRowsUnder(self::NEW_PREFIX) as $row) {
+            $existing[$this->buildKey($row['path'], $row['scope'], $row['scope_id'])] = true;
         }
 
-        foreach ($this->rowsUnder(self::OLD_PREFIX) as $row) {
+        foreach ($this->fetchRowsUnder(self::OLD_PREFIX) as $row) {
             $newPath = self::NEW_PREFIX . substr($row['path'], strlen(self::OLD_PREFIX));
 
-            if (! isset($existing[$this->key($newPath, $row['scope'], $row['scope_id'])])) {
+            if (! isset($existing[$this->buildKey($newPath, $row['scope'], $row['scope_id'])])) {
                 $this->configWriter->save($newPath, $row['value'], $row['scope'], $row['scope_id']);
             }
 
@@ -47,7 +47,7 @@ class RenameUpsSettingsPath
     }
 
     /** @return array<int, array{path: string, value: ?string, scope: string, scope_id: int}> */
-    private function rowsUnder(string $prefix): array
+    private function fetchRowsUnder(string $prefix): array
     {
         $items = $this->collectionFactory->create()
             ->addFieldToFilter('path', ['like' => $prefix . '%'])
@@ -75,7 +75,7 @@ class RenameUpsSettingsPath
         return $rows;
     }
 
-    private function key(string $path, string $scope, int $scopeId): string
+    private function buildKey(string $path, string $scope, int $scopeId): string
     {
         return "$scope|$scopeId|$path";
     }
