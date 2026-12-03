@@ -39,3 +39,8 @@ it('names each capabilities option and knows whether a shipment can take it', fu
     expect(ShipmentOption::fromV2Name($v2Name))->toBe($name)
         ->and(ShipmentOption::isSendable($name))->toBe($sendable);
 })->with($capabilityOptions);
+
+it('labels the options capabilities v2 renamed with their v2 names', function () {
+    expect(ShipmentOption::labelFor(ShipmentOption::EXTRA_ASSURANCE))->toBe('Additional insurance')
+        ->and(ShipmentOption::labelFor(ShipmentOption::DROP_OFF_AT_POSTAL_POINT))->toBe('Drop off at a postal point');
+});
