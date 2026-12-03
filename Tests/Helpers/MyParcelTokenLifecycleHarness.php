@@ -27,10 +27,10 @@ final class MyParcelTokenLifecycleHarness
 {
     public const INTEGRATION_ID = 42;
 
-    /** @var array<int, array{path: string, value: string, scope: string, scope_id: int}> */
+    /** @var array<int, array{path: string, value: ?string, scope: string, scope_id: int}> */
     public array $rows = [];
 
-    public function save(string $path, string $value, string $scope, int $scopeId): void
+    public function save(string $path, ?string $value, string $scope, int $scopeId): void
     {
         foreach ($this->rows as &$row) {
             if ($row['path'] === $path && $row['scope'] === $scope && $row['scope_id'] === $scopeId) {
@@ -65,7 +65,7 @@ final class MyParcelTokenLifecycleHarness
      * First row at this path, whatever scope it sits at. Account settings rows are unique by path,
      * so a caller asserting on one does not have to name the scope it expects.
      *
-     * @return array{path: string, value: string, scope: string, scope_id: int}|null
+     * @return array{path: string, value: ?string, scope: string, scope_id: int}|null
      */
     public function rowAt(string $path): ?array
     {
@@ -84,7 +84,7 @@ final class MyParcelTokenLifecycleHarness
         $writer->shouldReceive('save')->andReturnUsing(
             function (
                 string $path,
-                string $value,
+                ?string $value,
                 string $scope = ScopeConfigInterface::SCOPE_TYPE_DEFAULT,
                 int $scopeId = 0
             ) use ($store): void {
