@@ -24,3 +24,16 @@ it('reads a decimal as entered in any common notation', function (string $entere
     'empty'                        => ['', 0.0],
     'not a number'                 => ['abc', 0.0],
 ]);
+
+it('reads a stored setting through getFloatConfig() in any notation', function (?string $stored, float $expected) {
+    $config = Mockery::mock(Config::class)->makePartial();
+    $config->shouldReceive('getConfigValue')
+        ->with('myparcelnl_magento_postnl_settings/delivery/signature_fee')
+        ->andReturn($stored);
+
+    expect($config->getFloatConfig('myparcelnl_magento_postnl_settings/', 'delivery/signature_fee'))->toBe($expected);
+})->with([
+    'comma decimal'                => ['5,95', 5.95],
+    'dot thousands, comma decimal' => ['1.234,56', 1234.56],
+    'not set'                      => [null, 0.0],
+]);
