@@ -10,7 +10,7 @@ use MyParcelNL\Magento\Service\Config;
 
 /**
  * Which tier switched an option on, which ShipmentOptionsResolver reads to settle an excludes
- * conflict. mockAttributeValueLookup() lives in Tests/Helpers/ShipmentBuilderMocks.php.
+ * conflict.
  */
 function optionSourceFor(string $option, array $settings, array $chosen = [], string $productAgeCheck = ''): ?int
 {

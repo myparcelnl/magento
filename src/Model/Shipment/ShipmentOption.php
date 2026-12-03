@@ -99,7 +99,7 @@ class ShipmentOption
     }
 
     /**
-     * Get the fee path of each option with a checkout fee, under the carrier's config path.
+     * Get the fee path of each option with a checkout or mailbox fee, under the carrier's config path.
      *
      * @return array<string, string> option => fee path
      */
@@ -207,10 +207,16 @@ class ShipmentOption
         return strtolower((string) preg_replace('/(?<!^)[A-Z]/', '_$0', $v2Name));
     }
 
+    /** Whether the option holds an amount, not on/off. */
+    public static function isAmount(string $option): bool
+    {
+        return in_array($option, self::AMOUNT_OPTIONS, true);
+    }
+
     /** Whether the export can send the option: an amount it fills itself, or an on/off field of the shipment. */
     public static function isSendable(string $option): bool
     {
-        return in_array($option, self::AMOUNT_OPTIONS, true)
+        return self::isAmount($option)
             || RefTypesIntBoolean::class === ltrim(SdkShipmentOptions::openAPITypes()[$option] ?? '', '\\');
     }
 }
