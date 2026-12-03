@@ -13,6 +13,7 @@ use MyParcelNL\Magento\Model\Source\PriceDeliveryOptionsView;
 use MyParcelNL\Magento\Service\CartShippingRules;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\DeliveryCosts;
+use MyParcelNL\Magento\Service\DropOffSettings;
 use MyParcelNL\Magento\Service\PackageTypeResolver;
 use MyParcelNL\Magento\Service\Tax;
 
@@ -82,7 +83,7 @@ function packageTypeResolverMock(): PackageTypeResolver
 function cartShippingRulesMock(array $forced = []): CartShippingRules
 {
     $cartRules = Mockery::mock(CartShippingRules::class);
-    $cartRules->shouldReceive('getForcedOptions')->andReturn($forced)->byDefault();
+    $cartRules->shouldReceive('getForcedCheckoutOptions')->andReturn($forced)->byDefault();
     $cartRules->shouldReceive('hidesDeliveryOptions')->andReturn(false)->byDefault();
     $cartRules->shouldReceive('allowsPriorityDelivery')->andReturn(false)->byDefault();
     $cartRules->shouldReceive('forcesAgeCheck')->andReturn(in_array(ShipmentOption::AGE_CHECK, $forced, true))->byDefault();
@@ -103,6 +104,7 @@ function checkoutCarrierSettings(Config $config, Tax $tax, DeliveryCosts $delive
         'storeId'             => 1,
         'contractDefinitions' => storedContractFor(1, [ShipmentCarrier::toV2Name($carrier)]),
         'storedAccount'       => storedAccountAt('NL'),
+        'dropOffSettings'     => new DropOffSettings($config),
         'capabilityLookup'    => capabilityLookupWith(CapabilitySet::permissive(), 'NL'),
     ]);
 
