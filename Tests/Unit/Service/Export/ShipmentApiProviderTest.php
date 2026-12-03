@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
 
-// createConfig() and createUserAgent() live in Tests/Helpers, getPrivateProperty() in ReflectionHelpers.php.
-
 it('sends the API feature flags on every shipment request', function () {
     $api = (new ShipmentApiProvider(createConfig(), createUserAgent()))->clientFor('test-key');
 
