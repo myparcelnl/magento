@@ -146,12 +146,15 @@ class ConfigChange implements ObserverInterface
 
             $rejection = $this->rejectionFor($path, $value, $scope, $scopeId);
             $unchanged = $hasRow && (string) $stored[$path] === (string) $value;
+            // For the message only: an untouched value from a parent scope or config.xml has no row.
+            $untouched = $unchanged
+                || (! $hasRow && (string) $this->scopeConfig->getValue($path, $scope, $scopeId) === (string) $value);
 
             // Refuse this one field rather than the whole save: the form posts every field on
             // every submit, so failing the lot would make one bad value block every other change.
             // An unchanged value is checked too, so a stored value that became invalid is reported.
             if (null !== $rejection) {
-                $this->reportRejection($path, $rejection, $unchanged);
+                $this->reportRejection($path, $rejection, $untouched);
                 continue;
             }
 
