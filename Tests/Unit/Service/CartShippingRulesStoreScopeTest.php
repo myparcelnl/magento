@@ -26,20 +26,20 @@ it('reads the default age check of the store it is asked about', function () {
         2 => [CART_RULES_AGE_CHECK_PATH => '1'],
     ]);
 
-    expect($rules->getForcedOptions([], Config::XML_PATH_POSTNL_SETTINGS, 2))->toBe([ShipmentOption::AGE_CHECK])
-        ->and($rules->getForcedOptions([], Config::XML_PATH_POSTNL_SETTINGS, 1))->toBe([]);
+    expect($rules->getForcedOptions([], Config::getCarrierPath('postnl'), 2))->toBe([ShipmentOption::AGE_CHECK])
+        ->and($rules->getForcedOptions([], Config::getCarrierPath('postnl'), 1))->toBe([]);
 });
 
 it('reads the priority delivery setting of the store it is asked about', function () {
     $rules = createScopedCartShippingRules([1 => [CART_RULES_PRIORITY_PATH => '0'], 2 => [CART_RULES_PRIORITY_PATH => '1']]);
 
-    expect($rules->allowsPriorityDelivery([], Config::XML_PATH_POSTNL_SETTINGS, 2))->toBeTrue()
-        ->and($rules->allowsPriorityDelivery([], Config::XML_PATH_POSTNL_SETTINGS, 1))->toBeFalse();
+    expect($rules->allowsPriorityDelivery([], Config::getCarrierPath('postnl'), 2))->toBeTrue()
+        ->and($rules->allowsPriorityDelivery([], Config::getCarrierPath('postnl'), 1))->toBeFalse();
 });
 
 it('reads the parcel locker setting of the store it is asked about', function () {
     $rules = createScopedCartShippingRules([1 => [CART_RULES_LOCKERS_PATH => '0'], 2 => [CART_RULES_LOCKERS_PATH => '1']]);
 
-    expect($rules->excludesParcelLockers([], Config::XML_PATH_POSTNL_SETTINGS, 2))->toBeTrue()
-        ->and($rules->excludesParcelLockers([], Config::XML_PATH_POSTNL_SETTINGS, 1))->toBeFalse();
+    expect($rules->excludesParcelLockers([], Config::getCarrierPath('postnl'), 2))->toBeTrue()
+        ->and($rules->excludesParcelLockers([], Config::getCarrierPath('postnl'), 1))->toBeFalse();
 });

@@ -51,11 +51,12 @@ class CartShippingRules
 
     /**
      * Check whether parcel lockers are excluded: by the general setting, a product, or a forced age
-     * check. An error answers "do not exclude", so a failed read never hides pickup locations.
+     * check (on a product or in the carrier's default options). A null carrier path skips the age
+     * check rule. An error answers "do not exclude", so a failed read never hides pickup locations.
      *
      * @param \Magento\Quote\Model\Quote\Item[] $items
      */
-    public function excludesParcelLockers(array $items, string $carrierPath, ?int $storeId = null): bool
+    public function excludesParcelLockers(array $items, ?string $carrierPath, ?int $storeId = null): bool
     {
         try {
             $this->attributes->preloadItems($items);
@@ -70,7 +71,7 @@ class CartShippingRules
                 }
             }
 
-            return $this->forcesAgeCheck($items, $carrierPath, $storeId);
+            return null !== $carrierPath && $this->forcesAgeCheck($items, $carrierPath, $storeId);
         } catch (Throwable $exception) {
             return false;
         }
