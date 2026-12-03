@@ -85,7 +85,8 @@ class CapabilitySet
     }
 
     /**
-     * Get the module carrier names the account has a contract for. Empty when permissive.
+     * Get the module names of every carrier the account has a contract for, also one without settings;
+     * configuredCarriers() keeps only the carriers the module has settings for. Empty when permissive.
      *
      * @return string[]
      */
