@@ -32,6 +32,10 @@ class ShipmentOption
     public const FRESH_FOOD         = 'fresh_food';
     public const FROZEN             = 'frozen';
 
+    // The shipment field names; capabilities v2 call them additionalInsurance and deliverAtPostalPoint.
+    public const EXTRA_ASSURANCE          = 'extra_assurance';
+    public const DROP_OFF_AT_POSTAL_POINT = 'drop_off_at_postal_point';
+
     /**
      * The yes/no facts having() takes; a missing one is false. toggle: a yes/no option of the shipment,
      * resolved and sent on every export, stored on the order, and shown when capabilities cannot be
@@ -61,19 +65,21 @@ class ShipmentOption
      */
     public const DEFINITIONS
         = [
-            self::SIGNATURE          => ['toggle' => true, 'checkout' => true, 'label' => 'Signature on receipt'],
-            self::RECEIPT_CODE       => ['toggle' => true, 'checkout' => true, 'label' => 'Receipt code'],
-            self::ONLY_RECIPIENT     => ['toggle' => true, 'checkout' => true, 'label' => 'Only recipient'],
-            self::RETURN             => ['toggle' => true, 'label' => 'Return if no answer'],
-            self::LARGE_FORMAT       => ['toggle' => true, 'label' => 'Large package'],
-            self::COLLECT            => ['toggle' => true, 'label' => 'Collect package'],
-            self::AGE_CHECK          => ['toggle' => true, 'label' => 'Age check 18+'],
-            self::HIDE_SENDER        => ['toggle' => true, 'label' => 'Hide sender'],
-            self::FRESH_FOOD         => ['toggle' => true, 'label' => 'Fresh food'],
-            self::FROZEN             => ['toggle' => true, 'label' => 'Frozen'],
-            self::PRIORITY_DELIVERY  => ['toggle' => true, 'mailbox' => true, 'label' => 'Priority delivery'],
-            self::SAME_DAY_DELIVERY  => ['label' => 'Same day delivery'],
-            self::PRINTERLESS_RETURN => ['label' => 'Printerless return'],
+            self::SIGNATURE                => ['toggle' => true, 'checkout' => true, 'label' => 'Signature on receipt'],
+            self::RECEIPT_CODE             => ['toggle' => true, 'checkout' => true, 'label' => 'Receipt code'],
+            self::ONLY_RECIPIENT           => ['toggle' => true, 'checkout' => true, 'label' => 'Only recipient'],
+            self::RETURN                   => ['toggle' => true, 'label' => 'Return if no answer'],
+            self::LARGE_FORMAT             => ['toggle' => true, 'label' => 'Large package'],
+            self::COLLECT                  => ['toggle' => true, 'label' => 'Collect package'],
+            self::AGE_CHECK                => ['toggle' => true, 'label' => 'Age check 18+'],
+            self::HIDE_SENDER              => ['toggle' => true, 'label' => 'Hide sender'],
+            self::FRESH_FOOD               => ['toggle' => true, 'label' => 'Fresh food'],
+            self::FROZEN                   => ['toggle' => true, 'label' => 'Frozen'],
+            self::PRIORITY_DELIVERY        => ['toggle' => true, 'mailbox' => true, 'label' => 'Priority delivery'],
+            self::SAME_DAY_DELIVERY        => ['label' => 'Same day delivery'],
+            self::PRINTERLESS_RETURN       => ['label' => 'Printerless return'],
+            self::EXTRA_ASSURANCE          => ['label' => 'Additional insurance'],
+            self::DROP_OFF_AT_POSTAL_POINT => ['label' => 'Drop off at a postal point'],
         ];
 
     /**
