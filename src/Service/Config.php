@@ -198,18 +198,18 @@ class Config extends AbstractHelper
     }
 
     /** The config path prefix of a carrier's settings section, for any carrier name. */
-    public static function carrierPath(string $carrier): string
+    public static function getCarrierPath(string $carrier): string
     {
         return self::CARRIER_PATH_PREFIX . $carrier . self::CARRIER_PATH_SUFFIX . '/';
     }
 
     /** The carrier whose settings section holds this path, or null for a path outside one. */
-    public static function carrierFromPath(string $path): ?string
+    public static function getCarrierFromPath(string $path): ?string
     {
         $section = strstr($path, '/', true);
         $carrier = (string) substr((string) $section, strlen(self::CARRIER_PATH_PREFIX), -strlen(self::CARRIER_PATH_SUFFIX));
 
-        return '' !== $carrier && self::carrierPath($carrier) === "$section/" ? $carrier : null;
+        return '' !== $carrier && self::getCarrierPath($carrier) === "$section/" ? $carrier : null;
     }
 
     /**
@@ -222,7 +222,7 @@ class Config extends AbstractHelper
      */
     public function getCarrierConfig(string $carrier, string $code = '', ?int $storeId = null)
     {
-        $path = self::carrierPath($carrier);
+        $path = self::getCarrierPath($carrier);
 
         return $this->getConfigValue("$path$code", $storeId);
     }
