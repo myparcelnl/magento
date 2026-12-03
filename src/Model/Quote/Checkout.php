@@ -116,6 +116,22 @@ class Checkout
         ];
     }
 
+    /** Check whether at least one carrier offers delivery options for this cart going to $country. */
+    public function hasCarrierToOffer(string $country): bool
+    {
+        $this->loadSessionQuoteIfUnset();
+
+        $packageType = $this->getPackageType($country);
+
+        foreach ($this->getActiveCarriers($country) as $carrierName) {
+            if ($this->carrierSettings->isCarrierOffered($this->quote, $this->storeId, $carrierName, $packageType, $country)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * Get settings for MyParcel delivery options.
      * Warning: as a side effect this method will set the free shipping availability in the session, when an address is provided.
@@ -232,7 +248,7 @@ class Checkout
         $this->activeCarriersByCountry = [];
     }
 
-    /** Use the session's quote unless forQuote() gave one: an observer or an API call may have no session. */
+    /** Use the session's quote unless forQuote() gave one: a rate request, an observer or an API call may have no session. */
     private function loadSessionQuoteIfUnset(): void
     {
         if (! isset($this->quote)) {
