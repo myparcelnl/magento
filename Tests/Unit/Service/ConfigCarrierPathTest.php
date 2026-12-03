@@ -6,18 +6,18 @@ use MyParcelNL\Magento\Service\Config;
 
 it('derives every configured carrier path from the carrier name', function () {
     foreach (Config::CARRIERS_XML_PATH_MAP as $carrier => $path) {
-        expect(Config::carrierPath($carrier))->toBe($path)
-            ->and(Config::carrierFromPath($path . 'delivery/active'))->toBe($carrier);
+        expect(Config::getCarrierPath($carrier))->toBe($path)
+            ->and(Config::getCarrierFromPath($path . 'delivery/active'))->toBe($carrier);
     }
 });
 
 it('derives a path for a carrier the module has no settings for', function () {
-    expect(Config::carrierPath('hoopla'))->toBe('myparcelnl_magento_hoopla_settings/')
-        ->and(Config::carrierFromPath('myparcelnl_magento_hoopla_settings/delivery/active'))->toBe('hoopla');
+    expect(Config::getCarrierPath('hoopla'))->toBe('myparcelnl_magento_hoopla_settings/')
+        ->and(Config::getCarrierFromPath('myparcelnl_magento_hoopla_settings/delivery/active'))->toBe('hoopla');
 });
 
 it('names no carrier for a path outside a carrier section', function (string $path) {
-    expect(Config::carrierFromPath($path))->toBeNull();
+    expect(Config::getCarrierFromPath($path))->toBeNull();
 })->with([
     'general'        => 'myparcelnl_magento_general/print/export_mode',
     'another module' => 'carriers/flatrate/active',
