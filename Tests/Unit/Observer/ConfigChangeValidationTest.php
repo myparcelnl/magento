@@ -209,6 +209,22 @@ it('still reports a stored value that has become invalid, without rewriting it',
     $result['writer']->shouldNotHaveReceived('save');
 });
 
+it('warns about a refused value it inherits and that the admin did not touch', function () {
+    // No row at this scope: the 0 comes from config.xml, and a contract may require insurance.
+    $result = saveDynamicSettings(
+        [VALIDATED_PATH => ['value' => '0']],
+        [stubValidator(VALIDATED_PATH, 'nope')],
+        [],
+        mockScopeConfig([VALIDATED_PATH => '0'])
+    );
+
+    $result['messages']->shouldNotHaveReceived('addErrorMessage');
+    $result['messages']->shouldHaveReceived('addWarningMessage')->with(Mockery::on(
+        static fn ($message): bool => 'PostNL settings, Insure orders up to (EU) holds a value that is no longer valid: nope. Change it.' === (string) $message
+    ));
+    $result['writer']->shouldNotHaveReceived('save');
+});
+
 it('reloads nothing when the save moved nothing', function () {
     $result = saveDynamicSettings(
         [VALIDATED_PATH => ['value' => '2500']],
