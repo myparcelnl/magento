@@ -37,11 +37,11 @@ it('sends the request the API expects: v2 keys, the SDK version=2.0 accept, the 
 });
 
 it('sends the feature flags on the contract definitions request too', function () {
-    $c = makeCapabilitiesClient([new GuzzleResponse(200, [], contractDefinitionsBody([contractDefinitionItem()]))]);
+    $capabilitiesClient = makeCapabilitiesClient([new GuzzleResponse(200, [], contractDefinitionsBody([contractDefinitionItem()]))]);
 
-    $c['client']->sendContractDefinitions(CAPABILITIES_TEST_API_KEY);
+    $capabilitiesClient['client']->sendContractDefinitions(CAPABILITIES_TEST_API_KEY);
 
-    expect($c['history'][0]['request']->getHeaderLine('x-dmp-no-tracking'))->toBe('true');
+    expect($capabilitiesClient['history'][0]['request']->getHeaderLine('x-dmp-no-tracking'))->toBe('true');
 });
 
 it('returns the results array verbatim, keys the SDK does not declare included', function () {

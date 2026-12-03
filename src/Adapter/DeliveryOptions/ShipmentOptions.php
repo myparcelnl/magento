@@ -135,7 +135,7 @@ class ShipmentOptions
      *
      * @return array<string,bool|null>
      */
-    public function discovered(): array
+    public function getDiscovered(): array
     {
         return $this->discovered;
     }

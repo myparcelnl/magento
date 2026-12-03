@@ -86,7 +86,7 @@ it('keeps an option only capabilities named after the persisted keys', function 
     $keys = array_keys(ResolvedOptions::resolved(['no_tracking' => false])->toArray());
 
     expect(end($keys))->toBe('no_tracking')
-        ->and(ResolvedOptions::resolved(['no_tracking' => false])->discovered())->toBe(['no_tracking' => false]);
+        ->and(ResolvedOptions::resolved(['no_tracking' => false])->getDiscovered())->toBe(['no_tracking' => false]);
 });
 
 it('drops a key it does not name from stored checkout data', function () {
