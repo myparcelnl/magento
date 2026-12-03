@@ -89,7 +89,7 @@ All deliberate. A reader who finds them should treat them as decisions, not omis
    `CapabilitiesOptionCalculator` forces any option the narrowed response omits to `DISABLED`, so a
    mailbox order simply loses its age check. For 18+ goods that is a compliance failure, so the
    module keeps the option and rules the package type out at checkout instead
-   (`Checkout::checkPackageType()`, `ShipmentOption::LIMIT_PACKAGE_TYPE`).
+   (`Checkout::checkPackageType()`, `ShipmentOption::FORCED_OPTIONS`).
 
 ## Vocabulary per boundary
 
@@ -222,6 +222,10 @@ The module stores what the merchant types, up to 18 characters, and sends digits
 - The checkout offers pickup for every package type the account's capabilities allow. It offered
   pickup for package type `package` only.
 - Euro-to-cent conversion rounds instead of truncating.
+- A mailbox abroad also needs the mailbox switched on. A mailbox switched off kept its international
+  toggle, and the checkout still offered a mailbox abroad.
+- The checkout decides a forced age check as the export does: a product's own value first, the
+  carrier default only when no product has one.
 
 **New**
 
