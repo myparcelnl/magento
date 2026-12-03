@@ -118,13 +118,35 @@ it('asks the parcel locker rule with no carrier when none is active', function (
 
     $store = Mockery::mock(StoreInterface::class);
     $store->shouldReceive('getCurrentCurrency->getCode')->andReturn('EUR');
-    $store->shouldReceive('getBaseUrl')->andReturn('https://shop.test/');
+    $store->shouldReceive('getUrl')->andReturn('https://shop.test/');
     $storeManager = Mockery::mock(StoreManagerInterface::class);
     $storeManager->shouldReceive('getStore')->andReturn($store);
     setPrivateProperty($checkoutSetup['checkout'], 'storeManager', $storeManager);
 
     expect($checkoutSetup['checkout']->getActiveCarriers())->toBe([])
         ->and(invokePrivateMethod($checkoutSetup['checkout'], 'getGeneralData')['excludeParcelLockers'])->toBeTrue();
+});
+
+it('sends the widget a capabilities proxy URL that names the store, so the proxy uses its api key', function () {
+    $checkoutSetup = createCheckoutWith(['' => CapabilitySet::permissive()]);
+    $checkoutSetup['cartRules']->shouldReceive('getDropOffDelay')->andReturn(null)->byDefault();
+    $checkoutSetup['cartRules']->shouldReceive('excludesParcelLockers')->andReturn(false)->byDefault();
+
+    $store = Mockery::mock(StoreInterface::class);
+    $store->shouldReceive('getCurrentCurrency->getCode')->andReturn('EUR');
+    $store->shouldReceive('getUrl')
+        ->with('', [
+            '_direct'       => 'myparcel/proxy/core/shipments/capabilities',
+            '_scope_to_url' => true,
+            '_nosid'        => true,
+        ])
+        ->andReturn('https://shop.test/myparcel/proxy/core/shipments/capabilities?___store=ITA');
+    $storeManager = Mockery::mock(StoreManagerInterface::class);
+    $storeManager->shouldReceive('getStore')->andReturn($store);
+    setPrivateProperty($checkoutSetup['checkout'], 'storeManager', $storeManager);
+
+    expect(invokePrivateMethod($checkoutSetup['checkout'], 'getGeneralData')['proxyCapabilities'])
+        ->toBe('https://shop.test/myparcel/proxy/core/shipments/capabilities?___store=ITA');
 });
 
 it('leaves the decision to configuration when capabilities could not be reached', function () {
