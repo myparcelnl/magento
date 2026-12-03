@@ -21,7 +21,8 @@ Ask these questions one at a time. Ask all of them.
    support the option.
 4. **Mailbox.** "Can it ship in a mailbox, with its fee in the mailbox group?"
 5. **Fail-open.** "Must the form show it when capabilities cannot be read?"
-6. **Rule.** "Does a rule decide it that capabilities do not give, such as a country rule?"
+6. **Rule.** "Does a rule decide it that capabilities do not give, such as a country rule?" A rule
+   applies only to an option with a `toggle` row, so a yes here makes question 5 a yes too.
 7. **Product toggle.** "Must a product be able to switch it on? If yes: does the product decide the
    option at export, or what the consumer may choose at checkout?"
 

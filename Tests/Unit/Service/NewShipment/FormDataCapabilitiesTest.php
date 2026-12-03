@@ -86,8 +86,8 @@ it('offers the package types the account reports for that carrier', function () 
 it('degrades to the package types this form has always offered', function () {
     $formData = createFormDataWith(CapabilitySet::permissive());
 
-    // The five in PACKAGE_TYPE_HUMAN_MAP: what the form showed before capabilities existed. Not
-    // every type the module knows, so pallet and envelope stay off a form they never appeared on.
+    // The types in PACKAGE_TYPE_HUMAN_MAP, not every type the module knows, so pallet and envelope
+    // stay off a form they never appeared on.
     expect($formData->getPackageTypes(Carrier::POSTNL))->toBe([
         PackageType::PACKAGE_NAME,
         PackageType::MAILBOX_NAME,

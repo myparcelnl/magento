@@ -588,7 +588,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
                 continue;
             }
 
-            $parentId = (int) ($entry['parentId'] ?? 0);
+            $parentId = $entry['parentId'];
 
             try {
                 $magentoTrack = empty($spare[$parentId])
