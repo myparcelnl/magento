@@ -28,7 +28,7 @@ class ShipmentOptions
     private array $values = [];
 
     /** @var array<string,bool|null> options only capabilities named, after every keys() entry */
-    private $discovered = [];
+    private array $discovered = [];
 
     private function __construct(array $values, bool $keepDiscovered = false)
     {

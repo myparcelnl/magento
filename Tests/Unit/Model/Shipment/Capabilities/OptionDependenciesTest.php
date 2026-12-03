@@ -69,6 +69,6 @@ it('lists every offered option, including one the module has no constant for', f
         capabilityResult(['options' => ['requiresSignature' => [], 'noTracking' => []]]),
     ]);
 
-    // In the SDK model's property order, not the response's.
-    expect($set->optionsFor(Carrier::POSTNL, null))->toEqualCanonicalizing([ShipmentOption::SIGNATURE, 'no_tracking']);
+    // Rows of ShipmentOption::DEFINITIONS first, then the rest.
+    expect($set->optionsFor(Carrier::POSTNL, null))->toBe([ShipmentOption::SIGNATURE, 'no_tracking']);
 });

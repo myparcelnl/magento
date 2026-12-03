@@ -376,7 +376,7 @@ class ShipmentOptionsResolver
             return OptionSource::POSTED;
         }
 
-        if (ShipmentOption::INSURANCE === $option) {
+        if (ShipmentOption::isAmount($option)) {
             return OptionSource::CONFIGURATION;
         }
 
@@ -444,7 +444,7 @@ class ShipmentOptionsResolver
         foreach ($ranked as [$tier, , $option]) {
             foreach ($kept as $winner => $winnerTier) {
                 if ($winnerTier < $tier && $this->excludes($capabilities, $option, $winner)) {
-                    $values[$option] = ShipmentOption::INSURANCE === $option ? 0 : false;
+                    $values[$option] = ShipmentOption::isAmount($option) ? 0 : false;
 
                     Logger::notice(sprintf(
                         'Shipment option %s left off order %s: it excludes %s, which was decided with more weight.',
@@ -473,7 +473,9 @@ class ShipmentOptionsResolver
 
         foreach ($optionsOn as $option) {
             foreach ($capabilities->requiresFor($this->carrier, $this->packageType, $option) as $companion) {
-                if ($this->isOn($values, $companion) || $this->isExcludedByAny($capabilities, $companion, $optionsOn)) {
+                if ($this->isOn($values, $companion)
+                    || $this->isExcludedByAny($capabilities, $companion, array_keys($this->getOptionsOn($values)))
+                ) {
                     continue;
                 }
 
@@ -533,7 +535,7 @@ class ShipmentOptionsResolver
 
     private function isOn(array $values, string $option): bool
     {
-        if (ShipmentOption::INSURANCE === $option) {
+        if (ShipmentOption::isAmount($option)) {
             return 0 < (int) ($values[$option] ?? 0);
         }
 
