@@ -178,8 +178,9 @@ class Config extends AbstractHelper
     /**
      * Reads a number as a merchant types it: "5,95", "1.234,56", "1 234.56".
      *
-     * A lone "." or "," is the decimal separator, so "1.234" stays 1.234. Only a repeated separator,
-     * or one that comes before the other kind, groups thousands.
+     * A lone "." or "," is the decimal separator, so "1.234" stays 1.234. Spaces, a repeated separator,
+     * or one that comes before the other kind group thousands. Magento's FormatInterface::getNumber()
+     * reads "1.234.567" as 1.234.
      */
     public static function parseDecimal(string $value): float
     {
