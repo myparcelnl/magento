@@ -8,6 +8,9 @@ use Magento\Framework\Data\OptionSourceInterface;
 
 class WeightType implements OptionSourceInterface
 {
+    public const GRAM = 'gram';
+    public const KILO = 'kilo';
+
     /**
      * Options getter
      *
@@ -15,7 +18,7 @@ class WeightType implements OptionSourceInterface
      */
     public function toOptionArray()
     {
-        return [['value' => 'gram', 'label' => __('Gram')], ['value' => 'kilo', 'label' => __('Kilo')]];
+        return [['value' => self::GRAM, 'label' => __('Gram')], ['value' => self::KILO, 'label' => __('Kilo')]];
     }
 
     /**
@@ -25,6 +28,6 @@ class WeightType implements OptionSourceInterface
      */
     public function toArray()
     {
-        return ['gram' => __('Gram'), 'kilo' => __('Kilo')];
+        return [self::GRAM => __('Gram'), self::KILO => __('Kilo')];
     }
 }

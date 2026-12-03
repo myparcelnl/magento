@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Magento\Catalog\Model\ResourceModel\Product\Collection as ProductCollection;
 use Magento\Framework\App\ObjectManager;
 use Magento\Framework\ObjectManagerInterface;
+use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Service\ProductAttributes;
 use MyParcelNL\Magento\Service\ShipmentOptionsResolver;
 
@@ -72,9 +73,10 @@ function ageCheckProductTierQuote(array $values, ?array &$loads = null): array
 /** The tier's answer, through the shared reader that ageCheckProductTierQuote() registers. */
 function productAgeCheck(array $items): ?bool
 {
-    return ShipmentOptionsResolver::getAgeCheckFromProduct(
+    return ShipmentOptionsResolver::getOptionFromProducts(
         $items,
-        ObjectManager::getInstance()->get(ProductAttributes::class)
+        ObjectManager::getInstance()->get(ProductAttributes::class),
+        ShipmentOption::AGE_CHECK
     );
 }
 
@@ -108,4 +110,15 @@ it('reads the whole quote in one load', function () {
 
     expect($loads)->toHaveCount(1)
         ->and($loads[0])->toBe([7, 9, 11]);
+});
+
+it('has no opinion about an option that is not a forced option', function () {
+    // priority_delivery is a product attribute too, but no product forces it on the shipment.
+    $attributes = productAttributesFor([7 => ['myparcel_priority_delivery' => '1']]);
+
+    expect(ShipmentOptionsResolver::getOptionFromProducts(
+        [['product_id' => 7]],
+        $attributes,
+        ShipmentOption::PRIORITY_DELIVERY
+    ))->toBeNull();
 });
