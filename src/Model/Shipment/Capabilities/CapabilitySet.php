@@ -157,6 +157,8 @@ class CapabilitySet
     }
 
     /**
+     * Get the options this option requires, in module names.
+     *
      * Single level: the caller must not follow a companion's own requires, see docs/sdk-v11.md.
      * Empty when permissive: an account we could not read forces no companion on.
      *
@@ -168,6 +170,8 @@ class CapabilitySet
     }
 
     /**
+     * Get the options this option cannot ship with, in module names.
+     *
      * Empty when permissive, for the same reason requiresFor() is.
      *
      * @return string[] module option names

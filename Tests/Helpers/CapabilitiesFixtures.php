@@ -162,7 +162,6 @@ function makeCapabilitiesProvider(array $responses = []): array
     $store = new class {
         public array $entries = [];
         public array $savedTags = [];
-        public int $cleans = 0;
         public bool $lockHeld = false;
         public array $lockedNames = [];
         public array $unlockedNames = [];

@@ -14,8 +14,8 @@ use MyParcelNL\Sdk\Model\Shipment\ShipmentOptions as SdkShipmentOptions;
 /**
  * Every checkbox the New Shipment form can render, from the POST to the shipment the API receives.
  *
- * The form is built from the toggles in ShipmentOption::DEFINITIONS. The tests use NL, standard
- * delivery and a package, where no rule turns an option off.
+ * The form renders the options capabilities offer, or the toggles when they cannot be read. The
+ * tests use NL, standard delivery and a package, where no rule turns an option off.
  */
 function sdkOptionsFor(ResolvedOptions $resolved, array $storedDeliveryOptions = []): SdkShipmentOptions
 {

@@ -101,6 +101,20 @@ it('adds the companion of a companion only when an option on requires it itself'
         ->and($resolved[ShipmentOption::ONLY_RECIPIENT])->toBeFalse();
 });
 
+it('adds no companion that a companion added just before excludes', function () {
+    captureNotices();
+
+    // Age check requires signature and only recipient, and the two exclude each other here.
+    $resolved = dependencyResolver([
+        'requiresAgeVerification' => ['requires' => ['requiresSignature', 'recipientOnlyDelivery'], 'excludes' => []],
+        'requiresSignature'       => ['requires' => [], 'excludes' => ['recipientOnlyDelivery']],
+        'recipientOnlyDelivery'   => ['requires' => [], 'excludes' => []],
+    ], [], [ShipmentOption::AGE_CHECK => OptionSource::CONFIGURATION])->resolve()->toArray();
+
+    expect($resolved[ShipmentOption::SIGNATURE])->toBeTrue()
+        ->and($resolved[ShipmentOption::ONLY_RECIPIENT])->toBeFalse();
+});
+
 it('adds no companion that an option already on excludes', function () {
     captureNotices();
 
