@@ -164,7 +164,7 @@ class CapabilitySet
      */
     public function requiresFor(string $carrier, ?string $packageType, string $option): array
     {
-        return $this->dependencies($carrier, $packageType, $option, 'getRequires');
+        return $this->getDependencies($carrier, $packageType, $option, 'getRequires');
     }
 
     /**
@@ -174,7 +174,7 @@ class CapabilitySet
      */
     public function excludesFor(string $carrier, ?string $packageType, string $option): array
     {
-        return $this->dependencies($carrier, $packageType, $option, 'getExcludes');
+        return $this->getDependencies($carrier, $packageType, $option, 'getExcludes');
     }
 
     /** Check whether the account offers this package type. Permissive answers yes, as hasOption() does. */
@@ -276,7 +276,7 @@ class CapabilitySet
     }
 
     /** @return string[] module option names, without a name the SDK does not know */
-    private function dependencies(string $carrier, ?string $packageType, string $option, string $getter): array
+    private function getDependencies(string $carrier, ?string $packageType, string $option, string $getter): array
     {
         return $this->union($carrier, $packageType, static function (ModelInterface $result) use ($option, $getter): array {
             $value   = self::optionOf($result, $option);

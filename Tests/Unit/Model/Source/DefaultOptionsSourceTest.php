@@ -23,7 +23,7 @@ function optionSourceFor(string $option, array $settings, array $chosen = [], st
         'deliveryOptions' => json_encode(['carrier' => Carrier::POSTNL, 'deliveryType' => 'standard', 'shipmentOptions' => $chosen]),
     ]);
 
-    return (new DefaultOptions($order))->sourceOf($option, Carrier::POSTNL);
+    return (new DefaultOptions($order))->getSourceOf($option, Carrier::POSTNL);
 }
 
 it('names the configuration when only the carrier setting forces the option', function () {

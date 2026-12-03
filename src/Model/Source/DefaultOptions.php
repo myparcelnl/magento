@@ -79,14 +79,14 @@ class DefaultOptions
      */
     public function hasOptionSet(string $option, string $carrier): bool
     {
-        return null !== $this->sourceOf($option, $carrier);
+        return null !== $this->getSourceOf($option, $carrier);
     }
 
     /**
      * Which OptionSource tier switched the option on, or null when it is off. The same answer as
      * hasOptionSet(), with its provenance kept.
      */
-    public function sourceOf(string $option, string $carrier): ?int
+    public function getSourceOf(string $option, string $carrier): ?int
     {
         if (ShipmentOption::LARGE_FORMAT === $option) {
             return $this->hasDefaultLargeFormat($carrier, $option) ? OptionSource::CONFIGURATION : null;
@@ -175,7 +175,7 @@ class DefaultOptions
      */
     public function getDefaultInsurance(string $carrier): int
     {
-        return $this->getInsurance($carrier, $this->insuranceCapKey(), true);
+        return $this->getInsurance($carrier, $this->getInsuranceCapKey(), true);
     }
 
     /**
@@ -184,10 +184,10 @@ class DefaultOptions
      */
     public function getRequiredInsurance(string $carrier): int
     {
-        return $this->getInsurance($carrier, $this->insuranceCapKey(), false);
+        return $this->getInsurance($carrier, $this->getInsuranceCapKey(), false);
     }
 
-    private function insuranceCapKey(): string
+    private function getInsuranceCapKey(): string
     {
         $shippingAddress = $this->quote->getShippingAddress();
         $shippingCountry = $shippingAddress ? $shippingAddress->getCountryId() : CountryCodes::CC_NL;
