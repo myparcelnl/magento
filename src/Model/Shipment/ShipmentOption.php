@@ -184,7 +184,7 @@ class ShipmentOption
     /** A wire key back to the module name: a known option by its alias, any other by snake_case. */
     public static function fromV2Name(string $v2Name): string
     {
-        foreach (self::knownNames() as $name) {
+        foreach (self::getKnownNames() as $name) {
             if (self::toV2Name($name) === $v2Name) {
                 return $name;
             }
@@ -196,11 +196,11 @@ class ShipmentOption
     /** Whether the wire key names an option the module supports, rather than one it only derives. */
     public static function knowsV2Name(string $v2Name): bool
     {
-        return in_array(self::fromV2Name($v2Name), self::knownNames(), true);
+        return in_array(self::fromV2Name($v2Name), self::getKnownNames(), true);
     }
 
     /** @return string[] the options with a row, and insurance */
-    private static function knownNames(): array
+    private static function getKnownNames(): array
     {
         return array_merge(array_keys(self::DEFINITIONS), [self::INSURANCE]);
     }
