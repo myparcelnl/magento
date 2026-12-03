@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\AccountSettings\MailboxInternational;
 use MyParcelNL\Magento\Service\PackageTypeResolver;
+use MyParcelNL\Magento\Service\Weight;
 
 /**
  * A resolver over one config map and one set of product rows. The map may be an ArrayObject, so one
@@ -13,7 +15,12 @@ use MyParcelNL\Magento\Service\PackageTypeResolver;
  * @param array<string,mixed>|ArrayAccess $map
  * @param callable(): bool                $mailboxInternational answers MailboxInternational::isEnabledFor() for PostNL
  */
-function packageTypeResolverFor(array|ArrayAccess $map, array $rows, callable $mailboxInternational): PackageTypeResolver
+function packageTypeResolverFor(
+    array|ArrayAccess $map,
+    array             $rows,
+    callable          $mailboxInternational,
+    string            $homeCountry = 'NL'
+): PackageTypeResolver
 {
     $config = configAnswering(static fn(string $path) => $map[$path] ?? null);
 
@@ -21,7 +28,8 @@ function packageTypeResolverFor(array|ArrayAccess $map, array $rows, callable $m
     return createPackageTypeResolver(
         $config,
         $rows,
-        static fn(string $carrier, ?int $storeId): bool => 'postnl' === $carrier && $mailboxInternational()
+        static fn(string $carrier, ?int $storeId): bool => 'postnl' === $carrier && $mailboxInternational(),
+        $homeCountry
     );
 }
 
@@ -102,4 +110,47 @@ it('finds no cart light enough for a mailbox group that is switched off, not eve
     );
 
     expect($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 0.0)], Config::getCarrierPath('postnl'), 1))->toBeFalse();
+});
+
+function resolverAtHomeIn(string $homeCountry, MailboxInternational $international): PackageTypeResolver
+{
+    $config = configAnswering(static fn() => null);
+
+    return new PackageTypeResolver(
+        $config,
+        productAttributesFor([]),
+        new Weight($config),
+        $international,
+        storedAccountAt($homeCountry)
+    );
+}
+
+it('reads the home mailbox toggle for the account its home country, not for the netherlands', function () {
+    $resolver = packageTypeResolverFor(
+        [
+            Config::getCarrierPath('postnl') . 'mailbox/active'               => '1',
+            Config::getCarrierPath('postnl') . 'mailbox/international_active' => '0',
+        ],
+        [],
+        static fn(): bool => true,
+        'BE'
+    );
+    $allowed  = [PackageType::MAILBOX_NAME => true];
+
+    expect($resolver->getCandidates($allowed, Config::getCarrierPath('postnl'), 'BE', 1)->has(PackageType::MAILBOX_NAME))->toBeTrue()
+        ->and($resolver->getCandidates($allowed, Config::getCarrierPath('postnl'), 'NL', 1)->has(PackageType::MAILBOX_NAME))->toBeFalse();
+});
+
+it('allows a mailbox to the account its home country without asking the international flag', function () {
+    $international = Mockery::mock(MailboxInternational::class);
+    $international->shouldNotReceive('isEnabledFor');
+
+    expect(invokePrivateMethod(resolverAtHomeIn('BE', $international), 'isMailboxAllowedTo', ['BE', 'bpost', 1]))->toBeTrue();
+});
+
+it('asks the international flag for the netherlands when the account is at home in belgium', function () {
+    $international = Mockery::mock(MailboxInternational::class);
+    $international->shouldReceive('isEnabledFor')->once()->with('postnl', 1)->andReturn(false);
+
+    expect(invokePrivateMethod(resolverAtHomeIn('BE', $international), 'isMailboxAllowedTo', ['NL', 'postnl', 1]))->toBeFalse();
 });

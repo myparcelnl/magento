@@ -7,7 +7,7 @@ namespace MyParcelNL\Magento\Service;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
 use MyParcelNL\Magento\Service\AccountSettings\MailboxInternational;
-use MyParcelNL\Sdk\Services\CountryCodes;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 
 /**
  * Resolves the package type one cart ships as with one carrier.
@@ -29,18 +29,21 @@ class PackageTypeResolver
     private ProductAttributes    $attributes;
     private Weight               $weight;
     private MailboxInternational $mailboxInternational;
+    private StoredAccount        $storedAccount;
 
     public function __construct(
         Config               $config,
         ProductAttributes    $attributes,
         Weight               $weight,
-        MailboxInternational $mailboxInternational
+        MailboxInternational $mailboxInternational,
+        StoredAccount        $storedAccount
     )
     {
         $this->config               = $config;
         $this->attributes           = $attributes;
         $this->weight               = $weight;
         $this->mailboxInternational = $mailboxInternational;
+        $this->storedAccount        = $storedAccount;
     }
 
     /**
@@ -52,7 +55,7 @@ class PackageTypeResolver
      */
     public function getCandidates(array $allowed, string $carrierPath, string $country, ?int $storeId): PackageTypeCandidates
     {
-        $mailboxToggles = CountryCodes::CC_NL === $country
+        $mailboxToggles = $this->storedAccount->homeCountryForStore($storeId) === $country
             ? ['mailbox/active']
             : ['mailbox/active', 'mailbox/international_active'];
 
@@ -128,10 +131,8 @@ class PackageTypeResolver
             }
         }
 
-        // @TODO: let capabilities decide where a digital stamp may go, as they do for the other types.
         if ($digitalStamp
             && $candidates->has(PackageType::DIGITAL_STAMP_NAME)
-            && CountryCodes::CC_NL === $country
             && $this->weight->convertToGrams($weight) <= self::MAXIMUM_DIGITAL_STAMP_WEIGHT
         ) {
             return PackageType::DIGITAL_STAMP_NAME;
@@ -226,7 +227,7 @@ class PackageTypeResolver
     /** Abroad, a flag per carrier on the account decides, not capabilities. */
     private function isMailboxAllowedTo(string $country, string $carrierName, ?int $storeId): bool
     {
-        if (CountryCodes::CC_NL === $country) {
+        if ($this->storedAccount->homeCountryForStore($storeId) === $country) {
             return true;
         }
 
