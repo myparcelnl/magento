@@ -214,12 +214,15 @@ class ConfigChange implements ObserverInterface
         return null;
     }
 
-    /** A refused new value is an error; a stored value that is no longer valid stays, so it is a warning. */
-    private function reportRejection(string $path, Phrase $reason, bool $unchanged): void
+    /**
+     * A refused new value is an error; a value the admin did not change (stored or inherited) stays,
+     * so it is a warning.
+     */
+    private function reportRejection(string $path, Phrase $reason, bool $untouched): void
     {
         $field = $this->dynamicSettingsConfig->fieldLabel($path) ?? $path;
 
-        if ($unchanged) {
+        if ($untouched) {
             $this->messageManager->addWarningMessage(
                 __('%1 holds a value that is no longer valid: %2. Change it.', $field, $reason)
             );
