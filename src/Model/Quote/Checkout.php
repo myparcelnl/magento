@@ -51,6 +51,7 @@ class Checkout
     private ContractDefinitions     $contractDefinitions;
     private StoredAccount           $storedAccount;
     private DropOffSettings         $dropOffSettings;
+    private Session                 $checkoutSession;
 
     /** The quote's store, for the reads of the cart rules, the package type resolver and capabilities. */
     private int $storeId;
@@ -80,9 +81,32 @@ class Checkout
         $this->contractDefinitions = $contractDefinitions;
         $this->storedAccount       = $storedAccount;
         $this->dropOffSettings     = $dropOffSettings;
-        $this->quote               = $checkoutSession->getQuote();
-        // A quote without a store id resolves as store 0, which is not the same as null.
-        $this->storeId             = (int) $this->quote->getStoreId();
+        $this->checkoutSession     = $checkoutSession;
+    }
+
+    /** Get a copy that works on this quote instead of the session's, for a rate request. */
+    public function forQuote(Quote $quote): self
+    {
+        $checkout = clone $this;
+        $checkout->useQuote($quote);
+
+        return $checkout;
+    }
+
+    /** Check whether at least one carrier offers delivery options for this cart going to $country. */
+    public function hasCarrierToOffer(string $country): bool
+    {
+        $this->loadSessionQuoteIfUnset();
+
+        $packageType = $this->getPackageType($country);
+
+        foreach ($this->getActiveCarriers() as $carrierName) {
+            if ($this->carrierSettings->isCarrierOffered($this->quote, $this->storeId, $carrierName, $packageType, $country)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -96,6 +120,8 @@ class Checkout
      */
     public function getDeliveryOptions(array $forAddress = []): array
     {
+        $this->loadSessionQuoteIfUnset();
+
         $country = $forAddress['countryId'] ?? null;
 
         if ($country
@@ -197,6 +223,22 @@ class Checkout
      *
      * @param string[] $forced the forced keepAtCheckout options, sent as a filter
      */
+    private function useQuote(Quote $quote): void
+    {
+        $this->quote          = $quote;
+        // A quote without a store id resolves as store 0, which is not the same as null.
+        $this->storeId        = (int) $quote->getStoreId();
+        $this->activeCarriers = null;
+    }
+
+    /** Use the session's quote unless forQuote() or a test gave one: a rate request may have no session. */
+    private function loadSessionQuoteIfUnset(): void
+    {
+        if (! isset($this->quote)) {
+            $this->useQuote($this->checkoutSession->getQuote());
+        }
+    }
+
     private function getCapabilities(string $country, ?string $packageType = null, array $forced = []): CapabilitySet
     {
         return $this->capabilityLookup->forRequest($this->storeId, $country, $packageType, null, null, $forced);
@@ -211,6 +253,10 @@ class Checkout
      */
     public function getActiveCarriers(): array
     {
+        if (! isset($this->storeId)) {
+            $this->loadSessionQuoteIfUnset();
+        }
+
         if (null !== $this->activeCarriers) {
             return $this->activeCarriers;
         }
@@ -313,6 +359,8 @@ class Checkout
      */
     public function checkPackageType(string $carrierName, string $country): string
     {
+        $this->loadSessionQuoteIfUnset();
+
         $products = $this->quote->getAllItems();
 
         // The package-type-agnostic question: this method is what decides the package type, so
