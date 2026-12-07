@@ -14,7 +14,8 @@ label read from that name, and `MagentoCollection` reads its checkbox through
 `mypa_rendered_options[]`. `ShipmentOptionsResolver::resolve()` decides it, and
 `OrderShipmentOptions` sends it when the SDK has a setter. Combination rules come from the
 capabilities `requires` and `excludes`, which `resolve()` applies. The settings form adds an
-`Automate '<label>'` toggle for it: add that msgid to every locale file in `i18n/` except `en_US.csv`.
+`Automate '<label>'` toggle for it, or `<label>` and `<label> fee` for a mailbox option: add those
+msgids to every locale file in `i18n/` except `en_US.csv`.
 
 Add code only for what capabilities cannot say.
 
