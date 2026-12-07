@@ -12,10 +12,7 @@ use MyParcelNL\Sdk\Model\Carrier\CarrierPostNL;
 use MyParcelNL\Sdk\Services\CountryCodes;
 
 /**
- * Resolves the package type one cart ships as with one carrier.
- *
- * resolve() takes a carrier **name**, because the PostNL international check needs it; the other
- * methods take a carrier config path, as CartShippingRules does. Holds no state of its own, so one
+ * Resolves the package type one cart ships as with one carrier. Holds no state of its own, so one
  * instance serves every carrier in a checkout.
  */
 class PackageTypeResolver
@@ -48,9 +45,10 @@ class PackageTypeResolver
      *
      * @param array<string,bool> $allowed package type name => what capabilities and forced options allow
      */
-    public function getCandidates(array $allowed, string $carrierPath, string $country, ?int $storeId): PackageTypeCandidates
+    public function getCandidates(array $allowed, string $carrierName, string $country, ?int $storeId): PackageTypeCandidates
     {
-        $candidates = PackageTypeCandidates::createEmpty();
+        $carrierPath = Config::CARRIERS_XML_PATH_MAP[$carrierName];
+        $candidates  = PackageTypeCandidates::createEmpty();
 
         foreach (PackageTypeCandidates::ALL as $packageTypeName) {
             // Each package type has a config group of the same name.
@@ -166,8 +164,9 @@ class PackageTypeResolver
      *
      * @param \Magento\Quote\Model\Quote\Item[] $items
      */
-    public function fitsMailboxWeight(array $items, string $carrierPath, WeightRange $range, ?int $storeId): bool
+    public function fitsMailboxWeight(array $items, string $carrierName, WeightRange $range, ?int $storeId): bool
     {
+        $carrierPath      = Config::CARRIERS_XML_PATH_MAP[$carrierName];
         $maxMailboxWeight = $this->getMaxMailboxWeight($carrierPath, $range->getMaxGrams(), $storeId);
         $weight           = $this->weight->getItemsWeight($items);
 
