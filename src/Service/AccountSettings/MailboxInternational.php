@@ -6,21 +6,18 @@ namespace MyParcelNL\Magento\Service\AccountSettings;
 
 use MyParcelNL\Magento\Model\Settings\AccountSettingsFactory;
 use MyParcelNL\Magento\Model\Settings\InternationalMailbox;
-use MyParcelNL\Magento\Service\Config;
 
 /**
- * The carriers an account may send a mailbox parcel abroad with: a flag per carrier on the account's
- * general settings, neither configuration nor a capability. The settings form and the package type
- * decision both read the flag here. A store with no usable account answers false.
+ * The carriers whose `{carrier}_mailbox_international` flag is on in the account's general settings.
+ * The settings form shows the international mailbox toggle only for these carriers. In the checkout,
+ * capabilities and that toggle decide; this flag is not read there.
  */
 class MailboxInternational
 {
-    private Config                 $config;
     private AccountSettingsFactory $accountSettingsFactory;
 
-    public function __construct(Config $config, AccountSettingsFactory $accountSettingsFactory)
+    public function __construct(AccountSettingsFactory $accountSettingsFactory)
     {
-        $this->config                 = $config;
         $this->accountSettingsFactory = $accountSettingsFactory;
     }
 
@@ -28,13 +25,5 @@ class MailboxInternational
     public function carriersFor(string $apiKey): array
     {
         return InternationalMailbox::carriersIn($this->accountSettingsFactory->create(['apiKey' => $apiKey])->getGeneralSettings());
-    }
-
-    /** Check whether the store's account may send a mailbox parcel abroad with this carrier. */
-    public function isEnabledFor(string $carrier, ?int $storeId): bool
-    {
-        $apiKey = (string) $this->config->getConfigValue(Config::XML_PATH_API_KEY, $storeId);
-
-        return in_array($carrier, $this->carriersFor($apiKey), true);
     }
 }

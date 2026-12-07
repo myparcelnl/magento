@@ -12,6 +12,7 @@ use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
+use MyParcelNL\Magento\Model\Source\WeightType;
 use MyParcelNL\Magento\Service\AccountSettings\ContractDefinitions;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 use MyParcelNL\Magento\Service\CartShippingRules;
@@ -452,3 +453,29 @@ it('offers no pickup locations when the carrier switched pickup off', function (
 
     expect($settings['allowPickupLocations'])->toBeFalse();
 });
+
+it('ships a cart abroad as a mailbox only when the capabilities of that country offer one', function (array $packageTypes, string $expected) {
+    $case = [
+        'items'      => [['qty' => 1.0, 'weight' => 100.0, 'attributes' => ['fit_in_mailbox' => '1']]],
+        'carrier'    => 'postnl',
+        'groups'     => ['mailbox' => ['active' => '1', 'international_active' => '1', 'weight' => '2000']],
+        'weightType' => WeightType::GRAM,
+    ];
+    $map      = packageTypeConfigMap($case);
+    $resolver = createPackageTypeResolver(
+        configAnswering(static fn(string $path) => $map[$path] ?? null),
+        packageTypeProductRows($case['items'])
+    );
+
+    $checkoutSetup = createCheckoutWith(['' => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => $packageTypes])])], 'BE');
+    $checkout      = $checkoutSetup['checkout'];
+    $quote         = Mockery::mock(Quote::class);
+    $quote->shouldReceive('getAllItems')->andReturn(packageTypeQuoteItems($case['items']));
+    setPrivateProperty($checkout, 'packageTypeResolver', $resolver);
+    setPrivateProperty($checkout, 'quote', $quote);
+
+    expect($checkout->checkPackageType('postnl', 'BE'))->toBe($expected);
+})->with([
+    'capabilities offer a mailbox' => [['PACKAGE', 'MAILBOX'], PackageType::MAILBOX_NAME],
+    'capabilities offer no mailbox' => [['PACKAGE'], PackageType::PACKAGE_NAME],
+]);
