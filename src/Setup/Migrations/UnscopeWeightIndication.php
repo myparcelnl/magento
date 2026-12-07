@@ -23,7 +23,7 @@ class UnscopeWeightIndication
 {
     // The key 'print/weight_indication' and the values 'kilo' and 'gram' are fixed here on purpose: a later
     // rename of the key or of a value must not change which rows the 6.0.0 step finds.
-    public const PATH = 'myparcelnl_magento_general/print/weight_indication';
+    private const PATH = 'myparcelnl_magento_general/print/weight_indication';
 
     /** The readers take anything but this as grams, an absent value included. */
     private const KILO = 'kilo';
