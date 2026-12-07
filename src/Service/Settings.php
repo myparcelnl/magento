@@ -8,7 +8,7 @@ use Magento\Config\Model\ResourceModel\Config\Data\CollectionFactory;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\RequestInterface;
 use Magento\Store\Model\ScopeInterface;
-use MyParcelNL\Magento\Model\Settings\Blueprint\ScopeBlueprints;
+use MyParcelNL\Magento\Service\Settings\ScopeBlueprints;
 
 /**
  * The settings form of one admin scope, and the rows stored for it.

@@ -15,8 +15,8 @@ name from the capabilities response key (`noTracking` becomes `no_tracking`). Th
 renders it under a label read from that name, and `MagentoCollection` reads its checkbox through
 `mypa_rendered_options[]`. `ShipmentOptionsResolver::resolve()` decides it, and
 `OrderShipmentOptions` sends it. Combination rules come from the capabilities `requires` and
-`excludes`, which `resolve()` applies. Only the label needs work: add its translation to every
-locale file in `i18n/` except `en_US.csv`.
+`excludes`, which `resolve()` applies. Only the labels need work: add the option's label and the
+settings form's `Automate '<label>'` toggle to every locale file in `i18n/` except `en_US.csv`.
 
 Add code only for what capabilities cannot say.
 

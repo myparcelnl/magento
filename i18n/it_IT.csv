@@ -510,6 +510,9 @@ Additional insurance,Assicurazione aggiuntiva
 Drop off at a postal point,Consegna presso un punto postale
 "Automate 'Fresh food'","Automatizza 'Cibi freschi'"
 "Automate 'Frozen'","Automatizza 'Surgelato'"
+"Automate 'Same day delivery'","Automatizza 'Consegna in giornata'"
+"Automate 'Additional insurance'","Automatizza 'Assicurazione aggiuntiva'"
+"Automate 'Drop off at a postal point'","Automatizza 'Consegna presso un punto postale'"
 "Automate 'No tracking'","Automatizza 'Senza tracciamento'"
 "This carrier needs a module update before orders can ship with it.","Questo corriere richiede un aggiornamento del modulo prima di poter spedire con esso."
 "MyParcel could not read the carriers of this account, so no carrier is shown. Check the API key.","MyParcel non ha potuto leggere i corrieri di questo account, quindi non viene mostrato nessun corriere. Controlla l’API key."

@@ -15,8 +15,8 @@ use MyParcelNL\Sdk\Model\BaseModel;
 /**
  * The account and its general settings, from a stored account settings row.
  *
- * getGeneralSettings() stays raw: the SDK's GeneralSettings drops unknown keys such as a new
- * `{carrier}_mailbox_international` flag. getAccount() answers null for a row it cannot use,
+ * getGeneralSettings() returns the stored array. The importer stores the SDK's GeneralSettings, so
+ * the row holds only the keys that model knows. getAccount() answers null for a row it cannot use,
  * because the order grid reads it and a throw there is a 500.
  */
 class AccountSettings extends BaseModel

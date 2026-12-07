@@ -7,9 +7,9 @@ use Magento\Framework\DataObject;
 use MyParcelNL\Magento\Model\Settings\Blueprint\Blueprint;
 use MyParcelNL\Magento\Model\Settings\Blueprint\Field;
 use MyParcelNL\Magento\Model\Settings\Blueprint\Group;
-use MyParcelNL\Magento\Model\Settings\Blueprint\ScopeBlueprints;
 use MyParcelNL\Magento\Model\Settings\Blueprint\Section;
 use MyParcelNL\Magento\Service\Settings;
+use MyParcelNL\Magento\Service\Settings\ScopeBlueprints;
 
 /**
  * A Settings over these core_config_data rows, declaring these paths. The collection applies its
