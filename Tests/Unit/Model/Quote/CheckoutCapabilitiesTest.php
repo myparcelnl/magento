@@ -114,6 +114,17 @@ function contractFor($capabilities): ContractDefinitions
     return storedContractFor(1, array_values(array_unique($v2Names)));
 }
 
+/** A store that answers what getGeneralData() reads from it. */
+function giveCheckoutAStore(Checkout $checkout): void
+{
+    $store = Mockery::mock(StoreInterface::class);
+    $store->shouldReceive('getCurrentCurrency->getCode')->andReturn('EUR');
+    $store->shouldReceive('getBaseUrl')->andReturn('https://shop.test/');
+    $storeManager = Mockery::mock(StoreManagerInterface::class);
+    $storeManager->shouldReceive('getStore')->andReturn($store);
+    setPrivateProperty($checkout, 'storeManager', $storeManager);
+}
+
 /** Whether the candidates the resolver was handed include one package type. */
 function candidateWasOffered(object $calls, string $packageTypeName): bool
 {
@@ -139,16 +150,31 @@ it('asks the parcel locker rule with no carrier when none is active', function (
     $checkoutSetup = createCheckoutWith(['' => CapabilitySet::permissive()]);
     $checkoutSetup['cartRules']->shouldReceive('getDropOffDelay')->andReturn(null)->byDefault();
     $checkoutSetup['cartRules']->shouldReceive('excludesParcelLockers')->once()->with([], null, 1)->andReturn(true);
-
-    $store = Mockery::mock(StoreInterface::class);
-    $store->shouldReceive('getCurrentCurrency->getCode')->andReturn('EUR');
-    $store->shouldReceive('getBaseUrl')->andReturn('https://shop.test/');
-    $storeManager = Mockery::mock(StoreManagerInterface::class);
-    $storeManager->shouldReceive('getStore')->andReturn($store);
-    setPrivateProperty($checkoutSetup['checkout'], 'storeManager', $storeManager);
+    giveCheckoutAStore($checkoutSetup['checkout']);
 
     expect($checkoutSetup['checkout']->getActiveCarriers())->toBe([])
         ->and(invokePrivateMethod($checkoutSetup['checkout'], 'getGeneralData')['excludeParcelLockers'])->toBeTrue();
+});
+
+it('asks the parcel locker rule with the first active carrier', function () {
+    // PostNL is contracted and every toggle is on, so its forced age check can exclude parcel lockers.
+    $checkoutSetup = createCheckoutWith(['' => CapabilitySet::fromApiResults([capabilityResult()])]);
+    $checkoutSetup['cartRules']->shouldReceive('getDropOffDelay')->andReturn(null)->byDefault();
+    $checkoutSetup['cartRules']->shouldReceive('excludesParcelLockers')->once()
+        ->with([], 'postnl', 1)->andReturn(true);
+    giveCheckoutAStore($checkoutSetup['checkout']);
+
+    expect($checkoutSetup['checkout']->getActiveCarriers())->toBe(['postnl'])
+        ->and(invokePrivateMethod($checkoutSetup['checkout'], 'getGeneralData')['excludeParcelLockers'])->toBeTrue();
+});
+
+it('never offers Monday delivery, also when a stored row switches it on', function () {
+    // The permissive config answers yes to delivery/monday_active as well.
+    $capabilities = [PackageType::PACKAGE_NAME => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['PACKAGE']])])];
+    $settings     = carrierSettingsFor('postnl', $capabilities, [], PackageType::PACKAGE_NAME);
+
+    expect($settings['allowMondayDelivery'])->toBeFalse()
+        ->and($settings)->not->toHaveKey('priceMondayDelivery');
 });
 
 it('leaves the decision to configuration when capabilities could not be reached', function () {

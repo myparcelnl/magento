@@ -10,6 +10,7 @@ use MyParcelNL\Magento\Block\System\Config\Form\DeliveryCostsMatrix;
 use MyParcelNL\Magento\Block\System\Config\Form\InsuranceAmount;
 use MyParcelNL\Magento\Block\System\Config\Form\SettingsButton;
 use MyParcelNL\Magento\Block\System\Config\Form\WeightTypeNote;
+use MyParcelNL\Magento\Model\Settings\InsuranceAmountSetting;
 use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
@@ -29,16 +30,14 @@ use MyParcelNL\Magento\Service\Config;
  * The field templates the settings form is built from. The option facts it reads are in
  * ShipmentOption::DEFINITIONS.
  *
- * Every label, tooltip and comment is an i18n msgid. Change one and six locales lose their
- * translation, so add the new string to i18n/ in the same change.
+ * Every label, tooltip and comment is an i18n msgid. Change one and every locale in i18n/ loses
+ * its translation, so add the new string to i18n/ in the same change.
  */
 final class Catalogue
 {
     public const FACT_PACKAGE_TYPE  = 'packageType:';
     public const FACT_DELIVERY_TYPE = 'deliveryType:';
     public const FACT_OPTION        = 'option:';
-
-    public const INSURANCE_ZONES = ['local', 'belgium', 'eu', 'row'];
 
     /** Each title, and the facts that bring it in. No facts means always. */
     private const TITLES = [
@@ -259,10 +258,10 @@ final class Catalogue
     private static function insuranceFields(string $path): array
     {
         $zones = [
-            'local'   => ['Insure orders up to', 'This setting applies to domestic shipments only'],
-            'belgium' => ['Insure orders up to (BE)', 'A custom be insurance price within a range of possibilities.'],
-            'eu'      => ['Insure orders up to (EU)', 'A custom eu insurance price within a range of possibilities.'],
-            'row'     => ['Insure orders up to (ROW)', 'A custom row insurance price within a range of possibilities.'],
+            InsuranceAmountSetting::LOCAL   => ['Insure orders up to', 'This setting applies to domestic shipments only'],
+            InsuranceAmountSetting::BELGIUM => ['Insure orders up to (BE)', 'A custom be insurance price within a range of possibilities.'],
+            InsuranceAmountSetting::EU      => ['Insure orders up to (EU)', 'A custom eu insurance price within a range of possibilities.'],
+            InsuranceAmountSetting::ROW     => ['Insure orders up to (ROW)', 'A custom row insurance price within a range of possibilities.'],
         ];
 
         $fields = [
@@ -271,9 +270,8 @@ final class Catalogue
                 ->withValidate(self::PRICE_VALIDATE),
         ];
 
-        foreach (self::INSURANCE_ZONES as $zone) {
-            [$label, $tooltip] = $zones[$zone];
-            $fields[]          = Field::text("{$path}insurance_{$zone}_amount", $label)
+        foreach ($zones as $amountField => [$label, $tooltip]) {
+            $fields[] = Field::text($path . $amountField, $label)
                 ->withTooltip($tooltip)
                 ->withFrontendModel(InsuranceAmount::class);
         }
@@ -310,7 +308,7 @@ final class Catalogue
         ];
 
         foreach ($shape->mailboxOptions() as $option) {
-            array_push($fields, ...self::toggleWithFee($path, $active, $option, self::labelFor($option), true));
+            array_push($fields, ...self::toggleWithFee($path, $active, $option, self::labelFor($option)));
         }
 
         // An account flag, not a capability: see InternationalMailbox.
@@ -336,12 +334,12 @@ final class Catalogue
         ]);
     }
 
-    private static function timedDeliveryGroup(string $path, string $id, string $label): Group
+    private static function timedDeliveryGroup(string $path, string $deliveryType, string $label): Group
     {
         $active = Field::select($path . 'active', "$label active", Yesno::class)
-            ->withTooltip("If age check is active then the $id delivery is not possible");
+            ->withTooltip("If age check is active then the $deliveryType delivery is not possible");
 
-        return new Group($id, $label, [
+        return new Group($deliveryType, $label, [
             $active,
             Field::text($path . 'fee', "$label fee")
                 ->withTooltip(self::FEE_TOOLTIP)
@@ -367,12 +365,12 @@ final class Catalogue
         $path   = Config::XML_PATH_GENERAL . 'delivery_titles/';
         $fields = [];
 
-        foreach (self::TITLES as $id => [$label, $tooltip, $bringsIn]) {
+        foreach (self::TITLES as $titleKey => [$label, $tooltip, $bringsIn]) {
             if (null !== $facts && [] !== $bringsIn && [] === array_intersect($bringsIn, $facts)) {
                 continue;
             }
 
-            $field    = Field::text($path . $id, $label);
+            $field    = Field::text($path . $titleKey, $label);
             $fields[] = null === $tooltip ? $field : $field->withTooltip($tooltip);
         }
 

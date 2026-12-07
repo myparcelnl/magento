@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
-namespace MyParcelNL\Magento\Model\Settings\Blueprint;
+namespace MyParcelNL\Magento\Service\Settings;
 
+use MyParcelNL\Magento\Model\Settings\Blueprint\Blueprint;
+use MyParcelNL\Magento\Model\Settings\Blueprint\Generator;
 use MyParcelNL\Magento\Service\AccountSettings\ContractDefinitions;
-use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\AccountSettings\MailboxInternational;
+use MyParcelNL\Magento\Service\Config;
 
 /**
  * The settings form for one admin scope, built from the account whose api key that scope holds.
@@ -46,7 +48,7 @@ class ScopeBlueprints
 
             // Without a contract there is no carrier section to put the field in, so no row to read.
             if (! $capabilities->isPermissive()) {
-                $apiKey        = trim((string) $this->config->getScopedConfig(Config::XML_PATH_API_KEY, $scopeName, $scopeId));
+                $apiKey        = (string) $this->config->getScopedConfig(Config::XML_PATH_API_KEY, $scopeName, $scopeId);
                 $international = $this->mailboxInternational->carriersFor($apiKey);
             }
 

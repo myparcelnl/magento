@@ -9,7 +9,7 @@ namespace MyParcelNL\Magento\Model\Settings\Blueprint;
  */
 final class Group
 {
-    private string $id;
+    private string $groupId;
 
     private string $label;
 
@@ -19,9 +19,9 @@ final class Group
     private array $fields;
 
     /** @param Field[] $fields */
-    public function __construct(string $id, string $label, array $fields, ?string $comment = null)
+    public function __construct(string $groupId, string $label, array $fields, ?string $comment = null)
     {
-        $this->id      = $id;
+        $this->groupId = $groupId;
         $this->label   = $label;
         $this->fields  = array_values($fields);
         $this->comment = $comment;
@@ -36,7 +36,7 @@ final class Group
     /** A copy without the fields the form hides at this scope. */
     public function shownAt(string $scopeName): self
     {
-        return new self($this->id, $this->label, array_filter($this->fields, static function (Field $field) use ($scopeName): bool {
+        return new self($this->groupId, $this->label, array_filter($this->fields, static function (Field $field) use ($scopeName): bool {
             return $field->isShownAt($scopeName);
         }), $this->comment);
     }
@@ -49,7 +49,7 @@ final class Group
     public function toArray(): array
     {
         return [
-            'id'            => $this->id,
+            'id'            => $this->groupId,
             'label'         => $this->label,
             'comment'       => $this->comment,
             'showInDefault' => true,

@@ -20,13 +20,12 @@ clients, no new carriers or options. The pin is now `11.0.0-beta.36`, and the vo
 delivery types and option names are gone. Beta.36 adds `Services\Mapping\ApiMapperService`, which
 maps these names to ids and to v2 names; INT-1563 replaces the module maps with it.
 
-**Carriers are the exception.** `MyParcelNL\Sdk\Model\Carrier\` survived beta.22, so
-`Model\Shipment\Carrier` takes each name from the SDK class that owns it
-(`CarrierPostNL::NAME`) and its label from `CarrierFactory`, rather than repeating either. The
-module keeps no carrier list: a module name derives from the v2 name, and `Carrier::toV2Name()` and
-`Carrier::idFor()` read the way back from `ApiMapperService::forCarrier()`. A carrier the SDK knows
-is exportable, and an account's real set comes from capabilities. What stays the module's own,
-until PR 6 of INT-1289, is `LOCAL_COUNTRY_MAP`, the one carrier whose local country is not NL.
+**Carriers are the exception.** The module keeps no carrier list. A module name derives from the
+carrier's v2 name, `Carrier::toV2Name()` and `Carrier::idFor()` read the way back from
+`ApiMapperService::forCarrier()`, and the label comes from the SDK's `CarrierFactory`. A carrier the
+SDK knows is exportable, and an account's real set comes from capabilities. What stays the module's
+own is `LOCAL_COUNTRY_MAP`, the one carrier whose local country is not NL, until the local country
+comes from the account.
 
 These features went with the deleted stack and are module code now:
 
@@ -117,8 +116,9 @@ One map per kind, on the facade that owns the names: `PackageType::V2_NAMES_MAP`
 `DeliveryType::V2_NAMES_MAP`. `Carrier` has no map and reads the SDK's carrier table instead, and
 shipment option names come from the SDK's `ShipmentOptionMapper`. Each has a `toV2*()` and a
 `fromV2*()`. **`PackageType::fromV2Name()` and `DeliveryType::fromV2Name()` return null for a value
-the module does not know, and the caller leaves it out** rather than substituting one. `Carrier` and
-`ShipmentOption` derive a name for every value (INT-1289). `CapabilitySet::unknownValues()` reports
+the module does not know, and the caller leaves it out** rather than substituting one.
+`Carrier::fromV2Name()` and `ShipmentOption` derive a name for every value; `Carrier::toV2Name()` and
+`Carrier::idFor()` return null for a carrier the SDK does not know. `CapabilitySet::unknownValues()` reports
 a carrier, package type or delivery type that the SDK's generated enums do not know, as a sign that
 the SDK needs an update.
 

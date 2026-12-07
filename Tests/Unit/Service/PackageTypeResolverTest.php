@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
+use MyParcelNL\Magento\Model\Settings\InternationalMailbox;
 use MyParcelNL\Magento\Model\Source\WeightType;
 use MyParcelNL\Magento\Service\Config;
-use MyParcelNL\Magento\Service\AccountSettings\MailboxInternational;
 use MyParcelNL\Magento\Service\PackageTypeResolver;
 
 /**
@@ -13,17 +13,16 @@ use MyParcelNL\Magento\Service\PackageTypeResolver;
  * resolver can answer case after case.
  *
  * @param array<string,mixed>|ArrayAccess $map
- * @param callable(): bool                $mailboxInternational answers MailboxInternational::isEnabledFor() for PostNL
+ * @param callable(): array               $generalSettings the account's general settings, read as the real reader reads them
  */
-function packageTypeResolverFor(array|ArrayAccess $map, array $rows, callable $mailboxInternational): PackageTypeResolver
+function packageTypeResolverFor(array|ArrayAccess $map, array $rows, callable $generalSettings): PackageTypeResolver
 {
     $config = configAnswering(static fn(string $path) => $map[$path] ?? null);
 
-    // The cases name PostNL's flag, so only PostNL answers yes.
     return createPackageTypeResolver(
         $config,
         $rows,
-        static fn(string $carrier, ?int $storeId): bool => 'postnl' === $carrier && $mailboxInternational()
+        static fn(string $carrier, ?int $storeId): bool => in_array($carrier, InternationalMailbox::carriersIn($generalSettings()), true)
     );
 }
 
@@ -54,7 +53,7 @@ it('decides the package type', function (array $case) {
     $resolver = packageTypeResolverFor(
         packageTypeConfigMap($case),
         packageTypeProductRows($case['items']),
-        static fn(): bool => (bool) ($case['account']['postnl_mailbox_international'] ?? false)
+        static fn(): array => $case['account']
     );
 
     expect(resolvePackageTypeCase($resolver, $case))->toBe($case['expected']);
@@ -77,7 +76,7 @@ it('decides every case on one shared resolver, in both orders, so no call leaves
     $resolver = packageTypeResolverFor(
         $map,
         $rows,
-        static fn(): bool => (bool) ($account['postnl_mailbox_international'] ?? false)
+        static fn(): array => $account->getArrayCopy()
     );
 
     foreach ([$cases, array_reverse($cases, true)] as $order) {
@@ -98,7 +97,7 @@ it('finds a cart within the mailbox maximum light enough, and one above it too h
     $resolver = packageTypeResolverFor(
         postnlMailboxConfig('1', '2000'),
         [],
-        static fn(): bool => false
+        static fn(): array => []
     );
 
     $range = new WeightRange(null, 2000);
@@ -111,7 +110,7 @@ it('lets the capability maximum lower the configured mailbox weight', function (
     $resolver = packageTypeResolverFor(
         postnlMailboxConfig('1', '2000'),
         [],
-        static fn(): bool => false
+        static fn(): array => []
     );
 
     $range = new WeightRange(null, 1500);
@@ -124,7 +123,7 @@ it('sets no mailbox limit without a capability maximum or a configured weight', 
     $resolver = packageTypeResolverFor(
         postnlMailboxConfig('1', ''),
         [],
-        static fn(): bool => false
+        static fn(): array => []
     );
 
     expect($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 50000.0)], 'postnl', WeightRange::unbounded(), 1))->toBeTrue();
@@ -134,7 +133,7 @@ it('finds a cart below the capability minimum too light for a mailbox', function
     $resolver = packageTypeResolverFor(
         postnlMailboxConfig('1', ''),
         [],
-        static fn(): bool => false
+        static fn(): array => []
     );
     $range    = new WeightRange(100, 2000);
 
@@ -146,7 +145,7 @@ it('counts the empty mailbox against the mailbox maximum, as the export does', f
     $resolver = packageTypeResolverFor(
         postnlMailboxConfig('1', '2000') + [Config::XML_PATH_GENERAL . 'empty_package_weight/mailbox' => '20'],
         [],
-        static fn(): bool => false
+        static fn(): array => []
     );
 
     expect($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 1980.0)], 'postnl', WeightRange::unbounded(), 1))->toBeTrue()
@@ -157,7 +156,7 @@ it('finds no cart light enough for a mailbox group that is switched off, not eve
     $resolver = packageTypeResolverFor(
         postnlMailboxConfig('0', '2000'),
         [],
-        static fn(): bool => false
+        static fn(): array => []
     );
 
     expect($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 0.0)], 'postnl', new WeightRange(null, 2000), 1))->toBeFalse();

@@ -101,7 +101,7 @@ it('allows parcel lockers when nothing excludes them', function () {
     expect($rules->excludesParcelLockers([quoteItemFor(1)], 'postnl'))->toBeFalse();
 });
 
-it('skips the age check rule when there is no carrier to read it from', function () {
+it('does not exclude parcel lockers for a carrier age check when there is no carrier', function () {
     // The checkout passes null with no active carrier: only the general and product rules apply.
     $rules = createCartShippingRules([CART_RULES_LOCKERS_PATH => '0', CART_RULES_AGE_CHECK_PATH => '1'], [1 => []]);
 

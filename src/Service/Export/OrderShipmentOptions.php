@@ -87,14 +87,14 @@ class OrderShipmentOptions
     /** @throws RuntimeException on a carrier the SDK does not know */
     public function carrierId(): int
     {
-        $carrier = $this->carrierName();
-        $id      = null === $carrier ? null : Carrier::idFor($carrier);
+        $carrier   = $this->carrierName();
+        $carrierId = null === $carrier ? null : Carrier::idFor($carrier);
 
-        if (null === $id) {
+        if (null === $carrierId) {
             throw new RuntimeException((string) __('carrier "%1" is not one the SDK knows', (string) $carrier));
         }
 
-        return $id;
+        return $carrierId;
     }
 
     public function resolved(): ResolvedOptions

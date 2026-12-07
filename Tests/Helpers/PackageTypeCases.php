@@ -358,7 +358,7 @@ function packageTypeCases(): array
             'expected' => PackageType::PACKAGE_NAME,
         ]),
 
-        'another carrier abroad never gets a mailbox' => $case([
+        'a carrier abroad gets no mailbox on the flag of another carrier' => $case([
             'items'    => [$item(1.0, 1.0, ['fit_in_mailbox' => '1'])],
             'country'  => 'DE',
             'carrier'  => 'dpd',
@@ -366,6 +366,16 @@ function packageTypeCases(): array
             'allowed'  => $mailboxOnly,
             'account'  => ['postnl_mailbox_international' => true],
             'expected' => PackageType::PACKAGE_NAME,
+        ]),
+
+        'another carrier abroad may use a mailbox when its own flag is on' => $case([
+            'items'    => [$item(1.0, 1.0, ['fit_in_mailbox' => '1'])],
+            'country'  => 'DE',
+            'carrier'  => 'dpd',
+            'groups'   => ['mailbox' => ['active' => '1', 'international_active' => '1', 'weight' => '2000']],
+            'allowed'  => $mailboxOnly,
+            'account'  => ['dpd_mailbox_international' => true],
+            'expected' => PackageType::MAILBOX_NAME,
         ]),
 
         'a mailbox off at home is off abroad, whatever the international toggle says' => $case([
