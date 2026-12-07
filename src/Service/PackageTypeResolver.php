@@ -50,20 +50,16 @@ class PackageTypeResolver
      */
     public function getCandidates(array $allowed, string $carrierPath, string $country, ?int $storeId): PackageTypeCandidates
     {
-        $mailboxToggles = CountryCodes::CC_NL === $country
-            ? ['mailbox/active']
-            : ['mailbox/active', 'mailbox/international_active'];
-
-        /** @var array<string, string[]> $toggles package type name => config keys that must all be on */
-        $toggles = [
-            PackageType::DIGITAL_STAMP_NAME => ['digital_stamp/active'],
-            PackageType::MAILBOX_NAME       => $mailboxToggles,
-            PackageType::PACKAGE_SMALL_NAME => ['package_small/active'],
-        ];
-
         $candidates = PackageTypeCandidates::createEmpty();
 
-        foreach ($toggles as $packageTypeName => $keys) {
+        foreach (PackageTypeCandidates::ALL as $packageTypeName) {
+            // Each package type has a config group of the same name.
+            $keys = ["{$packageTypeName}/active"];
+
+            if (PackageType::MAILBOX_NAME === $packageTypeName && CountryCodes::CC_NL !== $country) {
+                $keys[] = 'mailbox/international_active';
+            }
+
             if (($allowed[$packageTypeName] ?? false) && $this->areAllOn($carrierPath, $keys, $storeId)) {
                 $candidates = $candidates->extendWith($packageTypeName);
             }
