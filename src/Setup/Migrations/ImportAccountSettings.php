@@ -17,8 +17,7 @@ use Throwable;
  * that older stored rows do not have.
  *
  * A failure is logged per key and never stops the upgrade: that row stays as it was until the next
- * import. A key that only app/etc/env.php holds has no row here, so the next config save imports it.
- * Gets the importer as a proxy (etc/di.xml), because its graph reaches the admin session.
+ * import. Gets the importer as a proxy (etc/di.xml), because its graph reaches the admin session.
  */
 class ImportAccountSettings
 {
