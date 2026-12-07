@@ -176,7 +176,7 @@ class PackageTypeResolver
         return $maxMailboxWeight > 0.0 && $weight <= $maxMailboxWeight && $this->isNotBelowMinimum($weight, $range);
     }
 
-    /** @param float $weight in the merchant's own unit */
+    /** @param float $weight in the weight type */
     private function isNotBelowMinimum(float $weight, WeightRange $range): bool
     {
         $minGrams = $range->getMinGrams();
@@ -229,10 +229,10 @@ class PackageTypeResolver
     }
 
     /**
-     * Get the maximum in the merchant's own unit: the configured weight can lower the capability
+     * Get the maximum in the weight type: the configured weight can lower the capability
      * maximum, never raise it. INF when neither sets a limit.
      *
-     * @param mixed $configured the group's `weight` value, in the merchant's own unit
+     * @param mixed $configured the group's `weight` value, in the weight type
      */
     private function getConfiguredWeight($configured, ?int $capabilityMaxGrams): float
     {

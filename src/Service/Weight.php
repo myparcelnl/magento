@@ -35,7 +35,7 @@ class Weight
         return (int) $weight ?: self::DEFAULT_WEIGHT;
     }
 
-    /** Convert grams to the merchant's own unit. */
+    /** Convert grams to the configured weight type (grams or kilos). */
     public function convertFromGrams(int $grams): float
     {
         return $this->isKiloWeightType() ? $grams / 1000.0 : (float) $grams;
@@ -48,7 +48,7 @@ class Weight
     }
 
     /**
-     * Get the weight of the items in the merchant's own unit. Skips items with qty < 1 or no weight.
+     * Get the weight of the items in the configured weight type (grams or kilos). Skips items with qty < 1 or no weight.
      *
      * @param \Magento\Quote\Model\Quote\Item[] $items
      */
