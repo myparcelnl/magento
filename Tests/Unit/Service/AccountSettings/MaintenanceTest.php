@@ -110,6 +110,18 @@ it('keeps a row whose api key exists only in env.php and has no config row', fun
     expect(array_column($harness->rows, 'path'))->toContain(settingsPathFor($apiKey));
 });
 
+it('keeps the row of a key stored with spaces, which the importer fingerprints as stored', function () {
+    $harness = new MyParcelTokenLifecycleHarness();
+    $apiKey  = ' padded-key ';
+
+    $harness->save(Config::XML_PATH_API_KEY, $apiKey, 'default', 0);
+    $harness->save(settingsPathFor($apiKey), '{"shop":4}', 'default', 0);
+
+    accountSettingsMaintenance($harness, ['default' => $apiKey])->reconcile();
+
+    expect(array_column($harness->rows, 'path'))->toContain(settingsPathFor($apiKey));
+});
+
 it('deletes a row whose api key is not configured anywhere', function () {
     $harness = new MyParcelTokenLifecycleHarness();
     $live    = 'still-configured';
