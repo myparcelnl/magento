@@ -10,6 +10,7 @@ use Magento\Quote\Model\Quote;
 use Magento\Store\Model\StoreManagerInterface;
 use MyParcelNL\Magento\Model\Carrier\Carrier;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
+use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
@@ -271,7 +272,7 @@ class Checkout
                 $allowDeliveryOptions = $this->packageTypeResolver->fitsMailboxWeight(
                     $items,
                     $carrierPath,
-                    $capabilities->maxWeightInGramsFor($carrierName, PackageType::MAILBOX_NAME),
+                    $capabilities->weightRangeFor($carrierName, PackageType::MAILBOX_NAME),
                     $this->storeId
                 );
             }
@@ -479,20 +480,20 @@ class Checkout
         $products    = $this->quote->getAllItems();
         $forced      = $this->cartRules->getForcedOptions($products, $carrierPath, $this->storeId);
         $allowed     = [];
-        $maxWeights  = [];
+        $weightRanges = [];
 
         foreach (PackageTypeCandidates::ALL as $packageTypeName) {
             $allowed[$packageTypeName] = $this->isPackageTypeCandidate($capabilities, $carrierName, $country, $packageTypeName, $forced);
 
-            // The weight maximum needs the answer per package type. Permissive means unreachable: do not ask again.
-            $maxWeights[$packageTypeName] = $allowed[$packageTypeName] && ! $capabilities->isPermissive()
-                ? $this->getCapabilities($country, $packageTypeName)->maxWeightInGramsFor($carrierName, $packageTypeName)
-                : null;
+            // The weight range needs the answer per package type. Permissive means unreachable: do not ask again.
+            $weightRanges[$packageTypeName] = $allowed[$packageTypeName] && ! $capabilities->isPermissive()
+                ? $this->getCapabilities($country, $packageTypeName)->weightRangeFor($carrierName, $packageTypeName)
+                : WeightRange::unbounded();
         }
 
         $candidates = $this->packageTypeResolver->getCandidates($allowed, $carrierPath, $country, $this->storeId);
 
-        return $this->packageTypeResolver->resolve($products, $carrierName, $country, $candidates, $maxWeights, $this->storeId);
+        return $this->packageTypeResolver->resolve($products, $carrierName, $country, $candidates, $weightRanges, $this->storeId);
     }
 
     /**
