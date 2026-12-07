@@ -514,6 +514,7 @@ Drop off at a postal point,Nadanie w punkcie pocztowym
 "Automate 'Additional insurance'","Automatyzuj 'Dodatkowe ubezpieczenie'"
 "Automate 'Drop off at a postal point'","Automatyzuj 'Nadanie w punkcie pocztowym'"
 "Automate 'No tracking'","Automatyzuj 'Bez śledzenia'"
+"Automate 'Saturday delivery'","Automatyzuj 'Dostawa w sobotę'"
 "This carrier needs a module update before orders can ship with it.","Ten przewoźnik wymaga aktualizacji modułu, zanim będzie można wysyłać nim przesyłki."
 "MyParcel could not read the carriers of this account, so no carrier is shown. Check the API key.","MyParcel nie mógł odczytać przewoźników tego konta, dlatego nie jest wyświetlany żaden przewoźnik. Sprawdź API key."
 "%1 needs a module update before orders can ship with it","%1 wymaga aktualizacji modułu, zanim będzie można wysyłać nim przesyłki"
