@@ -97,7 +97,6 @@
             <mailbox>
                 <active>0</active>
                 <other_options>1</other_options>
-                <weight>2000</weight>
                 <fee>3.50</fee>
             </mailbox>
             <morning>
@@ -145,7 +144,6 @@
             <mailbox>
                 <active>0</active>
                 <other_options>1</other_options>
-                <weight>2000</weight>
                 <fee>3.50</fee>
             </mailbox>
             <pickup>
@@ -244,7 +242,6 @@
             <mailbox>
                 <active>0</active>
                 <other_options>1</other_options>
-                <weight>2000</weight>
                 <fee>3.50</fee>
             </mailbox>
         </myparcelnl_magento_dpd_settings>

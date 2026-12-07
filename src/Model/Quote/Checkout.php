@@ -268,7 +268,12 @@ class Checkout
                                      && ($allowPickup || $allowStandardDelivery || $allowMorningDelivery || $allowEveningDelivery);
 
             if ($allowDeliveryOptions && $packageType === PackageType::MAILBOX_NAME) {
-                $allowDeliveryOptions = $this->packageTypeResolver->fitsMailboxWeight($items, $carrierPath, $this->storeId);
+                $allowDeliveryOptions = $this->packageTypeResolver->fitsMailboxWeight(
+                    $items,
+                    $carrierPath,
+                    $capabilities->maxWeightInGramsFor($carrierName, PackageType::MAILBOX_NAME),
+                    $this->storeId
+                );
             }
 
             $myParcelConfig['carrierSettings'][$carrierName] = [
@@ -474,14 +479,20 @@ class Checkout
         $products    = $this->quote->getAllItems();
         $forced      = $this->cartRules->getForcedOptions($products, $carrierPath, $this->storeId);
         $allowed     = [];
+        $maxWeights  = [];
 
         foreach (PackageTypeCandidates::ALL as $packageTypeName) {
             $allowed[$packageTypeName] = $this->isPackageTypeCandidate($capabilities, $carrierName, $country, $packageTypeName, $forced);
+
+            // The weight maximum needs the answer per package type. Permissive means unreachable: do not ask again.
+            $maxWeights[$packageTypeName] = $allowed[$packageTypeName] && ! $capabilities->isPermissive()
+                ? $this->getCapabilities($country, $packageTypeName)->maxWeightInGramsFor($carrierName, $packageTypeName)
+                : null;
         }
 
         $candidates = $this->packageTypeResolver->getCandidates($allowed, $carrierPath, $country, $this->storeId);
 
-        return $this->packageTypeResolver->resolve($products, $carrierName, $country, $candidates, $this->storeId);
+        return $this->packageTypeResolver->resolve($products, $carrierName, $country, $candidates, $maxWeights, $this->storeId);
     }
 
     /**

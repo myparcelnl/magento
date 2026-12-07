@@ -1311,7 +1311,7 @@
               "showInDefault": true,
               "showInWebsite": true,
               "showInStore": true,
-              "tooltip": "Automatically select package type 'Small Package' for orders under 2000 grams. Package type will be 'Small Package' when a product has setting 'Fit in mailbox' set to 0 and the weight is under 2000 grams.",
+              "tooltip": "Automatically select package type 'Small Package' for orders up to the maximum weight: the weight below, or the carrier's maximum when that is empty. Package type will be 'Small Package' when a product has setting 'Fit in mailbox' set to 0 and the order is not heavier than that maximum.",
               "source_model": "Magento\\Config\\Model\\Config\\Source\\Yesno"
             },
             {

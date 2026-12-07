@@ -33,12 +33,14 @@ function createCheckoutWith(array $capabilities, string $country = 'NL', array $
 {
     $calls = new class {
         public ?PackageTypeCandidates $candidates = null;
+        public ?array $maxWeights = null;
     };
 
     $packageTypeResolver = packageTypeResolverMock();
     $packageTypeResolver->shouldReceive('resolve')->andReturnUsing(
-        static function (array $items, string $carrierName, string $country, PackageTypeCandidates $candidates) use ($calls): string {
+        static function (array $items, string $carrierName, string $country, PackageTypeCandidates $candidates, array $maxWeights) use ($calls): string {
             $calls->candidates = $candidates;
+            $calls->maxWeights = $maxWeights;
 
             return PackageType::PACKAGE_NAME;
         }
@@ -47,6 +49,13 @@ function createCheckoutWith(array $capabilities, string $country = 'NL', array $
     $cartRules = cartShippingRulesMock($forced);
 
     $config = createPermissiveConfig();
+
+    // checkPackageType() asks each allowed package type for its weight maximum; a test that seeds
+    // no answer for one gets the agnostic answer, which carries no maximum. Never for a permissive
+    // answer: those tests prove that no narrowed question is asked.
+    if (isset($capabilities['']) && ! $capabilities['']->isPermissive()) {
+        $capabilities += array_fill_keys(PackageTypeCandidates::ALL, $capabilities['']);
+    }
 
     $quote = Mockery::mock(Quote::class);
     $quote->shouldReceive('getAllItems')->andReturn([])->byDefault();
@@ -98,13 +107,30 @@ it('leaves the decision to configuration when capabilities could not be reached'
         ->and(candidateWasOffered($checkoutSetup['calls'], PackageType::PACKAGE_SMALL_NAME))->toBeTrue();
 });
 
-it('asks only the package-type-agnostic question when the order forces nothing', function () {
-    // Seeding only the agnostic request proves nothing else is consulted: a narrowed lookup would
-    // reach the provider, which refuses every call here, and fail. That is the ordinary order, and it
-    // is what keeps the extra calls off the common path.
-    $checkoutSetup = createCheckoutWith(['' => CapabilitySet::fromApiResults([capabilityResult()])]);
+it('hands the resolver the weight maximum of each allowed package type, from the answer per package type', function () {
+    $maxWeight = static fn(int $grams): array => [
+        'physicalProperties' => ['weight' => ['max' => ['value' => $grams, 'unit' => 'g']]],
+    ];
 
-    expect($checkoutSetup['checkout']->checkPackageType(Carrier::POSTNL, 'NL'))->toBe(PackageType::PACKAGE_NAME);
+    $checkoutSetup = createCheckoutWith([
+        ''              => CapabilitySet::fromApiResults([
+            capabilityResult(['packageTypes' => ['PACKAGE', 'MAILBOX', 'SMALL_PACKAGE']]),
+        ]),
+        'mailbox'       => CapabilitySet::fromApiResults([
+            capabilityResult(['packageTypes' => ['MAILBOX']] + $maxWeight(2000)),
+        ]),
+        'package_small' => CapabilitySet::fromApiResults([
+            capabilityResult(['packageTypes' => ['SMALL_PACKAGE']]),
+        ]),
+    ]);
+
+    $checkoutSetup['checkout']->checkPackageType(Carrier::POSTNL, 'NL');
+
+    expect($checkoutSetup['calls']->maxWeights)->toBe([
+        PackageType::DIGITAL_STAMP_NAME => null,
+        PackageType::MAILBOX_NAME       => 2000,
+        PackageType::PACKAGE_SMALL_NAME => null,
+    ]);
 });
 
 it('answers per carrier, not once for the store', function () {

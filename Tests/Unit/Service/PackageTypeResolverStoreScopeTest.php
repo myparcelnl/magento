@@ -54,9 +54,9 @@ it('reads the mailbox group per store, and keeps no maximum from the store befor
     ]);
     $cart     = [quoteItemFor(1, 1.0, 1000.0)];
 
-    expect($resolver->fitsMailboxWeight($cart, Config::XML_PATH_POSTNL_SETTINGS, 2))->toBeTrue()
-        ->and($resolver->fitsMailboxWeight($cart, Config::XML_PATH_POSTNL_SETTINGS, 1))->toBeFalse()
-        ->and($resolver->fitsMailboxWeight($cart, Config::XML_PATH_POSTNL_SETTINGS, 2))->toBeTrue();
+    expect($resolver->fitsMailboxWeight($cart, Config::XML_PATH_POSTNL_SETTINGS, 2000, 2))->toBeTrue()
+        ->and($resolver->fitsMailboxWeight($cart, Config::XML_PATH_POSTNL_SETTINGS, 2000, 1))->toBeFalse()
+        ->and($resolver->fitsMailboxWeight($cart, Config::XML_PATH_POSTNL_SETTINGS, 2000, 2))->toBeTrue();
 });
 
 it('reads the package small maximum of the store it is asked about', function () {
@@ -67,14 +67,14 @@ it('reads the package small maximum of the store it is asked about', function ()
     $candidates = PackageTypeCandidates::createEmpty()->extendWith(PackageType::PACKAGE_SMALL_NAME);
     $cart       = [quoteItemFor(1, 1.0, 700.0)];
 
-    expect($resolver->resolve($cart, Carrier::POSTNL, 'NL', $candidates, 2))->toBe(PackageType::PACKAGE_SMALL_NAME)
-        ->and($resolver->resolve($cart, Carrier::POSTNL, 'NL', $candidates, 1))->toBe(PackageType::PACKAGE_NAME);
+    expect($resolver->resolve($cart, Carrier::POSTNL, 'NL', $candidates, [], 2))->toBe(PackageType::PACKAGE_SMALL_NAME)
+        ->and($resolver->resolve($cart, Carrier::POSTNL, 'NL', $candidates, [], 1))->toBe(PackageType::PACKAGE_NAME);
 });
 
 it('passes null through when no store was named, so Magento resolves the store', function () {
     $resolver = createScopedResolver(['' => ['mailbox' => ['active' => '1', 'weight' => '1500']]]);
 
-    expect($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 1000.0)], Config::XML_PATH_POSTNL_SETTINGS, null))->toBeTrue();
+    expect($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 1000.0)], Config::XML_PATH_POSTNL_SETTINGS, 2000, null))->toBeTrue();
 });
 
 it('asks the PostNL account of the store it is asked about for a mailbox abroad', function () {
@@ -83,6 +83,6 @@ it('asks the PostNL account of the store it is asked about for a mailbox abroad'
     $candidates = PackageTypeCandidates::createEmpty()->extendWith(PackageType::MAILBOX_NAME);
     $cart       = [quoteItemFor(1, 1.0, 100.0)];
 
-    expect($resolver->resolve($cart, Carrier::POSTNL, 'DE', $candidates, 2))->toBe(PackageType::MAILBOX_NAME)
-        ->and($resolver->resolve($cart, Carrier::POSTNL, 'DE', $candidates, 1))->toBe(PackageType::PACKAGE_NAME);
+    expect($resolver->resolve($cart, Carrier::POSTNL, 'DE', $candidates, [], 2))->toBe(PackageType::MAILBOX_NAME)
+        ->and($resolver->resolve($cart, Carrier::POSTNL, 'DE', $candidates, [], 1))->toBe(PackageType::PACKAGE_NAME);
 });

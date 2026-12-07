@@ -19,10 +19,6 @@ use MyParcelNL\Sdk\Services\CountryCodes;
  */
 class PackageTypeResolver
 {
-    private const DEFAULT_MAXIMUM_MAILBOX_WEIGHT       = 2000;
-    private const MAXIMUM_DIGITAL_STAMP_WEIGHT         = 2000;
-    private const DEFAULT_MAXIMUM_PACKAGE_SMALL_WEIGHT = 2000;
-
     /** Below this a configured kilo weight counts as unset. */
     private const KILO_EPSILON = 0.00001;
 
@@ -80,18 +76,21 @@ class PackageTypeResolver
      * not read the digital stamp and package small toggles again.
      *
      * @param \Magento\Quote\Model\Quote\Item[] $items
+     * @param array<string,int|null>            $maxWeights package type name => capability maximum in
+     *                                                      grams; null or absent sets no limit
      */
     public function resolve(
         array                 $items,
         string                $carrierName,
         string                $country,
         PackageTypeCandidates $candidates,
+        array                 $maxWeights,
         ?int                  $storeId
     ): string
     {
         $carrierPath = Config::CARRIERS_XML_PATH_MAP[$carrierName];
 
-        $maxMailboxWeight = $this->getMaxMailboxWeight($carrierPath, $storeId);
+        $maxMailboxWeight = $this->getMaxMailboxWeight($carrierPath, $maxWeights[PackageType::MAILBOX_NAME] ?? null, $storeId);
 
         $this->attributes->preloadItems($items);
 
@@ -120,7 +119,8 @@ class PackageTypeResolver
                 continue;
             }
 
-            if (0 === $mailboxQty && 0.0 !== $itemWeight) {
+            // Without a maximum the weight takes no share of the mailbox.
+            if (0 === $mailboxQty && 0.0 !== $itemWeight && is_finite($maxMailboxWeight)) {
                 $mailboxQty = (int) ($maxMailboxWeight / $itemWeight);
             }
 
@@ -129,11 +129,13 @@ class PackageTypeResolver
             }
         }
 
+        $maxDigitalStampGrams = $maxWeights[PackageType::DIGITAL_STAMP_NAME] ?? null;
+
         // @TODO: let capabilities decide where a digital stamp may go, as they do for the other types.
         if ($digitalStamp
             && $candidates->has(PackageType::DIGITAL_STAMP_NAME)
             && CountryCodes::CC_NL === $country
-            && $this->weight->convertToGrams($weight) <= self::MAXIMUM_DIGITAL_STAMP_WEIGHT
+            && (null === $maxDigitalStampGrams || $this->weight->convertToGrams($weight) <= $maxDigitalStampGrams)
         ) {
             return PackageType::DIGITAL_STAMP_NAME;
         }
@@ -147,7 +149,7 @@ class PackageTypeResolver
         }
 
         if ($candidates->has(PackageType::PACKAGE_SMALL_NAME)
-            && $weight <= $this->getMaxPackageSmallWeight($carrierPath, $storeId)
+            && $weight <= $this->getMaxPackageSmallWeight($carrierPath, $maxWeights[PackageType::PACKAGE_SMALL_NAME] ?? null, $storeId)
         ) {
             return PackageType::PACKAGE_SMALL_NAME;
         }
@@ -160,16 +162,17 @@ class PackageTypeResolver
      * has no mailbox group, or has one that is switched off.
      *
      * @param \Magento\Quote\Model\Quote\Item[] $items
+     * @param int|null                          $capabilityMaxGrams null sets no limit
      */
-    public function fitsMailboxWeight(array $items, string $carrierPath, ?int $storeId): bool
+    public function fitsMailboxWeight(array $items, string $carrierPath, ?int $capabilityMaxGrams, ?int $storeId): bool
     {
-        $maxMailboxWeight = $this->getMaxMailboxWeight($carrierPath, $storeId);
+        $maxMailboxWeight = $this->getMaxMailboxWeight($carrierPath, $capabilityMaxGrams, $storeId);
 
         return $maxMailboxWeight > 0.0 && $this->weight->getItemsWeight($items) <= $maxMailboxWeight;
     }
 
     /** Zero when the carrier has no mailbox group, or has one that is switched off. */
-    private function getMaxMailboxWeight(string $carrierPath, ?int $storeId): float
+    private function getMaxMailboxWeight(string $carrierPath, ?int $capabilityMaxGrams, ?int $storeId): float
     {
         $settings = $this->getGroupIfActive("{$carrierPath}mailbox", $storeId);
 
@@ -177,15 +180,15 @@ class PackageTypeResolver
             return 0.0;
         }
 
-        return $this->getConfiguredWeight($settings['weight'] ?? '', self::DEFAULT_MAXIMUM_MAILBOX_WEIGHT);
+        return $this->getConfiguredWeight($settings['weight'] ?? '', $capabilityMaxGrams);
     }
 
     /** Get the package small maximum; getCandidates() already checked that the group is on. */
-    private function getMaxPackageSmallWeight(string $carrierPath, ?int $storeId): float
+    private function getMaxPackageSmallWeight(string $carrierPath, ?int $capabilityMaxGrams, ?int $storeId): float
     {
         $settings = (array) $this->config->getConfigValue("{$carrierPath}package_small", $storeId);
 
-        return $this->getConfiguredWeight($settings['weight'] ?? '', self::DEFAULT_MAXIMUM_PACKAGE_SMALL_WEIGHT);
+        return $this->getConfiguredWeight($settings['weight'] ?? '', $capabilityMaxGrams);
     }
 
     /** @param string[] $keys config keys below the carrier path */
@@ -212,16 +215,22 @@ class PackageTypeResolver
         return $settings;
     }
 
-    /** @param mixed $configured the group's `weight` value, in the merchant's own unit */
-    private function getConfiguredWeight($configured, int $default): float
+    /**
+     * Get the maximum in the merchant's own unit: the configured weight can lower the capability
+     * maximum, never raise it. INF when neither sets a limit.
+     *
+     * @param mixed $configured the group's `weight` value, in the merchant's own unit
+     */
+    private function getConfiguredWeight($configured, ?int $capabilityMaxGrams): float
     {
+        $limit  = null === $capabilityMaxGrams ? INF : $this->weight->convertFromGrams($capabilityMaxGrams);
         $weight = abs((float) str_replace(',', '.', (string) $configured));
 
-        if ($this->weight->isKiloWeightType()) {
-            return $weight < self::KILO_EPSILON ? $this->weight->convertFromGrams($default) : $weight;
+        if (! $this->weight->isKiloWeightType()) {
+            $weight = (float) (int) $weight;
         }
 
-        return (float) ((int) $weight ?: $default);
+        return $weight < self::KILO_EPSILON ? $limit : min($weight, $limit);
     }
 
     /** Abroad, the account setting decides, not capabilities: only a PostNL account has that setting. */

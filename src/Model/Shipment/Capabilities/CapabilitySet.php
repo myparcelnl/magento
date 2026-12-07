@@ -16,6 +16,7 @@ use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\RefCapabilitiesResponseCapabil
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\RefCapabilitiesSharedCarrierV2;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\RefShipmentPackageTypeV2;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\RefTypesDeliveryTypeV2;
+use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\RefTypesValueWithUnit;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\ObjectSerializer;
 use Throwable;
 
@@ -205,6 +206,26 @@ class CapabilitySet
     }
 
     /**
+     * Get the highest weight maximum in grams for this carrier and package type, or null when no result
+     * reports one (also when permissive): then the module sets no limit. Read it from an answer asked
+     * per package type; an answer without one merges the package types.
+     */
+    public function maxWeightInGramsFor(string $carrier, string $packageType): ?int
+    {
+        $max = null;
+
+        foreach ($this->matching($carrier, $packageType) as $result) {
+            $grams = self::maxWeightInGramsOf($result);
+
+            if (null !== $grams) {
+                $max = null === $max ? $grams : max($max, $grams);
+            }
+        }
+
+        return $max;
+    }
+
+    /**
      * Get every v2 value the SDK does not know, deduplicated by kind: a sign that the SDK needs an update.
      *
      * @return array<string,string[]>
@@ -263,6 +284,28 @@ class CapabilitySet
         $getter = $options::getters()[$property];
 
         return $options->$getter();
+    }
+
+    /** Null when the result reports no weight maximum, or one in a unit that is not a weight. */
+    private static function maxWeightInGramsOf(ModelInterface $result): ?int
+    {
+        // Contract definitions carry no physical properties.
+        $properties = $result instanceof RefCapabilitiesResponseCapabilityV2 ? $result->getPhysicalProperties() : null;
+        $weight     = null === $properties ? null : $properties->getWeight();
+        $max        = null === $weight ? null : $weight->getMax();
+
+        if (null === $max || null === $max->getValue()) {
+            return null;
+        }
+
+        switch ($max->getUnit()) {
+            case RefTypesValueWithUnit::UNIT_KG:
+                return (int) round($max->getValue() * 1000);
+            case RefTypesValueWithUnit::UNIT_G:
+                return (int) round($max->getValue());
+            default:
+                return null;
+        }
     }
 
     private static function carrierOf(ModelInterface $result): ?string
