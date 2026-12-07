@@ -90,7 +90,9 @@ class PackageTypeResolver
 
         $maxMailboxWeight = $this->getMaxMailboxWeight($carrierPath, $mailboxRange->getMaxGrams(), $storeId);
 
-        $this->attributes->preloadItems($items);
+        $productIds    = array_map(static fn($item): int => (int) $item->getProductId(), $items);
+        $digitalStamps = $this->attributes->getColumn($productIds, 'digital_stamp');
+        $mailboxQtys   = $this->attributes->getColumn($productIds, 'fit_in_mailbox');
 
         $weight       = $this->weight->getItemsWeight($items);
         $percentage   = 0.0;
@@ -99,18 +101,19 @@ class PackageTypeResolver
         foreach ($items as $item) {
             $itemQty    = (float) $item->getQty();
             $itemWeight = (float) $item->getWeight();
+            $productId  = (int) $item->getProductId();
 
             if ($itemQty < 1) {
                 continue;
             }
 
-            if ($digitalStamp && ! $this->attributes->getItemValue($item, 'digital_stamp')) {
+            if ($digitalStamp && ! (int) ($digitalStamps[$productId] ?? 0)) {
                 $digitalStamp = false;
             }
 
             // No row means 0, so the weight decides. A product gets the -1 default only when it is
             // saved in the admin.
-            $mailboxQty = $this->attributes->getItemValue($item, 'fit_in_mailbox') ?? 0;
+            $mailboxQty = (int) ($mailboxQtys[$productId] ?? 0);
 
             if (-1 === $mailboxQty) {
                 $percentage = 101;

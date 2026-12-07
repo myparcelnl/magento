@@ -58,16 +58,10 @@ class CartShippingRules
     public function excludesParcelLockers(array $items, string $carrierName, ?int $storeId = null): bool
     {
         try {
-            $this->attributes->preloadItems($items);
-
-            if ($this->config->getBoolConfig(Config::XML_PATH_GENERAL, 'shipping_methods/exclude_parcel_lockers', $storeId)) {
+            if ($this->config->getBoolConfig(Config::XML_PATH_GENERAL, 'shipping_methods/exclude_parcel_lockers', $storeId)
+                || $this->anyItemHas($items, 'exclude_parcel_lockers')
+            ) {
                 return true;
-            }
-
-            foreach ($items as $item) {
-                if ((bool) $this->attributes->getItemValue($item, 'exclude_parcel_lockers')) {
-                    return true;
-                }
             }
 
             return $this->forcesAgeCheck($items, $carrierName, $storeId);
@@ -87,15 +81,7 @@ class CartShippingRules
             return true;
         }
 
-        $this->attributes->preloadItems($items);
-
-        foreach ($items as $item) {
-            if ((bool) $this->attributes->getItemValue($item, 'priority_delivery')) {
-                return true;
-            }
-        }
-
-        return false;
+        return $this->anyItemHas($items, 'priority_delivery');
     }
 
     /**
@@ -105,15 +91,7 @@ class CartShippingRules
      */
     public function hidesDeliveryOptions(array $items): bool
     {
-        $this->attributes->preloadItems($items);
-
-        foreach ($items as $item) {
-            if ((bool) $this->attributes->getItemValue($item, 'disable_checkout')) {
-                return true;
-            }
-        }
-
-        return false;
+        return $this->anyItemHas($items, 'disable_checkout');
     }
 
     /**
@@ -123,19 +101,25 @@ class CartShippingRules
      */
     public function getDropOffDelay(array $items): ?int
     {
-        $this->attributes->preloadItems($items);
-
-        $highest = null;
-
-        foreach ($items as $item) {
-            $delay = $this->attributes->getItemValue($item, 'dropoff_delay');
-
-            if ($delay > $highest) {
-                $highest = $delay;
-            }
-        }
+        $delays  = array_map('intval', $this->attributes->getColumn($this->getProductIds($items), 'dropoff_delay'));
+        $highest = $delays ? max($delays) : 0;
 
         return $highest > 0 ? $highest : null;
+    }
+
+    /** @param \Magento\Quote\Model\Quote\Item[] $items */
+    private function anyItemHas(array $items, string $column): bool
+    {
+        return (bool) array_filter($this->attributes->getColumn($this->getProductIds($items), $column));
+    }
+
+    /**
+     * @param  \Magento\Quote\Model\Quote\Item[] $items
+     * @return int[]
+     */
+    private function getProductIds(array $items): array
+    {
+        return array_map(static fn($item): int => (int) $item->getProductId(), $items);
     }
 
     /**
