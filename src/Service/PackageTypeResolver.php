@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MyParcelNL\Magento\Service;
 
+use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
 use MyParcelNL\Magento\Service\AccountSettings\PostnlMailboxInternational;
@@ -76,21 +77,24 @@ class PackageTypeResolver
      * not read the digital stamp and package small toggles again.
      *
      * @param \Magento\Quote\Model\Quote\Item[] $items
-     * @param array<string,int|null>            $maxWeights package type name => capability maximum in
-     *                                                      grams; null or absent sets no limit
+     * @param array<string,WeightRange>         $weightRanges package type name => capability range;
+     *                                                        an absent type has no bounds
      */
     public function resolve(
         array                 $items,
         string                $carrierName,
         string                $country,
         PackageTypeCandidates $candidates,
-        array                 $maxWeights,
+        array                 $weightRanges,
         ?int                  $storeId
     ): string
     {
-        $carrierPath = Config::CARRIERS_XML_PATH_MAP[$carrierName];
+        $carrierPath       = Config::CARRIERS_XML_PATH_MAP[$carrierName];
+        $digitalStampRange = $weightRanges[PackageType::DIGITAL_STAMP_NAME] ?? WeightRange::unbounded();
+        $mailboxRange      = $weightRanges[PackageType::MAILBOX_NAME] ?? WeightRange::unbounded();
+        $packageSmallRange = $weightRanges[PackageType::PACKAGE_SMALL_NAME] ?? WeightRange::unbounded();
 
-        $maxMailboxWeight = $this->getMaxMailboxWeight($carrierPath, $maxWeights[PackageType::MAILBOX_NAME] ?? null, $storeId);
+        $maxMailboxWeight = $this->getMaxMailboxWeight($carrierPath, $mailboxRange->getMaxGrams(), $storeId);
 
         $this->attributes->preloadItems($items);
 
@@ -129,13 +133,14 @@ class PackageTypeResolver
             }
         }
 
-        $maxDigitalStampGrams = $maxWeights[PackageType::DIGITAL_STAMP_NAME] ?? null;
+        $maxDigitalStampGrams = $digitalStampRange->getMaxGrams();
 
         // @TODO: let capabilities decide where a digital stamp may go, as they do for the other types.
         if ($digitalStamp
             && $candidates->has(PackageType::DIGITAL_STAMP_NAME)
             && CountryCodes::CC_NL === $country
             && (null === $maxDigitalStampGrams || $this->weight->convertToGrams($weight) <= $maxDigitalStampGrams)
+            && $this->isNotBelowMinimum($weight, $digitalStampRange)
         ) {
             return PackageType::DIGITAL_STAMP_NAME;
         }
@@ -143,13 +148,15 @@ class PackageTypeResolver
         if ($this->isMailboxAllowedTo($country, $carrierName, $storeId)
             && $candidates->has(PackageType::MAILBOX_NAME)
             && $weight <= $maxMailboxWeight
+            && $this->isNotBelowMinimum($weight, $mailboxRange)
             && $percentage <= 100
         ) {
             return PackageType::MAILBOX_NAME;
         }
 
         if ($candidates->has(PackageType::PACKAGE_SMALL_NAME)
-            && $weight <= $this->getMaxPackageSmallWeight($carrierPath, $maxWeights[PackageType::PACKAGE_SMALL_NAME] ?? null, $storeId)
+            && $weight <= $this->getMaxPackageSmallWeight($carrierPath, $packageSmallRange->getMaxGrams(), $storeId)
+            && $this->isNotBelowMinimum($weight, $packageSmallRange)
         ) {
             return PackageType::PACKAGE_SMALL_NAME;
         }
@@ -158,17 +165,25 @@ class PackageTypeResolver
     }
 
     /**
-     * Check that the cart is not heavier than the carrier's mailbox maximum. False when the carrier
-     * has no mailbox group, or has one that is switched off.
+     * Check that the cart weight is within the carrier's mailbox range. False when the carrier has no
+     * mailbox group, or has one that is switched off.
      *
      * @param \Magento\Quote\Model\Quote\Item[] $items
-     * @param int|null                          $capabilityMaxGrams null sets no limit
      */
-    public function fitsMailboxWeight(array $items, string $carrierPath, ?int $capabilityMaxGrams, ?int $storeId): bool
+    public function fitsMailboxWeight(array $items, string $carrierPath, WeightRange $range, ?int $storeId): bool
     {
-        $maxMailboxWeight = $this->getMaxMailboxWeight($carrierPath, $capabilityMaxGrams, $storeId);
+        $maxMailboxWeight = $this->getMaxMailboxWeight($carrierPath, $range->getMaxGrams(), $storeId);
+        $weight           = $this->weight->getItemsWeight($items);
 
-        return $maxMailboxWeight > 0.0 && $this->weight->getItemsWeight($items) <= $maxMailboxWeight;
+        return $maxMailboxWeight > 0.0 && $weight <= $maxMailboxWeight && $this->isNotBelowMinimum($weight, $range);
+    }
+
+    /** @param float $weight in the merchant's own unit */
+    private function isNotBelowMinimum(float $weight, WeightRange $range): bool
+    {
+        $minGrams = $range->getMinGrams();
+
+        return null === $minGrams || $weight >= $this->weight->convertFromGrams($minGrams);
     }
 
     /** Zero when the carrier has no mailbox group, or has one that is switched off. */

@@ -101,17 +101,39 @@ it('reports the weight maximum in grams, taking the highest of the matching resu
         capabilityResult(['packageTypes' => ['DIGITAL_STAMP']]),
     ]);
 
-    expect($set->maxWeightInGramsFor(Carrier::POSTNL, PackageType::MAILBOX_NAME))->toBe(2000)
-        ->and($set->maxWeightInGramsFor(Carrier::POSTNL, PackageType::PACKAGE_NAME))->toBe(23500)
-        ->and($set->maxWeightInGramsFor(Carrier::POSTNL, PackageType::PACKAGE_SMALL_NAME))->toBeNull()
-        ->and($set->maxWeightInGramsFor(Carrier::POSTNL, PackageType::DIGITAL_STAMP_NAME))->toBeNull()
-        ->and($set->maxWeightInGramsFor(Carrier::DPD, PackageType::MAILBOX_NAME))->toBeNull();
+    $max = static fn(string $carrier, string $packageType): ?int => $set->weightRangeFor($carrier, $packageType)->getMaxGrams();
+
+    expect($max(Carrier::POSTNL, PackageType::MAILBOX_NAME))->toBe(2000)
+        ->and($max(Carrier::POSTNL, PackageType::PACKAGE_NAME))->toBe(23500)
+        ->and($max(Carrier::POSTNL, PackageType::PACKAGE_SMALL_NAME))->toBeNull()
+        ->and($max(Carrier::POSTNL, PackageType::DIGITAL_STAMP_NAME))->toBeNull()
+        ->and($max(Carrier::DPD, PackageType::MAILBOX_NAME))->toBeNull();
 });
 
-it('reports no weight maximum when permissive or from contract definitions', function () {
-    expect(CapabilitySet::permissive()->maxWeightInGramsFor(Carrier::POSTNL, PackageType::MAILBOX_NAME))->toBeNull()
-        ->and(CapabilitySet::fromContractDefinitionItems([contractDefinitionItem()])
-            ->maxWeightInGramsFor(Carrier::POSTNL, PackageType::MAILBOX_NAME))->toBeNull();
+it('reports the weight minimum in grams, each bound converted with its own unit', function () {
+    // Acceptance answers like this: the minimum in g, the maximum in kg.
+    $weight = static fn(array $min): array => [
+        'physicalProperties' => ['weight' => ['min' => $min, 'max' => ['value' => 2, 'unit' => 'kg']]],
+    ];
+
+    $set = CapabilitySet::fromApiResults([
+        capabilityResult(['packageTypes' => ['MAILBOX']] + $weight(['value' => 50, 'unit' => 'g'])),
+        capabilityResult(['packageTypes' => ['MAILBOX']] + $weight(['value' => 0.02, 'unit' => 'kg'])),
+    ]);
+
+    $range = $set->weightRangeFor(Carrier::POSTNL, PackageType::MAILBOX_NAME);
+
+    expect($range->getMinGrams())->toBe(20)
+        ->and($range->getMaxGrams())->toBe(2000);
+});
+
+it('reports no weight bounds when permissive or from contract definitions', function () {
+    $permissive = CapabilitySet::permissive()->weightRangeFor(Carrier::POSTNL, PackageType::MAILBOX_NAME);
+    $contract   = CapabilitySet::fromContractDefinitionItems([contractDefinitionItem()])
+        ->weightRangeFor(Carrier::POSTNL, PackageType::MAILBOX_NAME);
+
+    expect([$permissive->getMinGrams(), $permissive->getMaxGrams()])->toBe([null, null])
+        ->and([$contract->getMinGrams(), $contract->getMaxGrams()])->toBe([null, null]);
 });
 
 it('survives a result missing every key it reads', function () {

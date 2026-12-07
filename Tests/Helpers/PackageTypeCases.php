@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
 use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Source\WeightType;
@@ -24,6 +25,7 @@ use MyParcelNL\Magento\Service\Weight;
  *   weightType - myparcelnl_magento_general/print/weight_indication.
  *   allowed    - what capabilities plus the forced options allow, before config is consulted.
  *   maxWeights - the capability weight maximum in grams per package type; null sets no limit.
+ *   minWeights - the capability weight minimum in grams per package type; null sets no limit.
  *   account    - the account's general settings, for postnl mailbox international.
  *   expected   - the package type the resolver must answer.
  *
@@ -48,6 +50,7 @@ function packageTypeCases(): array
             'weightType' => WeightType::GRAM,
             'allowed'    => $all,
             'maxWeights' => ['digital_stamp' => 2000, 'mailbox' => 2000, 'package_small' => 2000],
+            'minWeights' => ['digital_stamp' => null, 'mailbox' => null, 'package_small' => null],
             'account'    => ['postnl_mailbox_international' => false],
             'expected'   => PackageType::PACKAGE_NAME,
         ], $overrides);
@@ -297,6 +300,36 @@ function packageTypeCases(): array
             'expected'   => PackageType::PACKAGE_NAME,
         ]),
 
+        'a cart below the capability minimum of the mailbox is not a mailbox' => $case([
+            'items'      => [$item(1.0, 50.0, ['fit_in_mailbox' => '1'])],
+            'allowed'    => $mailboxOnly,
+            'minWeights' => ['digital_stamp' => null, 'mailbox' => 100, 'package_small' => null],
+            'expected'   => PackageType::PACKAGE_NAME,
+        ]),
+
+        'a cart of exactly the capability minimum of the mailbox is a mailbox' => $case([
+            'items'      => [$item(1.0, 100.0, ['fit_in_mailbox' => '1'])],
+            'allowed'    => $mailboxOnly,
+            'minWeights' => ['digital_stamp' => null, 'mailbox' => 100, 'package_small' => null],
+            'expected'   => PackageType::MAILBOX_NAME,
+        ]),
+
+        'a cart below the capability minimum of package small is not a package small' => $case([
+            'items'      => [$item(1.0, 50.0)],
+            'allowed'    => $packageSmallOnly,
+            'minWeights' => ['digital_stamp' => null, 'mailbox' => null, 'package_small' => 100],
+            'expected'   => PackageType::PACKAGE_NAME,
+        ]),
+
+        'a kilo unit reads the capability minimum in kilos' => $case([
+            'items'      => [$item(1.0, 0.05, ['fit_in_mailbox' => '1'])],
+            'groups'     => ['mailbox' => ['active' => '1', 'weight' => '']],
+            'weightType' => WeightType::KILO,
+            'allowed'    => $mailboxOnly,
+            'minWeights' => ['digital_stamp' => null, 'mailbox' => 100, 'package_small' => null],
+            'expected'   => PackageType::PACKAGE_NAME,
+        ]),
+
         'postnl abroad may use a mailbox when the account allows it' => $case([
             'items'    => [$item(1.0, 1.0, ['fit_in_mailbox' => '1'])],
             'country'  => 'DE',
@@ -370,6 +403,12 @@ function packageTypeCases(): array
             'expected'   => PackageType::DIGITAL_STAMP_NAME,
         ]),
 
+        'a digital stamp cart below the capability minimum is not a digital stamp' => $case([
+            'items'      => [$item(1.0, 10.0, ['digital_stamp' => '1', 'fit_in_mailbox' => '-1'])],
+            'minWeights' => ['digital_stamp' => 20, 'mailbox' => null, 'package_small' => null],
+            'expected'   => PackageType::PACKAGE_SMALL_NAME,
+        ]),
+
         'an inactive digital stamp group takes digital stamp out of the candidates' => $case([
             'items'    => [$item(1.0, 0.0, ['digital_stamp' => '1', 'fit_in_mailbox' => '-1'])],
             'groups'   => ['digital_stamp' => ['active' => '0']],
@@ -411,17 +450,19 @@ function packageTypeAllowed(array $case): array
 }
 
 /**
- * A case's capability weight maximums, as PackageTypeResolver::resolve() takes them.
+ * A case's capability weight ranges, as PackageTypeResolver::resolve() takes them.
  *
- * @return array<string, int|null>
+ * @return array<string, WeightRange>
  */
-function packageTypeMaxWeights(array $case): array
+function packageTypeWeightRanges(array $case): array
 {
-    return [
-        PackageType::DIGITAL_STAMP_NAME => $case['maxWeights']['digital_stamp'],
-        PackageType::MAILBOX_NAME       => $case['maxWeights']['mailbox'],
-        PackageType::PACKAGE_SMALL_NAME => $case['maxWeights']['package_small'],
-    ];
+    $ranges = [];
+
+    foreach (['digital_stamp' => PackageType::DIGITAL_STAMP_NAME, 'mailbox' => PackageType::MAILBOX_NAME, 'package_small' => PackageType::PACKAGE_SMALL_NAME] as $key => $packageType) {
+        $ranges[$packageType] = new WeightRange($case['minWeights'][$key], $case['maxWeights'][$key]);
+    }
+
+    return $ranges;
 }
 
 /** The carrier's config path for a case's carrier name. */
