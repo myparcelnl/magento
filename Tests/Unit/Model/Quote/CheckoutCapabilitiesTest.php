@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Magento\Quote\Model\Quote;
 use MyParcelNL\Magento\Model\Quote\Checkout;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
+use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
 use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
@@ -33,14 +34,14 @@ function createCheckoutWith(array $capabilities, string $country = 'NL', array $
 {
     $calls = new class {
         public ?PackageTypeCandidates $candidates = null;
-        public ?array $maxWeights = null;
+        public ?array $weightRanges = null;
     };
 
     $packageTypeResolver = packageTypeResolverMock();
     $packageTypeResolver->shouldReceive('resolve')->andReturnUsing(
-        static function (array $items, string $carrierName, string $country, PackageTypeCandidates $candidates, array $maxWeights) use ($calls): string {
+        static function (array $items, string $carrierName, string $country, PackageTypeCandidates $candidates, array $weightRanges) use ($calls): string {
             $calls->candidates = $candidates;
-            $calls->maxWeights = $maxWeights;
+            $calls->weightRanges = $weightRanges;
 
             return PackageType::PACKAGE_NAME;
         }
@@ -107,9 +108,9 @@ it('leaves the decision to configuration when capabilities could not be reached'
         ->and(candidateWasOffered($checkoutSetup['calls'], PackageType::PACKAGE_SMALL_NAME))->toBeTrue();
 });
 
-it('hands the resolver the weight maximum of each allowed package type, from the answer per package type', function () {
+it('hands the resolver the weight range of each allowed package type, from the answer per package type', function () {
     $maxWeight = static fn(int $grams): array => [
-        'physicalProperties' => ['weight' => ['max' => ['value' => $grams, 'unit' => 'g']]],
+        'physicalProperties' => ['weight' => ['min' => ['value' => 0, 'unit' => 'g'], 'max' => ['value' => $grams, 'unit' => 'g']]],
     ];
 
     $checkoutSetup = createCheckoutWith([
@@ -126,10 +127,15 @@ it('hands the resolver the weight maximum of each allowed package type, from the
 
     $checkoutSetup['checkout']->checkPackageType(Carrier::POSTNL, 'NL');
 
-    expect($checkoutSetup['calls']->maxWeights)->toBe([
-        PackageType::DIGITAL_STAMP_NAME => null,
-        PackageType::MAILBOX_NAME       => 2000,
-        PackageType::PACKAGE_SMALL_NAME => null,
+    $bounds = array_map(
+        static fn(WeightRange $range): array => [$range->getMinGrams(), $range->getMaxGrams()],
+        $checkoutSetup['calls']->weightRanges
+    );
+
+    expect($bounds)->toBe([
+        PackageType::DIGITAL_STAMP_NAME => [null, null],
+        PackageType::MAILBOX_NAME       => [0, 2000],
+        PackageType::PACKAGE_SMALL_NAME => [null, null],
     ]);
 });
 
