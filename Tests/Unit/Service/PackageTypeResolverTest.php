@@ -29,6 +29,7 @@ function resolvePackageTypeCase(PackageTypeResolver $resolver, array $case, int 
         $case['carrier'],
         $case['country'],
         $resolver->getCandidates(packageTypeAllowed($case), $carrierPath, $case['country'], 1),
+        packageTypeMaxWeights($case),
         1
     );
 }
@@ -84,8 +85,19 @@ it('finds a cart within the mailbox maximum light enough, and one above it too h
         static fn(): bool => false
     );
 
-    expect($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 2000.0)], Config::XML_PATH_POSTNL_SETTINGS, 1))->toBeTrue()
-        ->and($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 2001.0)], Config::XML_PATH_POSTNL_SETTINGS, 1))->toBeFalse();
+    expect($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 2000.0)], Config::XML_PATH_POSTNL_SETTINGS, 2000, 1))->toBeTrue()
+        ->and($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 2001.0)], Config::XML_PATH_POSTNL_SETTINGS, 2000, 1))->toBeFalse();
+});
+
+it('lets the capability maximum lower the configured mailbox weight, and sets no limit without either', function () {
+    $resolver = packageTypeResolverFor(
+        [Config::XML_PATH_POSTNL_SETTINGS . 'mailbox' => ['active' => '1', 'weight' => '']],
+        [],
+        static fn(): bool => false
+    );
+
+    expect($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 1501.0)], Config::XML_PATH_POSTNL_SETTINGS, 1500, 1))->toBeFalse()
+        ->and($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 50000.0)], Config::XML_PATH_POSTNL_SETTINGS, null, 1))->toBeTrue();
 });
 
 it('finds no cart light enough for a mailbox group that is switched off, not even a weightless one', function () {
@@ -95,5 +107,5 @@ it('finds no cart light enough for a mailbox group that is switched off, not eve
         static fn(): bool => false
     );
 
-    expect($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 0.0)], Config::XML_PATH_POSTNL_SETTINGS, 1))->toBeFalse();
+    expect($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 0.0)], Config::XML_PATH_POSTNL_SETTINGS, 2000, 1))->toBeFalse();
 });
