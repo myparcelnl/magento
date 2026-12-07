@@ -7,7 +7,6 @@ namespace MyParcelNL\Magento\Service;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
-use MyParcelNL\Magento\Service\AccountSettings\MailboxInternational;
 use MyParcelNL\Sdk\Services\CountryCodes;
 
 /**
@@ -16,22 +15,19 @@ use MyParcelNL\Sdk\Services\CountryCodes;
  */
 class PackageTypeResolver
 {
-    private Config               $config;
-    private ProductAttributes    $attributes;
-    private Weight               $weight;
-    private MailboxInternational $mailboxInternational;
+    private Config            $config;
+    private ProductAttributes $attributes;
+    private Weight            $weight;
 
     public function __construct(
-        Config               $config,
-        ProductAttributes    $attributes,
-        Weight               $weight,
-        MailboxInternational $mailboxInternational
+        Config            $config,
+        ProductAttributes $attributes,
+        Weight            $weight
     )
     {
-        $this->config               = $config;
-        $this->attributes           = $attributes;
-        $this->weight               = $weight;
-        $this->mailboxInternational = $mailboxInternational;
+        $this->config     = $config;
+        $this->attributes = $attributes;
+        $this->weight     = $weight;
     }
 
     /**
@@ -142,8 +138,7 @@ class PackageTypeResolver
             return PackageType::DIGITAL_STAMP_NAME;
         }
 
-        if ($this->isMailboxAllowedTo($country, $carrierName, $storeId)
-            && $candidates->has(PackageType::MAILBOX_NAME)
+        if ($candidates->has(PackageType::MAILBOX_NAME)
             && $this->isWithinBounds(
                 $this->weight->getParcelWeightInGrams($weight, PackageType::MAILBOX),
                 $mailboxMaxGrams,
@@ -224,15 +219,5 @@ class PackageTypeResolver
         }
 
         return null === $capabilityMaxGrams ? $grams : min($grams, $capabilityMaxGrams);
-    }
-
-    /** Abroad, a flag per carrier on the account decides, not capabilities. */
-    private function isMailboxAllowedTo(string $country, string $carrierName, ?int $storeId): bool
-    {
-        if (CountryCodes::CC_NL === $country) {
-            return true;
-        }
-
-        return $this->mailboxInternational->isEnabledFor($carrierName, $storeId);
     }
 }

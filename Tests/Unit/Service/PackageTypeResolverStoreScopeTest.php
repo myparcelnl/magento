@@ -12,9 +12,8 @@ use MyParcelNL\Magento\Service\PackageTypeResolver;
  * A resolver whose config answers per store, so a read with the wrong store id finds other groups.
  *
  * @param array<int|string, array<string, array<string, string>>> $groupsByStore store id => PostNL group => children
- * @param array<int, bool> $internationalByStore store id => what the store's PostNL account allows abroad
  */
-function createScopedResolver(array $groupsByStore, array $internationalByStore = []): PackageTypeResolver
+function createScopedResolver(array $groupsByStore): PackageTypeResolver
 {
     $mapByStore = array_map(
         static fn(array $groups): array => packageTypeConfigMap(['carrier' => 'postnl', 'groups' => $groups, 'weightType' => WeightType::GRAM]),
@@ -22,11 +21,7 @@ function createScopedResolver(array $groupsByStore, array $internationalByStore 
     );
     $config = configAnswering(static fn(string $path, ?int $storeId) => $mapByStore[$storeId ?? ''][$path] ?? null);
 
-    return createPackageTypeResolver(
-        $config,
-        [],
-        static fn(string $carrier, ?int $storeId): bool => $internationalByStore[$storeId] ?? false
-    );
+    return createPackageTypeResolver($config, []);
 }
 
 $everything = [
@@ -80,12 +75,12 @@ it('passes null through when no store was named, so Magento resolves the store',
     expect($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 1000.0)], 'postnl', new WeightRange(null, 2000), null))->toBeTrue();
 });
 
-it('asks the PostNL account of the store it is asked about for a mailbox abroad', function () {
-    $mailbox    = ['mailbox' => ['active' => '1', 'international_active' => '1', 'weight' => '2000']];
-    $resolver   = createScopedResolver([1 => $mailbox, 2 => $mailbox], [1 => false, 2 => true]);
-    $candidates = PackageTypeCandidates::createEmpty()->extendWith(PackageType::MAILBOX_NAME);
-    $cart       = [quoteItemFor(1, 1.0, 100.0)];
+it('reads the international mailbox toggle of the store it is asked about', function () use ($everything) {
+    $resolver = createScopedResolver([
+        1 => ['mailbox' => ['active' => '1', 'international_active' => '0', 'weight' => '2000']],
+        2 => ['mailbox' => ['active' => '1', 'international_active' => '1', 'weight' => '2000']],
+    ]);
 
-    expect($resolver->resolve($cart, 'postnl', 'DE', $candidates, [], 2))->toBe(PackageType::MAILBOX_NAME)
-        ->and($resolver->resolve($cart, 'postnl', 'DE', $candidates, [], 1))->toBe(PackageType::PACKAGE_NAME);
+    expect($resolver->getCandidates($everything, 'postnl', 'DE', 2)->has(PackageType::MAILBOX_NAME))->toBeTrue()
+        ->and($resolver->getCandidates($everything, 'postnl', 'DE', 1)->has(PackageType::MAILBOX_NAME))->toBeFalse();
 });
