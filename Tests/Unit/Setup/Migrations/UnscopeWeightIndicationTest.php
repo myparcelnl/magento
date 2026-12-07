@@ -9,6 +9,8 @@ use MyParcelNL\Magento\Setup\Migrations\UnscopeWeightIndication;
 use MyParcelNL\Magento\Tests\Helpers\MyParcelTokenLifecycleHarness;
 use Psr\Log\LoggerInterface;
 
+const WEIGHT_TYPE_PATH = 'myparcelnl_magento_general/print/weight_indication';
+
 /** @param array<int, int> $stores the install's store views, store id => website id */
 function createUnscopeWeightIndication(
     MyParcelTokenLifecycleHarness $harness,
@@ -41,7 +43,7 @@ function getWeightIndicationRows(MyParcelTokenLifecycleHarness $harness): array
     $rows = [];
 
     foreach ($harness->rows as $row) {
-        if (UnscopeWeightIndication::PATH === $row['path']) {
+        if (WEIGHT_TYPE_PATH === $row['path']) {
             $rows[] = ['scope' => $row['scope'], 'scope_id' => $row['scope_id'], 'value' => $row['value']];
         }
     }
@@ -51,9 +53,9 @@ function getWeightIndicationRows(MyParcelTokenLifecycleHarness $harness): array
 
 it('promotes the weight type every store view reads', function () {
     $harness = new MyParcelTokenLifecycleHarness();
-    $harness->save(UnscopeWeightIndication::PATH, 'gram', 'default', 0);
-    $harness->save(UnscopeWeightIndication::PATH, 'kilo', ScopeInterface::SCOPE_WEBSITES, 1);
-    $harness->save(UnscopeWeightIndication::PATH, 'kilo', ScopeInterface::SCOPE_WEBSITES, 2);
+    $harness->save(WEIGHT_TYPE_PATH, 'gram', 'default', 0);
+    $harness->save(WEIGHT_TYPE_PATH, 'kilo', ScopeInterface::SCOPE_WEBSITES, 1);
+    $harness->save(WEIGHT_TYPE_PATH, 'kilo', ScopeInterface::SCOPE_WEBSITES, 2);
 
     createUnscopeWeightIndication($harness, null, [1 => 1, 2 => 2])->run();
 
@@ -64,7 +66,7 @@ it('promotes the weight type every store view reads', function () {
 
 it('promotes the value of the only store view when there is no default row at all', function () {
     $harness = new MyParcelTokenLifecycleHarness();
-    $harness->save(UnscopeWeightIndication::PATH, 'kilo', ScopeInterface::SCOPE_STORES, 4);
+    $harness->save(WEIGHT_TYPE_PATH, 'kilo', ScopeInterface::SCOPE_STORES, 4);
 
     createUnscopeWeightIndication($harness, null, [4 => 1])->run();
 
@@ -75,9 +77,9 @@ it('promotes the value of the only store view when there is no default row at al
 
 it('keeps the default when the scopes disagree', function () {
     $harness = new MyParcelTokenLifecycleHarness();
-    $harness->save(UnscopeWeightIndication::PATH, 'gram', 'default', 0);
-    $harness->save(UnscopeWeightIndication::PATH, 'kilo', ScopeInterface::SCOPE_WEBSITES, 1);
-    $harness->save(UnscopeWeightIndication::PATH, 'gram', ScopeInterface::SCOPE_STORES, 7);
+    $harness->save(WEIGHT_TYPE_PATH, 'gram', 'default', 0);
+    $harness->save(WEIGHT_TYPE_PATH, 'kilo', ScopeInterface::SCOPE_WEBSITES, 1);
+    $harness->save(WEIGHT_TYPE_PATH, 'gram', ScopeInterface::SCOPE_STORES, 7);
 
     createUnscopeWeightIndication($harness, null, [1 => 1, 7 => 1])->run();
 
@@ -89,9 +91,9 @@ it('keeps the default when the scopes disagree', function () {
 it('names every row it removed when the scopes disagree', function () {
     $harness = new MyParcelTokenLifecycleHarness();
     $logger  = Mockery::spy(LoggerInterface::class);
-    $harness->save(UnscopeWeightIndication::PATH, 'gram', 'default', 0);
-    $harness->save(UnscopeWeightIndication::PATH, 'kilo', ScopeInterface::SCOPE_WEBSITES, 1);
-    $harness->save(UnscopeWeightIndication::PATH, 'gram', ScopeInterface::SCOPE_STORES, 7);
+    $harness->save(WEIGHT_TYPE_PATH, 'gram', 'default', 0);
+    $harness->save(WEIGHT_TYPE_PATH, 'kilo', ScopeInterface::SCOPE_WEBSITES, 1);
+    $harness->save(WEIGHT_TYPE_PATH, 'gram', ScopeInterface::SCOPE_STORES, 7);
 
     createUnscopeWeightIndication($harness, $logger, [1 => 1, 7 => 1])->run();
 
@@ -102,8 +104,8 @@ it('names every row it removed when the scopes disagree', function () {
 it('keeps the default when another website inherits it', function () {
     $harness = new MyParcelTokenLifecycleHarness();
     $logger  = Mockery::spy(LoggerInterface::class);
-    $harness->save(UnscopeWeightIndication::PATH, 'gram', 'default', 0);
-    $harness->save(UnscopeWeightIndication::PATH, 'kilo', ScopeInterface::SCOPE_WEBSITES, 1);
+    $harness->save(WEIGHT_TYPE_PATH, 'gram', 'default', 0);
+    $harness->save(WEIGHT_TYPE_PATH, 'kilo', ScopeInterface::SCOPE_WEBSITES, 1);
 
     createUnscopeWeightIndication($harness, $logger, [1 => 1, 2 => 2])->run();
 
@@ -115,7 +117,7 @@ it('keeps the default when another website inherits it', function () {
 
 it('promotes nothing when another store view inherits the absent default', function () {
     $harness = new MyParcelTokenLifecycleHarness();
-    $harness->save(UnscopeWeightIndication::PATH, 'kilo', ScopeInterface::SCOPE_STORES, 4);
+    $harness->save(WEIGHT_TYPE_PATH, 'kilo', ScopeInterface::SCOPE_STORES, 4);
 
     createUnscopeWeightIndication($harness, null, [4 => 1, 5 => 1])->run();
 
@@ -124,8 +126,8 @@ it('promotes nothing when another store view inherits the absent default', funct
 
 it('ignores a row of a website that no longer exists, and still removes it', function () {
     $harness = new MyParcelTokenLifecycleHarness();
-    $harness->save(UnscopeWeightIndication::PATH, 'gram', 'default', 0);
-    $harness->save(UnscopeWeightIndication::PATH, 'kilo', ScopeInterface::SCOPE_WEBSITES, 9);
+    $harness->save(WEIGHT_TYPE_PATH, 'gram', 'default', 0);
+    $harness->save(WEIGHT_TYPE_PATH, 'kilo', ScopeInterface::SCOPE_WEBSITES, 9);
 
     createUnscopeWeightIndication($harness)->run();
 
@@ -137,8 +139,8 @@ it('ignores a row of a website that no longer exists, and still removes it', fun
 it('changes no value when the scopes only repeat the default', function () {
     $harness = new MyParcelTokenLifecycleHarness();
     $logger  = Mockery::spy(LoggerInterface::class);
-    $harness->save(UnscopeWeightIndication::PATH, 'gram', 'default', 0);
-    $harness->save(UnscopeWeightIndication::PATH, 'gram', ScopeInterface::SCOPE_WEBSITES, 1);
+    $harness->save(WEIGHT_TYPE_PATH, 'gram', 'default', 0);
+    $harness->save(WEIGHT_TYPE_PATH, 'gram', ScopeInterface::SCOPE_WEBSITES, 1);
 
     createUnscopeWeightIndication($harness, $logger)->run();
 
@@ -150,8 +152,8 @@ it('changes no value when the scopes only repeat the default', function () {
 
 it('promotes the weight type of the only website over the default, and a second run changes nothing', function () {
     $harness = new MyParcelTokenLifecycleHarness();
-    $harness->save(UnscopeWeightIndication::PATH, 'kilo', 'default', 0);
-    $harness->save(UnscopeWeightIndication::PATH, 'gram', ScopeInterface::SCOPE_WEBSITES, 1);
+    $harness->save(WEIGHT_TYPE_PATH, 'kilo', 'default', 0);
+    $harness->save(WEIGHT_TYPE_PATH, 'gram', ScopeInterface::SCOPE_WEBSITES, 1);
 
     createUnscopeWeightIndication($harness)->run();
     $afterFirst = getWeightIndicationRows($harness);
@@ -163,7 +165,7 @@ it('promotes the weight type of the only website over the default, and a second 
 
 it('touches no other setting', function () {
     $harness = new MyParcelTokenLifecycleHarness();
-    $harness->save(UnscopeWeightIndication::PATH, 'kilo', ScopeInterface::SCOPE_WEBSITES, 1);
+    $harness->save(WEIGHT_TYPE_PATH, 'kilo', ScopeInterface::SCOPE_WEBSITES, 1);
     $harness->save('myparcelnl_magento_general/print/paper_type', 'A4', ScopeInterface::SCOPE_WEBSITES, 1);
 
     createUnscopeWeightIndication($harness)->run();
