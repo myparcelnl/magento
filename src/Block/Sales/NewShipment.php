@@ -50,7 +50,8 @@ class NewShipment extends AbstractItems
         Registry                    $registry,
         ObjectManagerInterface      $objectManager,
         CapabilitiesLookup          $capabilityLookup,
-        DigitalStampWeight          $digitalStampWeight
+        DigitalStampWeight          $digitalStampWeight,
+        ContractDefinitions         $contractDefinitions
     )
     {
         $order = $registry->registry('current_shipment')->getOrder();
@@ -61,7 +62,7 @@ class NewShipment extends AbstractItems
             $digitalStampWeight,
             $objectManager->get(Weight::class),
             new DefaultOptions($order),
-            $objectManager->get(ContractDefinitions::class)
+            $contractDefinitions
         );
         $this->configService = $objectManager->get(Config::class);
         $this->form          = new NewShipmentForm();

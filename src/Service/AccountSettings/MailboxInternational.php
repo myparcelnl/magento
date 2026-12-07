@@ -9,14 +9,9 @@ use MyParcelNL\Magento\Model\Settings\InternationalMailbox;
 use MyParcelNL\Magento\Service\Config;
 
 /**
- * The carriers an account may send a mailbox parcel abroad with.
- *
- * It is neither configuration nor a capability: it is a flag per carrier on the account's general
- * settings. The one reader of that flag, so the settings form and the package type decision cannot
- * disagree, and so the resolver can be tested without a stored settings row.
- *
- * A store with no usable account answers false, which is what the decision assumed before this
- * class existed.
+ * The carriers an account may send a mailbox parcel abroad with: a flag per carrier on the account's
+ * general settings, neither configuration nor a capability. The settings form and the package type
+ * decision both read the flag here. A store with no usable account answers false.
  */
 class MailboxInternational
 {

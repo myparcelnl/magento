@@ -181,8 +181,9 @@ class FormData
     }
 
     /**
-     * Carriers to offer: those the account has a contract for that the module can export, so the
-     * same rule as the settings form. A shipment on any other carrier would fail at label time.
+     * Carriers to offer: those the account has a contract for that the module can export. The settings
+     * form lists every contracted carrier; a shipment on a carrier the module cannot export would fail
+     * at label time.
      *
      * The live lookup answers permissive on any API failure. Then the stored contract of the order's
      * store answers instead, so a blip does not block label creation. With neither there is no

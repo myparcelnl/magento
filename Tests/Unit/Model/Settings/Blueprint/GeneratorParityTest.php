@@ -11,7 +11,8 @@ use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 
 // The form for a contract shaped like the eight carriers of the deleted etc/dynamic_settings.json,
 // against a byte copy of it. Every difference is listed here, so a change to the catalogue that moves
-// a path or a msgid fails until it is named. Delete this test and its fixture once INT-1289 is in main.
+// a path or a msgid fails until it is named.
+// @TODO INT-1289: delete this test and Tests/Fixtures/dynamic-settings-legacy.json once INT-1289 is in main.
 
 const LEGACY_ALLOWED_MISSING = [
     // Nothing reads it: the checkout and the carrier read {deliveryType}/fee.
@@ -90,22 +91,6 @@ const LEGACY_ALLOWED_LABELS = [
     'myparcelnl_magento_trunkrs_settings/default_options/frozen_from_price'         => 'From price',
 ];
 
-/** @return array<string, array> every field of a sections array, keyed by path */
-function fieldsByPath(array $sections): array
-{
-    $fields = [];
-
-    foreach ($sections as $section) {
-        foreach ($section['groups'] as $group) {
-            foreach ($group['fields'] as $field) {
-                $fields[$field['path']] = $field;
-            }
-        }
-    }
-
-    return $fields;
-}
-
 function legacySections(): array
 {
     return json_decode((string) file_get_contents(__DIR__ . '/../../../../Fixtures/dynamic-settings-legacy.json'), true)['sections'];
@@ -131,7 +116,7 @@ function legacyShapedSections(): array
 function storageShape(array $field): array
 {
     $depends = $field['depends'] ?? [];
-    usort($depends, static fn(array $a, array $b): int => strcmp($a['field'], $b['field']));
+    usort($depends, static fn(array $left, array $right): int => strcmp($left['field'], $right['field']));
 
     return [
         'type'           => $field['type'],

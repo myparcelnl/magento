@@ -9,9 +9,10 @@ use MyParcelNL\Magento\Model\Shipment\Carrier;
 /**
  * The carriers an account may send a mailbox parcel abroad with, read from its general settings.
  *
- * The API names the flag `{carrier}_mailbox_international`, and the carrier derives from its prefix
- * the way Carrier::fromV2Name() derives one, so `dhl_for_you_…` reads as `dhlforyou`. A flag whose
- * prefix the SDK does not know as a carrier is ignored, never guessed.
+ * The API sends `postnl_mailbox_international`. This reader takes every `{carrier}_mailbox_international`
+ * key and derives the carrier the way Carrier::fromV2Name() does; a prefix the SDK does not know is
+ * ignored. The stored row holds only the keys of the SDK's GeneralSettings, so a flag for another
+ * carrier reaches this reader only after the SDK adds it.
  */
 final class InternationalMailbox
 {

@@ -13,12 +13,12 @@ use Throwable;
  * Carrier names and labels.
  *
  * The lowercase names are ours and are config path segments. Each one derives from the carrier's
- * Core API v2 name, and the SDK's carrier table answers the way back, so no carrier is listed here.
+ * Core API v2 name, and the SDK's carrier table answers the way back. Only LOCAL_COUNTRY_MAP names a carrier.
  */
 class Carrier
 {
-    /** The carriers whose local country is not NL. Goes in PR 6: the local country is the account's. */
-    public const LOCAL_COUNTRY_MAP = ['dpd' => CountryCodes::CC_BE];
+    /** The carriers whose local country is not NL. @TODO INT-1289: read the local country from the account. */
+    private const LOCAL_COUNTRY_MAP = ['dpd' => CountryCodes::CC_BE];
 
     /** @var array<string, string>|null module name => v2 name, for every carrier the SDK knows */
     private static ?array $v2Names = null;
