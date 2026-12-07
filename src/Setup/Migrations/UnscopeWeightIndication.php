@@ -77,14 +77,14 @@ class UnscopeWeightIndication
      */
     private function promoteOrReport(array $scoped, ?string $default): void
     {
-        $units = array_values(array_unique($this->getUnitPerStore($scoped, $default)));
+        $weightTypes = array_values(array_unique($this->getWeightTypePerStore($scoped, $default)));
 
-        if (1 === count($units)) {
-            if ($units[0] !== self::convertToWeightType($default)) {
-                $this->configWriter->save(self::PATH, $units[0]);
+        if (1 === count($weightTypes)) {
+            if ($weightTypes[0] !== self::normaliseWeightType($default)) {
+                $this->configWriter->save(self::PATH, $weightTypes[0]);
                 $this->logger->notice(sprintf(
                     'MyParcel weight type is no longer a scoped setting. Every store view read "%s", so that is now the one setting.',
-                    $units[0]
+                    $weightTypes[0]
                 ));
             }
 
@@ -97,7 +97,7 @@ class UnscopeWeightIndication
                 (string) $row->getData('value'),
                 (string) $row->getData('scope'),
                 (string) $row->getData('scope_id'),
-                self::convertToWeightType($default)
+                self::normaliseWeightType($default)
             ));
         }
     }
@@ -110,7 +110,7 @@ class UnscopeWeightIndication
      * @param  DataObject[] $scoped
      * @return array<int, string>
      */
-    private function getUnitPerStore(array $scoped, ?string $default): array
+    private function getWeightTypePerStore(array $scoped, ?string $default): array
     {
         $byScope = [];
 
@@ -118,20 +118,20 @@ class UnscopeWeightIndication
             $byScope[(string) $row->getData('scope')][(int) $row->getData('scope_id')] = (string) $row->getData('value');
         }
 
-        $units = [];
+        $weightTypes = [];
 
         foreach ($this->storeManager->getStores() as $store) {
-            $units[(int) $store->getId()] = self::convertToWeightType(
+            $weightTypes[(int) $store->getId()] = self::normaliseWeightType(
                 $byScope[ScopeInterface::SCOPE_STORES][(int) $store->getId()]
                 ?? $byScope[ScopeInterface::SCOPE_WEBSITES][(int) $store->getWebsiteId()]
                 ?? $default
             );
         }
 
-        return $units;
+        return $weightTypes;
     }
 
-    private static function convertToWeightType(?string $value): string
+    private static function normaliseWeightType(?string $value): string
     {
         return self::KILO === $value ? self::KILO : self::GRAM;
     }
