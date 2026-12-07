@@ -14,7 +14,11 @@ use InvalidArgumentException;
  */
 final class PackageTypeCandidates
 {
-    /** Every package type that can be a candidate. */
+    /**
+     * The package types with a rule in PackageTypeResolver::resolve(), in the order it tries them.
+     *
+     * @todo INT-1563 take this list from the SDK where it can; a type without a rule in resolve() cannot be a candidate.
+     */
     public const ALL = [PackageType::DIGITAL_STAMP_NAME, PackageType::MAILBOX_NAME, PackageType::PACKAGE_SMALL_NAME];
 
     /** @var string[] */
