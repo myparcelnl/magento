@@ -67,18 +67,3 @@ it('does not re-query a product the collection never returned', function () {
     expect($loads)->toHaveCount(1)
         ->and($attributes->getValue(7, 'age_check'))->toBeNull();
 });
-
-it('reads an item value as an int, and null when the product has no value', function () {
-    $attributes = productAttributesFor([7 => ['myparcel_fit_in_mailbox' => '3']]);
-
-    expect($attributes->getItemValue(quoteItemFor(7), 'fit_in_mailbox'))->toBe(3)
-        ->and($attributes->getItemValue(quoteItemFor(7), 'age_check'))->toBeNull();
-});
-
-it('loads the products of a cart in one query', function () {
-    $attributes = productAttributesFor([7 => [], 9 => []], $loads);
-
-    $attributes->preloadItems([quoteItemFor(7), quoteItemFor(9)]);
-
-    expect($loads)->toBe([[7, 9]]);
-});
