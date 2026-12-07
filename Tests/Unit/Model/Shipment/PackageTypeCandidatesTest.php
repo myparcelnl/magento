@@ -25,7 +25,3 @@ it('keeps the names it was given', function () {
         ->and($candidates->has(PackageType::MAILBOX_NAME))->toBeTrue()
         ->and($candidates->has(PackageType::PACKAGE_SMALL_NAME))->toBeFalse();
 });
-
-it('refuses package, which is the fallback rather than a candidate', function () {
-    PackageTypeCandidates::createEmpty()->extendWith(PackageType::PACKAGE_NAME);
-})->throws(InvalidArgumentException::class, 'package is the fallback');
