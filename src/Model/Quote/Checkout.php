@@ -23,6 +23,7 @@ use MyParcelNL\Magento\Service\DeliveryCosts;
 use MyParcelNL\Magento\Service\NeedsQuoteProps;
 use MyParcelNL\Magento\Service\PackageTypeResolver;
 use MyParcelNL\Magento\Service\Tax;
+use MyParcelNL\Sdk\Model\Carrier\CarrierPostNL;
 use MyParcelNL\Sdk\Services\CountryCodes;
 
 /**
@@ -138,7 +139,7 @@ class Checkout
     private function getGeneralData(): array
     {
         $activeCarriers = $this->getActiveCarriers();
-        $carrierPath    = ! empty($activeCarriers) ? Config::CARRIERS_XML_PATH_MAP[$activeCarriers[0]] : Config::XML_PATH_POSTNL_SETTINGS;
+        $carrierName    = $activeCarriers[0] ?? CarrierPostNL::NAME;
         $deliveryDaysWindow = $this->config->getIntegerConfig(Config::XML_PATH_GENERAL, 'date_settings/deliverydays_window');
 
         return [
@@ -151,7 +152,7 @@ class Checkout
             'pickupLocationsDefaultView'        => $this->config->getConfigValue(Config::XML_PATH_GENERAL . 'shipping_methods/pickup_locations_view'),
             'allowPickupLocationsViewSelection' => $this->config->getBoolConfig(Config::XML_PATH_GENERAL, 'shipping_methods/pickup_locations_view_change_allowed'),
             'showPriceSurcharge'                => $this->config->getConfigValue(Config::XML_PATH_GENERAL . 'shipping_methods/delivery_options_prices') === PriceDeliveryOptionsView::SURCHARGE,
-            'excludeParcelLockers'              => $this->isExcludeParcelLockersActive($carrierPath),
+            'excludeParcelLockers'              => $this->isExcludeParcelLockersActive($carrierName),
             'compactView'                       => $this->config->getBoolConfig(Config::XML_PATH_GENERAL, 'shipping_methods/compact_view'),
             'popUpMap'                          => $this->config->getBoolConfig(Config::XML_PATH_GENERAL, 'shipping_methods/pop_up_map'),
         ];
@@ -231,7 +232,7 @@ class Checkout
             $addBasePrice        = ($showTotalPrice) ? $basePrice : 0;
             // only PostNL has the Monday settings, and capabilities do not report Monday delivery
             $mondayFee           = $this->tax->shippingPrice($this->config->getFloatConfig($carrierPath, 'delivery/monday_fee'), $quote) + $addBasePrice;
-            $isAgeCheckActive    = $canHaveAgeCheck && $this->isAgeCheckActive($carrierPath);
+            $isAgeCheckActive    = $canHaveAgeCheck && $this->isAgeCheckActive($carrierName);
 
             $optionPrices = [];
             foreach (ShipmentOption::feePaths() as $option => $feePath) {
@@ -262,7 +263,7 @@ class Checkout
                 $capabilities,
                 $carrierName,
                 $packageType,
-                $this->cartRules->getForcedOptions($items, $carrierPath, $this->storeId)
+                $this->cartRules->getForcedOptions($items, $carrierName, $this->storeId)
             );
             $allowDeliveryOptions  = $canCarryForced
                                      && ! $hidesForProduct
@@ -271,7 +272,7 @@ class Checkout
             if ($allowDeliveryOptions && $packageType === PackageType::MAILBOX_NAME) {
                 $allowDeliveryOptions = $this->packageTypeResolver->fitsMailboxWeight(
                     $items,
-                    $carrierPath,
+                    $carrierName,
                     $capabilities->weightRangeFor($carrierName, PackageType::MAILBOX_NAME),
                     $this->storeId
                 );
@@ -283,7 +284,7 @@ class Checkout
                 'allowSignature'        => $canHaveSignature && $this->config->getBoolConfig($carrierPath, 'delivery/signature_active'),
                 'allowReceiptCode'      => $canHaveReceiptCode && $this->config->getBoolConfig($carrierPath, 'delivery/receipt_code_active'),
                 'allowOnlyRecipient'    => $canHaveOnlyRecipient && $this->config->getBoolConfig($carrierPath, 'delivery/only_recipient_active'),
-                'allowPriorityDelivery' => $canHavePriorityDelivery && $this->cartRules->allowsPriorityDelivery($items, $carrierPath, $this->storeId),
+                'allowPriorityDelivery' => $canHavePriorityDelivery && $this->cartRules->allowsPriorityDelivery($items, $carrierName, $this->storeId),
                 'allowMorningDelivery'  => $allowMorningDelivery,
                 'allowEveningDelivery'  => $allowEveningDelivery,
                 'allowPickupLocations'  => $canHaveDeliveryType[DeliveryType::PICKUP_NAME] && $allowPickup && ! $hidesForProduct,
@@ -292,7 +293,7 @@ class Checkout
                 'allowSameDayDelivery'  => false,
                 'allowExpressDelivery'  => $allowExpressDelivery,
 
-                'dropOffDays' => $this->getDropOffDays($carrierPath),
+                'dropOffDays' => $this->getDropOffDays($carrierName),
 
                 'priceMondayDelivery'   => $mondayFee,
                 // because of how the delivery options work, we need to put the correctly calculated price in separate keys:
@@ -374,8 +375,9 @@ class Checkout
         return $this->activeCarriers = $carriers;
     }
 
-    private function getDropOffDays(string $carrierPath): array
+    private function getDropOffDays(string $carrierName): array
     {
+        $carrierPath = Config::CARRIERS_XML_PATH_MAP[$carrierName];
         $dropOffDays = [];
         for ($weekday = 0; $weekday < 7; $weekday++) {
             if ($this->config->getBoolConfig($carrierPath, "drop_off_days/day_{$weekday}_active")) {
@@ -476,10 +478,9 @@ class Checkout
         // there is none to narrow by yet.
         $capabilities = $this->getCapabilities($country);
 
-        $carrierPath = Config::CARRIERS_XML_PATH_MAP[$carrierName];
-        $products    = $this->quote->getAllItems();
-        $forced      = $this->cartRules->getForcedOptions($products, $carrierPath, $this->storeId);
-        $allowed     = [];
+        $products     = $this->quote->getAllItems();
+        $forced       = $this->cartRules->getForcedOptions($products, $carrierName, $this->storeId);
+        $allowed      = [];
         $weightRanges = [];
 
         foreach (PackageTypeCandidates::ALL as $packageTypeName) {
@@ -491,7 +492,7 @@ class Checkout
                 : WeightRange::unbounded();
         }
 
-        $candidates = $this->packageTypeResolver->getCandidates($allowed, $carrierPath, $country, $this->storeId);
+        $candidates = $this->packageTypeResolver->getCandidates($allowed, $carrierName, $country, $this->storeId);
 
         return $this->packageTypeResolver->resolve($products, $carrierName, $country, $candidates, $weightRanges, $this->storeId);
     }
@@ -544,28 +545,18 @@ class Checkout
         return true;
     }
 
-    /**
-     * @param string $carrierPath
-     *
-     * @return bool
-     */
-    public function isAgeCheckActive(string $carrierPath): bool
+    public function isAgeCheckActive(string $carrierName): bool
     {
         $products = $this->quote->getAllItems();
 
-        return $this->cartRules->forcesAgeCheck($products, $carrierPath, $this->storeId);
+        return $this->cartRules->forcesAgeCheck($products, $carrierName, $this->storeId);
     }
 
-    /**
-     * @param string $carrierPath
-     *
-     * @return bool
-     */
-    private function isExcludeParcelLockersActive(string $carrierPath): bool
+    private function isExcludeParcelLockersActive(string $carrierName): bool
     {
         $products = $this->quote->getAllItems();
 
-        return $this->cartRules->excludesParcelLockers($products, $carrierPath, $this->storeId);
+        return $this->cartRules->excludesParcelLockers($products, $carrierName, $this->storeId);
     }
 
     /**

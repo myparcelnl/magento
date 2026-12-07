@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Magento\Model\Shipment\Carrier;
 
 it('offers priority delivery when the carrier setting is on', function () {
     $rules = createCartShippingRules([CART_RULES_PRIORITY_PATH => '1'], [1 => [], 2 => []]);
 
-    expect($rules->allowsPriorityDelivery([quoteItemFor(1), quoteItemFor(2)], Config::XML_PATH_POSTNL_SETTINGS))->toBeTrue();
+    expect($rules->allowsPriorityDelivery([quoteItemFor(1), quoteItemFor(2)], Carrier::POSTNL))->toBeTrue();
 });
 
 it('offers priority delivery on an empty cart when the carrier setting is on', function () {
     $rules = createCartShippingRules([CART_RULES_PRIORITY_PATH => '1']);
 
-    expect($rules->allowsPriorityDelivery([], Config::XML_PATH_POSTNL_SETTINGS))->toBeTrue();
+    expect($rules->allowsPriorityDelivery([], Carrier::POSTNL))->toBeTrue();
 });
 
 it('offers priority delivery when one product asks for it and the setting is off', function () {
@@ -22,7 +22,7 @@ it('offers priority delivery when one product asks for it and the setting is off
         [1 => [], 2 => ['myparcel_priority_delivery' => '1']]
     );
 
-    expect($rules->allowsPriorityDelivery([quoteItemFor(1), quoteItemFor(2)], Config::XML_PATH_POSTNL_SETTINGS))->toBeTrue();
+    expect($rules->allowsPriorityDelivery([quoteItemFor(1), quoteItemFor(2)], Carrier::POSTNL))->toBeTrue();
 });
 
 it('refuses priority delivery when neither the setting nor any product asks for it', function () {
@@ -31,13 +31,13 @@ it('refuses priority delivery when neither the setting nor any product asks for 
         [1 => [], 2 => ['myparcel_priority_delivery' => '0']]
     );
 
-    expect($rules->allowsPriorityDelivery([quoteItemFor(1), quoteItemFor(2)], Config::XML_PATH_POSTNL_SETTINGS))->toBeFalse();
+    expect($rules->allowsPriorityDelivery([quoteItemFor(1), quoteItemFor(2)], Carrier::POSTNL))->toBeFalse();
 });
 
 it('refuses priority delivery on an empty cart with the setting off', function () {
     $rules = createCartShippingRules([CART_RULES_PRIORITY_PATH => '0']);
 
-    expect($rules->allowsPriorityDelivery([], Config::XML_PATH_POSTNL_SETTINGS))->toBeFalse();
+    expect($rules->allowsPriorityDelivery([], Carrier::POSTNL))->toBeFalse();
 });
 
 it('hides delivery options when a product says so', function () {
@@ -72,7 +72,7 @@ it('answers no drop off delay rather than zero', function () {
 it('excludes parcel lockers on the general setting alone', function () {
     $rules = createCartShippingRules([CART_RULES_LOCKERS_PATH => '1']);
 
-    expect($rules->excludesParcelLockers([], Config::XML_PATH_POSTNL_SETTINGS))->toBeTrue();
+    expect($rules->excludesParcelLockers([], Carrier::POSTNL))->toBeTrue();
 });
 
 it('excludes parcel lockers when a product says so', function () {
@@ -81,7 +81,7 @@ it('excludes parcel lockers when a product says so', function () {
         [1 => ['myparcel_exclude_parcel_lockers' => '1']]
     );
 
-    expect($rules->excludesParcelLockers([quoteItemFor(1)], Config::XML_PATH_POSTNL_SETTINGS))->toBeTrue();
+    expect($rules->excludesParcelLockers([quoteItemFor(1)], Carrier::POSTNL))->toBeTrue();
 });
 
 it('excludes parcel lockers when the carrier forces the age check', function () {
@@ -90,7 +90,7 @@ it('excludes parcel lockers when the carrier forces the age check', function () 
         [1 => []]
     );
 
-    expect($rules->excludesParcelLockers([quoteItemFor(1)], Config::XML_PATH_POSTNL_SETTINGS))->toBeTrue();
+    expect($rules->excludesParcelLockers([quoteItemFor(1)], Carrier::POSTNL))->toBeTrue();
 });
 
 it('allows parcel lockers when nothing excludes them', function () {
@@ -99,11 +99,11 @@ it('allows parcel lockers when nothing excludes them', function () {
         [1 => []]
     );
 
-    expect($rules->excludesParcelLockers([quoteItemFor(1)], Config::XML_PATH_POSTNL_SETTINGS))->toBeFalse();
+    expect($rules->excludesParcelLockers([quoteItemFor(1)], Carrier::POSTNL))->toBeFalse();
 });
 
 it('allows parcel lockers when reading the cart throws', function () {
     $rules = createCartShippingRules([], [1 => []]);
 
-    expect($rules->excludesParcelLockers([Mockery::mock()], Config::XML_PATH_POSTNL_SETTINGS))->toBeFalse();
+    expect($rules->excludesParcelLockers([Mockery::mock()], Carrier::POSTNL))->toBeFalse();
 });
