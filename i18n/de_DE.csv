@@ -510,6 +510,9 @@ Additional insurance,Zusatzversicherung
 Drop off at a postal point,Selbst an einer Annahmestelle abgeben
 "Automate 'Fresh food'","'Frische Lebensmittel' automatisieren"
 "Automate 'Frozen'","'Tiefgekühlt' automatisieren"
+"Automate 'Same day delivery'","'Taggleiche Zustellung' automatisieren"
+"Automate 'Additional insurance'","'Zusatzversicherung' automatisieren"
+"Automate 'Drop off at a postal point'","'Selbst an einer Annahmestelle abgeben' automatisieren"
 "Automate 'No tracking'","'Keine Sendungsverfolgung' automatisieren"
 "This carrier needs a module update before orders can ship with it.","Dieser Versanddienstleister benötigt ein Modul-Update, bevor Sendungen damit verschickt werden können."
 "MyParcel could not read the carriers of this account, so no carrier is shown. Check the API key.","MyParcel konnte die Versanddienstleister dieses Kontos nicht lesen. Daher wird kein Versanddienstleister angezeigt. Prüfen Sie den API-Schlüssel."

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use MyParcelNL\Magento\Model\Settings\Blueprint\ScopeBlueprints;
 use MyParcelNL\Magento\Service\AccountSettings\ContractDefinitions;
+use MyParcelNL\Magento\Service\AccountSettings\MailboxInternational;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Hash\Fingerprint;
-use MyParcelNL\Magento\Service\AccountSettings\MailboxInternational;
+use MyParcelNL\Magento\Service\Settings\ScopeBlueprints;
 
 /**
  * 'live-key' is configured at website 2 only, so the default scope has no key and reads permissive.
@@ -63,6 +63,14 @@ it('answers for the scope it was asked about', function () {
         ->and($blueprints->forScope('websites', 2)->isPermissive())->toBeFalse()
         ->and(array_column($blueprints->forScope('websites', 2)->toArray()['sections'], 'id'))
         ->toContain('myparcelnl_magento_postnl_settings');
+});
+
+it('builds its own form for each scope id of one scope name', function () {
+    $blueprints = scopeBlueprintsFor(['POSTNL'], mailboxFlagging([]));
+
+    // Website 2 holds 'live-key' and website 3 holds no key, so a memo keyed on the name alone fails here.
+    expect($blueprints->forScope('websites', 2)->isPermissive())->toBeFalse()
+        ->and($blueprints->forScope('websites', 3)->isPermissive())->toBeTrue();
 });
 
 it('leaves a default-only field out of a website scope, so a save there cannot write it', function () {

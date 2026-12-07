@@ -155,7 +155,7 @@ it('offers only the delivery titles the account has a use for', function () {
 
 it('offers every title but no carrier when permissive', function () {
     $blueprint = Generator::for(CapabilitySet::permissive());
-    $titles    = array_filter($blueprint->paths(), static fn(string $p): bool => false !== strpos($p, '/delivery_titles/'));
+    $titles    = array_filter($blueprint->paths(), static fn(string $path): bool => false !== strpos($path, '/delivery_titles/'));
 
     expect($blueprint->isPermissive())->toBeTrue()
         ->and($titles)->toHaveCount(22)

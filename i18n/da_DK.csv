@@ -506,6 +506,9 @@ Additional insurance,Ekstra forsikring
 Drop off at a postal point,Indlever selv på et posthus
 "Automate 'Fresh food'","Automatiser 'Friske fødevarer'"
 "Automate 'Frozen'","Automatiser 'Frossen'"
+"Automate 'Same day delivery'","Automatiser 'Samme dag-levering'"
+"Automate 'Additional insurance'","Automatiser 'Ekstra forsikring'"
+"Automate 'Drop off at a postal point'","Automatiser 'Indlever selv på et posthus'"
 "Automate 'No tracking'","Automatiser 'Ingen sporing'"
 "This carrier needs a module update before orders can ship with it.","Denne transportør kræver en modulopdatering, før der kan sendes forsendelser med den."
 "MyParcel could not read the carriers of this account, so no carrier is shown. Check the API key.","MyParcel kunne ikke læse denne kontos transportører, så ingen transportør vises. Kontrollér API-nøglen."
