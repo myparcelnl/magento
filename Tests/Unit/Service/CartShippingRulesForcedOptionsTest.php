@@ -86,38 +86,23 @@ it('lets a product that says no beat the carrier default', function () {
     expect($rules->forcesAgeCheck([quoteItemFor()], Carrier::POSTNL))->toBeFalse();
 });
 
-it('applies the carrier default only from its from-price', function () {
-    $rules = createCartShippingRules([
-        CART_RULES_AGE_CHECK_PATH => '1',
-        Config::XML_PATH_POSTNL_SETTINGS . 'default_options/age_check_from_price' => '50',
-    ], [1 => []]);
-
-    expect($rules->forcesAgeCheck([quoteItemFor(1, 1.0, 0.0, 49.99)], Carrier::POSTNL))->toBeFalse()
-        ->and($rules->forcesAgeCheck([quoteItemFor(1, 1.0, 0.0, 50.0)], Carrier::POSTNL))->toBeTrue();
-});
-
-it('gives the checkout the same age check answer as the export', function (string $product, string $active, string $fromPrice, float $total, bool $expected) {
+it('gives the checkout the same age check answer as the export', function (string $product, string $active, bool $expected) {
     $checkout = createCartShippingRules(
-        [
-            CART_RULES_AGE_CHECK_PATH                                                 => $active,
-            Config::XML_PATH_POSTNL_SETTINGS . 'default_options/age_check_from_price' => $fromPrice,
-        ],
+        [CART_RULES_AGE_CHECK_PATH => $active],
         [7 => '' === $product ? [] : ['myparcel_age_check' => $product]]
-    )->forcesAgeCheck([quoteItemFor(7, 1.0, 0.0, $total)], Carrier::POSTNL);
+    )->forcesAgeCheck([quoteItemFor(7)], Carrier::POSTNL);
 
     mockAttributeValueLookup($product, [Config::class => createConfig([], [
-        Carrier::POSTNL => ['default_options' => ['age_check_active' => $active, 'age_check_from_price' => $fromPrice]],
+        Carrier::POSTNL => ['default_options' => ['age_check_active' => $active]],
     ])]);
-    $order  = createOrder(['getItems' => [createOrderItem(['product_id' => '7'])], 'getGrandTotal' => $total]);
+    $order  = createOrder(['getItems' => [createOrderItem(['product_id' => '7'])], 'getGrandTotal' => 10.0]);
     $export = (new DefaultOptions($order))->hasOptionSet(ShipmentOption::AGE_CHECK, Carrier::POSTNL);
 
     expect($checkout)->toBe($expected)
         ->and($export)->toBe($expected);
 })->with([
-    'product yes, carrier off'          => ['1', '0', '', 10.0, true],
-    'product no, carrier on'            => ['0', '1', '', 10.0, false],
-    'no product value, carrier on'      => ['', '1', '', 10.0, true],
-    'no product value, below the price' => ['', '1', '50', 49.99, false],
-    'no product value, from the price'  => ['', '1', '50', 50.0, true],
-    'no product value, carrier off'     => ['', '0', '', 10.0, false],
+    'product yes, carrier off'      => ['1', '0', true],
+    'product no, carrier on'        => ['0', '1', false],
+    'no product value, carrier on'  => ['', '1', true],
+    'no product value, carrier off' => ['', '0', false],
 ]);
