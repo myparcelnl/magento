@@ -66,9 +66,8 @@ class Config extends AbstractHelper
     public const CARRIER_DELIVERY_ACTIVE = 'delivery/active';
     public const CARRIER_PICKUP_ACTIVE   = 'pickup/active';
 
-    private ModuleListInterface   $moduleList;
-    private StoreManagerInterface $storeManager;
-    private ?int                  $storeId;
+    private ModuleListInterface $moduleList;
+    private ?int                $storeId;
 
     /**
      * @param Context               $context
@@ -84,8 +83,7 @@ class Config extends AbstractHelper
     )
     {
         parent::__construct($context);
-        $this->moduleList   = $moduleList;
-        $this->storeManager = $storeManager;
+        $this->moduleList = $moduleList;
 
         try {
             // contrary to documentation store->getId() does not always return an int, so please cast it here
@@ -126,31 +124,6 @@ class Config extends AbstractHelper
         }
 
         return $this->scopeConfig->getValue($path, $scopeName, $scopeId);
-    }
-
-    /**
-     * Get every (scope, scopeId) a config value can be stored at, except the admin store.
-     *
-     * Skips a website that has no stores. Throws what the store manager throws: the caller decides
-     * whether an incomplete list is better than none.
-     *
-     * @return array<int, array{0: string, 1: int}>
-     */
-    public function getScopeCoordinates(): array
-    {
-        $coordinates = [[ScopeConfigInterface::SCOPE_TYPE_DEFAULT, 0]];
-        $websiteIds  = [];
-
-        foreach ($this->storeManager->getStores(false) as $store) {
-            $coordinates[]                            = [ScopeInterface::SCOPE_STORES, (int) $store->getId()];
-            $websiteIds[(int) $store->getWebsiteId()] = true;
-        }
-
-        foreach (array_keys($websiteIds) as $websiteId) {
-            $coordinates[] = [ScopeInterface::SCOPE_WEBSITES, $websiteId];
-        }
-
-        return $coordinates;
     }
 
     /** Check whether the setting below $path is stored as '1'. */
