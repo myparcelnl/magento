@@ -7,7 +7,6 @@ use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
 use MyParcelNL\Magento\Model\Source\WeightType;
-use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\PackageTypeResolver;
 
 /**
@@ -39,8 +38,8 @@ it('reads the carrier toggles of the store it is asked about', function () use (
         2 => ['digital_stamp' => ['active' => '1'], 'package_small' => ['active' => '1']],
     ]);
 
-    $inStore2 = $resolver->getCandidates($everything, Config::XML_PATH_POSTNL_SETTINGS, 'NL', 2);
-    $inStore1 = $resolver->getCandidates($everything, Config::XML_PATH_POSTNL_SETTINGS, 'NL', 1);
+    $inStore2 = $resolver->getCandidates($everything, Carrier::POSTNL, 'NL', 2);
+    $inStore1 = $resolver->getCandidates($everything, Carrier::POSTNL, 'NL', 1);
 
     expect($inStore2->has(PackageType::DIGITAL_STAMP_NAME))->toBeTrue()
         ->and($inStore2->has(PackageType::PACKAGE_SMALL_NAME))->toBeTrue()
@@ -55,9 +54,9 @@ it('reads the mailbox group per store, and keeps no maximum from the store befor
     ]);
     $cart     = [quoteItemFor(1, 1.0, 1000.0)];
 
-    expect($resolver->fitsMailboxWeight($cart, Config::XML_PATH_POSTNL_SETTINGS, new WeightRange(null, 2000), 2))->toBeTrue()
-        ->and($resolver->fitsMailboxWeight($cart, Config::XML_PATH_POSTNL_SETTINGS, new WeightRange(null, 2000), 1))->toBeFalse()
-        ->and($resolver->fitsMailboxWeight($cart, Config::XML_PATH_POSTNL_SETTINGS, new WeightRange(null, 2000), 2))->toBeTrue();
+    expect($resolver->fitsMailboxWeight($cart, Carrier::POSTNL, new WeightRange(null, 2000), 2))->toBeTrue()
+        ->and($resolver->fitsMailboxWeight($cart, Carrier::POSTNL, new WeightRange(null, 2000), 1))->toBeFalse()
+        ->and($resolver->fitsMailboxWeight($cart, Carrier::POSTNL, new WeightRange(null, 2000), 2))->toBeTrue();
 });
 
 it('reads the package small maximum of the store it is asked about', function () {
@@ -75,7 +74,7 @@ it('reads the package small maximum of the store it is asked about', function ()
 it('passes null through when no store was named, so Magento resolves the store', function () {
     $resolver = createScopedResolver(['' => ['mailbox' => ['active' => '1', 'weight' => '1500']]]);
 
-    expect($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 1000.0)], Config::XML_PATH_POSTNL_SETTINGS, new WeightRange(null, 2000), null))->toBeTrue();
+    expect($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 1000.0)], Carrier::POSTNL, new WeightRange(null, 2000), null))->toBeTrue();
 });
 
 it('asks the PostNL account of the store it is asked about for a mailbox abroad', function () {

@@ -11,8 +11,8 @@ use Throwable;
  * Tells what a cart's items and the carrier's settings say about how it may ship: forced options,
  * delivery options, drop-off delay.
  *
- * Methods that read config take a carrier config path. With no active carrier, checkout passes the
- * PostNL path, so the path can belong to a carrier that is switched off. Holds no state of its own.
+ * With no active carrier, checkout passes PostNL, so the carrier can be one that is switched off.
+ * Holds no state of its own.
  */
 class CartShippingRules
 {
@@ -31,11 +31,11 @@ class CartShippingRules
      * @param  \Magento\Quote\Model\Quote\Item[] $items
      * @return string[]
      */
-    public function getForcedOptions(array $items, string $carrierPath, ?int $storeId = null): array
+    public function getForcedOptions(array $items, string $carrierName, ?int $storeId = null): array
     {
         return array_values(array_filter(
             ShipmentOption::FORCED_OPTIONS,
-            fn(string $option): bool => $this->isOptionForcedOn($items, $carrierPath, $option, $storeId)
+            fn(string $option): bool => $this->isOptionForcedOn($items, $carrierName, $option, $storeId)
         ));
     }
 
@@ -44,9 +44,9 @@ class CartShippingRules
      *
      * @param \Magento\Quote\Model\Quote\Item[] $items
      */
-    public function forcesAgeCheck(array $items, string $carrierPath, ?int $storeId = null): bool
+    public function forcesAgeCheck(array $items, string $carrierName, ?int $storeId = null): bool
     {
-        return $this->isOptionForcedOn($items, $carrierPath, ShipmentOption::AGE_CHECK, $storeId);
+        return $this->isOptionForcedOn($items, $carrierName, ShipmentOption::AGE_CHECK, $storeId);
     }
 
     /**
@@ -55,7 +55,7 @@ class CartShippingRules
      *
      * @param \Magento\Quote\Model\Quote\Item[] $items
      */
-    public function excludesParcelLockers(array $items, string $carrierPath, ?int $storeId = null): bool
+    public function excludesParcelLockers(array $items, string $carrierName, ?int $storeId = null): bool
     {
         try {
             $this->attributes->preloadItems($items);
@@ -70,7 +70,7 @@ class CartShippingRules
                 }
             }
 
-            return $this->forcesAgeCheck($items, $carrierPath, $storeId);
+            return $this->forcesAgeCheck($items, $carrierName, $storeId);
         } catch (Throwable $exception) {
             return false;
         }
@@ -81,9 +81,9 @@ class CartShippingRules
      *
      * @param \Magento\Quote\Model\Quote\Item[] $items
      */
-    public function allowsPriorityDelivery(array $items, string $carrierPath, ?int $storeId = null): bool
+    public function allowsPriorityDelivery(array $items, string $carrierName, ?int $storeId = null): bool
     {
-        if ($this->config->getBoolConfig($carrierPath, 'mailbox/priority_delivery_active', $storeId)) {
+        if ($this->config->getBoolConfig(Config::CARRIERS_XML_PATH_MAP[$carrierName], 'mailbox/priority_delivery_active', $storeId)) {
             return true;
         }
 
@@ -144,7 +144,7 @@ class CartShippingRules
      *
      * @param \Magento\Quote\Model\Quote\Item[] $items
      */
-    private function isOptionForcedOn(array $items, string $carrierPath, string $option, ?int $storeId): bool
+    private function isOptionForcedOn(array $items, string $carrierName, string $option, ?int $storeId): bool
     {
         $fromProducts = ShipmentOptionsResolver::getOptionFromProducts($items, $this->attributes, $option);
 
@@ -152,7 +152,7 @@ class CartShippingRules
             return $fromProducts;
         }
 
-        $defaultOption = $carrierPath . 'default_options/' . $option;
+        $defaultOption = Config::CARRIERS_XML_PATH_MAP[$carrierName] . 'default_options/' . $option;
         $quote         = $items ? reset($items)->getQuote() : null;
 
         return ShipmentOptionsResolver::isDefaultOptionOn(
