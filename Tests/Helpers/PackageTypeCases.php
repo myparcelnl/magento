@@ -330,6 +330,15 @@ function packageTypeCases(): array
             'expected'   => PackageType::PACKAGE_NAME,
         ]),
 
+        'a kilo unit accepts a cart above the capability minimum in kilos' => $case([
+            'items'      => [$item(1.0, 0.15, ['fit_in_mailbox' => '1'])],
+            'groups'     => ['mailbox' => ['active' => '1', 'weight' => '']],
+            'weightType' => WeightType::KILO,
+            'allowed'    => $mailboxOnly,
+            'minWeights' => ['digital_stamp' => null, 'mailbox' => 100, 'package_small' => null],
+            'expected'   => PackageType::MAILBOX_NAME,
+        ]),
+
         'postnl abroad may use a mailbox when the account allows it' => $case([
             'items'    => [$item(1.0, 1.0, ['fit_in_mailbox' => '1'])],
             'country'  => 'DE',
@@ -381,6 +390,18 @@ function packageTypeCases(): array
             'expected' => PackageType::DIGITAL_STAMP_NAME,
         ]),
 
+        'a weightless cart counts as the default weight against the digital stamp maximum' => $case([
+            'items'      => [$item(1.0, 0.0, ['digital_stamp' => '1', 'fit_in_mailbox' => '-1'])],
+            'maxWeights' => ['digital_stamp' => 500, 'mailbox' => 2000, 'package_small' => 2000],
+            'expected'   => PackageType::PACKAGE_SMALL_NAME,
+        ]),
+
+        'a weightless cart counts as the default weight against the digital stamp minimum' => $case([
+            'items'      => [$item(1.0, 0.0, ['digital_stamp' => '1', 'fit_in_mailbox' => '-1'])],
+            'minWeights' => ['digital_stamp' => 20, 'mailbox' => null, 'package_small' => null],
+            'expected'   => PackageType::DIGITAL_STAMP_NAME,
+        ]),
+
         'a digital stamp cart abroad is not a digital stamp' => $case([
             'items'    => [$item(1.0, 100.0, ['digital_stamp' => '1', 'fit_in_mailbox' => '-1'])],
             'country'  => 'DE',
@@ -395,6 +416,18 @@ function packageTypeCases(): array
         'a digital stamp cart over the capability maximum is not a digital stamp' => $case([
             'items'    => [$item(1.0, 2001.0, ['digital_stamp' => '1', 'fit_in_mailbox' => '-1'])],
             'expected' => PackageType::PACKAGE_NAME,
+        ]),
+
+        'a kilo unit reads the digital stamp maximum in kilos' => $case([
+            'items'      => [$item(1.0, 2.0, ['digital_stamp' => '1', 'fit_in_mailbox' => '-1'])],
+            'weightType' => WeightType::KILO,
+            'expected'   => PackageType::DIGITAL_STAMP_NAME,
+        ]),
+
+        'a kilo unit refuses a digital stamp cart above the maximum in kilos' => $case([
+            'items'      => [$item(1.0, 2.1, ['digital_stamp' => '1', 'fit_in_mailbox' => '-1'])],
+            'weightType' => WeightType::KILO,
+            'expected'   => PackageType::PACKAGE_NAME,
         ]),
 
         'without a capability maximum, a heavy digital stamp cart is a digital stamp' => $case([

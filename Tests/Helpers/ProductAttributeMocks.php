@@ -68,18 +68,16 @@ function productAttributesFor(array $rows, ?array &$loads = null): ProductAttrib
 }
 
 /**
- * A quote item with a catalogue product id, a qty, a weight and its quote's grand total: what a cart
- * service reads off it.
+ * A quote item with a catalogue product id, a qty and a weight: what a cart service reads off it.
  *
  * Numbers are stored as the decimal strings Magento loads ('1.0000'), so a missing cast fails a test.
  */
-function quoteItemFor(int $productId = 1, float $qty = 1.0, float $weight = 0.0, float $grandTotal = 0.0): DataObject
+function quoteItemFor(int $productId = 1, float $qty = 1.0, float $weight = 0.0): DataObject
 {
     return new DataObject([
         'product'    => new DataObject(['id' => (string) $productId]),
         'product_id' => (string) $productId,
         'qty'        => sprintf('%.4F', $qty),
         'weight'     => sprintf('%.4F', $weight),
-        'quote'      => new DataObject(['grand_total' => sprintf('%.4F', $grandTotal)]),
     ]);
 }

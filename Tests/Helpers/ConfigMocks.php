@@ -8,7 +8,8 @@ use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\UserAgent;
 
 /**
- * A Config whose getConfigValue() and getGeneralConfig() answer from one lookup by full path.
+ * A Config whose getConfigValue(), getGeneralConfig() and getScopedConfig() answer from one lookup by
+ * full path. getScopedConfig() passes a null store id for the default scope.
  *
  * @param callable(string, ?int): mixed $lookup full config path and store id => value
  * @return Config|Mockery\MockInterface
