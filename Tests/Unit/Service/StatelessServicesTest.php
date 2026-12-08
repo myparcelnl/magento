@@ -5,6 +5,7 @@ declare(strict_types=1);
 use MyParcelNL\Magento\Service\CartShippingRules;
 use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
 use MyParcelNL\Magento\Service\Export\FulfilmentExport;
+use MyParcelNL\Magento\Service\Export\NewShipmentExport;
 use MyParcelNL\Magento\Service\Export\ReturnLabelMails;
 use MyParcelNL\Magento\Service\PackageTypeResolver;
 use MyParcelNL\Magento\Service\ShippingMethodDetails;
@@ -20,6 +21,7 @@ $statelessServices = [
     ShipmentTracks::class             => [ShipmentTracks::class],
     ReturnLabelMails::class           => [ReturnLabelMails::class],
     FulfilmentExport::class           => [FulfilmentExport::class],
+    NewShipmentExport::class          => [NewShipmentExport::class],
     PostnlMailboxInternational::class => [PostnlMailboxInternational::class],
 ];
 
