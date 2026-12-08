@@ -26,6 +26,15 @@ it('removes the dead rows for every carrier and every scope', function () {
     expect($harness->rows)->toBe([]);
 });
 
+it('removes the rows under the UPS prefix after the rename, which the carrier map does not hold yet', function () {
+    $harness = new MyParcelTokenLifecycleHarness();
+    $harness->save('myparcelnl_magento_upsstandard_settings/mailbox/pickup_mailbox', '1', 'default', 0);
+
+    createRemovePickupMailboxRows($harness)->run();
+
+    expect($harness->rows)->toBe([]);
+});
+
 it('leaves the mailbox settings that are still read', function () {
     $harness = new MyParcelTokenLifecycleHarness();
     $harness->save(Config::XML_PATH_POSTNL_SETTINGS . 'mailbox/pickup_mailbox', '1', 'default', 0);
