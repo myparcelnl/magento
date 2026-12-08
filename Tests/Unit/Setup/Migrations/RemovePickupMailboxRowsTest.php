@@ -16,19 +16,21 @@ it('removes the dead rows for every carrier and every scope', function () {
     $harness = new MyParcelTokenLifecycleHarness();
     $scopes  = [['default', 0], [ScopeInterface::SCOPE_WEBSITES, 2], [ScopeInterface::SCOPE_STORES, 5]];
 
-    foreach (array_values(Config::CARRIERS_XML_PATH_MAP) as $index => $carrierPath) {
+    $carrierPrefixes = [
+        'myparcelnl_magento_postnl_settings/',
+        'myparcelnl_magento_dhlforyou_settings/',
+        'myparcelnl_magento_dhleuroplus_settings/',
+        'myparcelnl_magento_dhlparcelconnect_settings/',
+        'myparcelnl_magento_ups_settings/',
+        'myparcelnl_magento_dpd_settings/',
+        'myparcelnl_magento_gls_settings/',
+        'myparcelnl_magento_trunkrs_settings/',
+    ];
+
+    foreach ($carrierPrefixes as $index => $carrierPrefix) {
         [$scope, $scopeId] = $scopes[$index % count($scopes)];
-        $harness->save($carrierPath . 'mailbox/pickup_mailbox', '1', $scope, $scopeId);
+        $harness->save($carrierPrefix . 'mailbox/pickup_mailbox', '1', $scope, $scopeId);
     }
-
-    createRemovePickupMailboxRows($harness)->run();
-
-    expect($harness->rows)->toBe([]);
-});
-
-it('removes the rows under the UPS prefix after the rename, which the carrier map does not hold yet', function () {
-    $harness = new MyParcelTokenLifecycleHarness();
-    $harness->save('myparcelnl_magento_upsstandard_settings/mailbox/pickup_mailbox', '1', 'default', 0);
 
     createRemovePickupMailboxRows($harness)->run();
 

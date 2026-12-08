@@ -91,15 +91,27 @@ it('finds a cart within the mailbox maximum light enough, and one above it too h
         ->and($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 2001.0)], Carrier::POSTNL, $range, 1))->toBeFalse();
 });
 
-it('lets the capability maximum lower the configured mailbox weight, and sets no limit without either', function () {
+it('lets the capability maximum lower the configured mailbox weight', function () {
+    $resolver = packageTypeResolverFor(
+        [Config::XML_PATH_POSTNL_SETTINGS . 'mailbox' => ['active' => '1', 'weight' => '2000']],
+        [],
+        static fn(): bool => false
+    );
+
+    $range = new WeightRange(null, 1500);
+
+    expect($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 1500.0)], Carrier::POSTNL, $range, 1))->toBeTrue()
+        ->and($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 1501.0)], Carrier::POSTNL, $range, 1))->toBeFalse();
+});
+
+it('sets no mailbox limit without a capability maximum or a configured weight', function () {
     $resolver = packageTypeResolverFor(
         [Config::XML_PATH_POSTNL_SETTINGS . 'mailbox' => ['active' => '1', 'weight' => '']],
         [],
         static fn(): bool => false
     );
 
-    expect($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 1501.0)], Carrier::POSTNL, new WeightRange(null, 1500), 1))->toBeFalse()
-        ->and($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 50000.0)], Carrier::POSTNL, WeightRange::unbounded(), 1))->toBeTrue();
+    expect($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 50000.0)], Carrier::POSTNL, WeightRange::unbounded(), 1))->toBeTrue();
 });
 
 it('finds a cart below the capability minimum too light for a mailbox', function () {

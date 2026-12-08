@@ -27,3 +27,12 @@ it('asks once for two stores that share one api key', function () {
     expect($r['history'])->toHaveCount(1)
         ->and($lookup->answeredPermissively())->toBeFalse();
 });
+
+it('never asks capabilities without a country', function () {
+    $r      = makeCapabilitiesProvider();
+    $lookup = capabilitiesLookupOver($r['provider']);
+
+    expect($lookup->forRequest(1, '')->isPermissive())->toBeTrue()
+        ->and($lookup->forApiKeyRequest(CAPABILITIES_TEST_API_KEY, '', 'package')->isPermissive())->toBeTrue()
+        ->and($r['history'])->toHaveCount(0);
+});

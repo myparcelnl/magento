@@ -273,7 +273,7 @@ class Checkout
                 $allowDeliveryOptions = $this->packageTypeResolver->fitsMailboxWeight(
                     $items,
                     $carrierName,
-                    $capabilities->weightRangeFor($carrierName, PackageType::MAILBOX_NAME),
+                    $capabilities->getWeightRangeFor($carrierName, PackageType::MAILBOX_NAME),
                     $this->storeId
                 );
             }
@@ -488,7 +488,7 @@ class Checkout
 
             // The weight range needs the answer per package type. Permissive means unreachable: do not ask again.
             $weightRanges[$packageTypeName] = $allowed[$packageTypeName] && ! $capabilities->isPermissive()
-                ? $this->getCapabilities($country, $packageTypeName)->weightRangeFor($carrierName, $packageTypeName)
+                ? $this->getCapabilities($country, $packageTypeName)->getWeightRangeFor($carrierName, $packageTypeName)
                 : WeightRange::unbounded();
         }
 

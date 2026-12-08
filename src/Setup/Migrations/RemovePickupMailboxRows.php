@@ -8,7 +8,7 @@ use Magento\Config\Model\ResourceModel\Config\Data\CollectionFactory;
 use Magento\Framework\App\Config\Storage\WriterInterface;
 
 /**
- * Deletes the stored `mailbox/pickup_mailbox` row of every carrier in Config::CARRIERS_XML_PATH_MAP.
+ * Deletes the stored `mailbox/pickup_mailbox` row under each prefix in CARRIER_PREFIXES.
  *
  * Nothing reads the value, and merchants could set it per scope, so rows can exist in every scope.
  * Idempotent.
@@ -17,15 +17,13 @@ class RemovePickupMailboxRows
 {
     private const FIELD = 'mailbox/pickup_mailbox';
 
-    // The carrier prefixes are fixed here on purpose: a later change of the carrier map must not change
-    // which rows the 6.0.0 step finds. Both UPS prefixes, so the order of the 6.0.0 steps does not matter.
+    // Fixed on purpose: a later change of the carrier map must not change which rows the 6.0.0 step finds.
     private const CARRIER_PREFIXES = [
         'myparcelnl_magento_postnl_settings/',
         'myparcelnl_magento_dhlforyou_settings/',
         'myparcelnl_magento_dhleuroplus_settings/',
         'myparcelnl_magento_dhlparcelconnect_settings/',
         'myparcelnl_magento_ups_settings/',
-        'myparcelnl_magento_upsstandard_settings/',
         'myparcelnl_magento_dpd_settings/',
         'myparcelnl_magento_gls_settings/',
         'myparcelnl_magento_trunkrs_settings/',

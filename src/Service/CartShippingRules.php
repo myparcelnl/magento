@@ -101,7 +101,7 @@ class CartShippingRules
      */
     public function getDropOffDelay(array $items): ?int
     {
-        $delays  = array_map('intval', $this->attributes->getColumn($this->getProductIds($items), 'dropoff_delay'));
+        $delays  = array_map('intval', $this->attributes->getColumnForItems($items, 'dropoff_delay'));
         $highest = $delays ? max($delays) : 0;
 
         return $highest > 0 ? $highest : null;
@@ -110,16 +110,7 @@ class CartShippingRules
     /** @param \Magento\Quote\Model\Quote\Item[] $items */
     private function anyItemHas(array $items, string $column): bool
     {
-        return (bool) array_filter($this->attributes->getColumn($this->getProductIds($items), $column));
-    }
-
-    /**
-     * @param  \Magento\Quote\Model\Quote\Item[] $items
-     * @return int[]
-     */
-    private function getProductIds(array $items): array
-    {
-        return array_map(static fn($item): int => (int) $item->getProductId(), $items);
+        return (bool) array_filter($this->attributes->getColumnForItems($items, $column));
     }
 
     /**
