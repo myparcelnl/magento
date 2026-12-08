@@ -9,8 +9,6 @@ use MyParcelNL\Magento\Service\Capabilities\Client;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Hash\Fingerprint;
 use MyParcelNL\Magento\Service\LogContext;
-use MyParcelNL\Magento\Service\UserAgent;
-use MyParcelNL\Sdk\Services\Web\AccountWebService;
 use MyParcelNL\Sdk\Support\Collection;
 use Psr\Log\LoggerInterface;
 use Throwable;
@@ -18,7 +16,7 @@ use Throwable;
 /**
  * Fetches a MyParcel account's settings and caches them under the api key's fingerprint.
  *
- * Two sources, one row: the account and its shop come from the SDK's account web service, the
+ * Two sources, one row: the account and its shop come from AccountLookup, the
  * contract definitions from the capabilities client in a single unfiltered call.
  *
  * Throws whatever the SDK throws: an invalid key must surface, but must not abort a config save, so the
@@ -30,7 +28,7 @@ class Importer
     private Fingerprint          $fingerprint;
     private LoggerInterface      $logger;
     private Client               $client;
-    private UserAgent            $userAgent;
+    private AccountLookup        $accountLookup;
     private ContractDefinitions  $contractDefinitions;
 
     public function __construct(
@@ -38,14 +36,14 @@ class Importer
         Fingerprint          $fingerprint,
         LoggerInterface      $logger,
         Client               $client,
-        UserAgent            $userAgent,
+        AccountLookup        $accountLookup,
         ContractDefinitions  $contractDefinitions
     ) {
         $this->configWriter        = $configWriter;
         $this->fingerprint         = $fingerprint;
         $this->logger              = $logger;
         $this->client              = $client;
-        $this->userAgent           = $userAgent;
+        $this->accountLookup       = $accountLookup;
         $this->contractDefinitions = $contractDefinitions;
     }
 
@@ -93,11 +91,8 @@ class Importer
      */
     private function fetchConfigurations(string $apiKey): Collection
     {
-        $accountService = (new AccountWebService())->setUserAgents($this->userAgent->map())
-                                                   ->setApiKey($apiKey);
-
         // each api key points to a specific shop in an account, so we can just take the first one.
-        $account = $accountService->getAccount();
+        $account = $this->accountLookup->getAccount($apiKey);
         $shop    = $account->getShops()
                            ->first()
         ;
