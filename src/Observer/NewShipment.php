@@ -28,6 +28,7 @@ use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Export\ShipmentBuilder;
 use MyParcelNL\Magento\Service\Export\ShipmentExportService;
 use MyParcelNL\Magento\Service\OrderGridColumns;
+use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
 
 /**
  * Exports a shipment to MyParcel as Magento saves it.
@@ -146,7 +147,7 @@ class NewShipment implements ObserverInterface
         $builtShipments = [];
 
         for ($collo = 1; $collo <= $amount; $collo++) {
-            $track = ShipmentBuilder::newTrackFor($this->objectManager, $shipment);
+            $track = $this->objectManager->get(ShipmentTracks::class)->createTrack($shipment);
 
             try {
                 $builtShipments[] = $builder->build($track, $options, $collo);
