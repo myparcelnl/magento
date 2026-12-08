@@ -36,6 +36,16 @@ it('converts grams to the weight type of the merchant', function (string $weight
     'gram' => [WeightType::GRAM, 2000.0],
 ]);
 
+it('reads the weight type at default scope and ignores a store row', function () {
+    $config = Mockery::mock(Config::class);
+    $config->shouldReceive('getConfigValue')->andReturn(WeightType::KILO);
+    $config->shouldReceive('getScopedConfig')
+           ->with(Config::XML_PATH_WEIGHT_TYPE, 'default')
+           ->andReturn(WeightType::GRAM);
+
+    expect((new Weight($config))->convertToGrams(2.0))->toBe(2);
+});
+
 it('returns weight as-is when unit is grams', function () {
     $config = createConfig(['print/weight_indication' => 'gram']);
     $weight = new Weight($config);
