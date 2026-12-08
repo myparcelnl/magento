@@ -90,9 +90,8 @@ class PackageTypeResolver
 
         $maxMailboxWeight = $this->getMaxMailboxWeight($carrierPath, $mailboxRange->getMaxGrams(), $storeId);
 
-        $productIds    = array_map(static fn($item): int => (int) $item->getProductId(), $items);
-        $digitalStamps = $this->attributes->getColumn($productIds, 'digital_stamp');
-        $mailboxQtys   = $this->attributes->getColumn($productIds, 'fit_in_mailbox');
+        $digitalStamps = $this->attributes->getColumnForItems($items, 'digital_stamp');
+        $mailboxQtys   = $this->attributes->getColumnForItems($items, 'fit_in_mailbox');
 
         $weight       = $this->weight->getItemsWeight($items);
         $percentage   = 0.0;
@@ -130,14 +129,11 @@ class PackageTypeResolver
             }
         }
 
-        $maxDigitalStampGrams = $digitalStampRange->getMaxGrams();
-
         // @TODO: let capabilities decide where a digital stamp may go, as they do for the other types.
         if ($digitalStamp
             && $candidates->has(PackageType::DIGITAL_STAMP_NAME)
             && CountryCodes::CC_NL === $country
-            && (null === $maxDigitalStampGrams || $this->weight->convertToGrams($weight) <= $maxDigitalStampGrams)
-            && $this->isNotBelowMinimum($weight, $digitalStampRange)
+            && $this->isWithinGrams($this->weight->convertToGrams($weight), $digitalStampRange)
         ) {
             return PackageType::DIGITAL_STAMP_NAME;
         }
@@ -174,6 +170,15 @@ class PackageTypeResolver
         $weight           = $this->weight->getItemsWeight($items);
 
         return $maxMailboxWeight > 0.0 && $weight <= $maxMailboxWeight && $this->isNotBelowMinimum($weight, $range);
+    }
+
+    /** Read as the export reads a digital stamp without a preset: a cart without weight is Weight::DEFAULT_WEIGHT. */
+    private function isWithinGrams(int $grams, WeightRange $range): bool
+    {
+        $minGrams = $range->getMinGrams();
+        $maxGrams = $range->getMaxGrams();
+
+        return (null === $minGrams || $grams >= $minGrams) && (null === $maxGrams || $grams <= $maxGrams);
     }
 
     /** @param float $weight in the weight type */

@@ -150,6 +150,18 @@ it('changes no value when the scopes only repeat the default', function () {
     $logger->shouldNotHaveReceived('notice');
 });
 
+it('writes no default when the scopes only repeat the absent default', function () {
+    $harness = new MyParcelTokenLifecycleHarness();
+    $logger  = Mockery::spy(LoggerInterface::class);
+    $harness->save(WEIGHT_TYPE_PATH, 'gram', ScopeInterface::SCOPE_WEBSITES, 1);
+    $harness->save(WEIGHT_TYPE_PATH, 'gram', ScopeInterface::SCOPE_STORES, 2);
+
+    createUnscopeWeightIndication($harness, $logger, [1 => 1, 2 => 1])->run();
+
+    expect(getWeightIndicationRows($harness))->toBe([]);
+    $logger->shouldNotHaveReceived('notice');
+});
+
 it('promotes the weight type of the only website over the default, and a second run changes nothing', function () {
     $harness = new MyParcelTokenLifecycleHarness();
     $harness->save(WEIGHT_TYPE_PATH, 'kilo', 'default', 0);

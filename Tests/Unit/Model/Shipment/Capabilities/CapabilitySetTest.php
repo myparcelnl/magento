@@ -101,7 +101,7 @@ it('reports the weight maximum in grams, taking the highest of the matching resu
         capabilityResult(['packageTypes' => ['DIGITAL_STAMP']]),
     ]);
 
-    $max = static fn(string $carrier, string $packageType): ?int => $set->weightRangeFor($carrier, $packageType)->getMaxGrams();
+    $max = static fn(string $carrier, string $packageType): ?int => $set->getWeightRangeFor($carrier, $packageType)->getMaxGrams();
 
     expect($max(Carrier::POSTNL, PackageType::MAILBOX_NAME))->toBe(2000)
         ->and($max(Carrier::POSTNL, PackageType::PACKAGE_NAME))->toBe(23500)
@@ -119,18 +119,20 @@ it('reports the weight minimum in grams, each bound converted with its own unit'
     $set = CapabilitySet::fromApiResults([
         capabilityResult(['packageTypes' => ['MAILBOX']] + $weight(['value' => 50, 'unit' => 'g'])),
         capabilityResult(['packageTypes' => ['MAILBOX']] + $weight(['value' => 0.02, 'unit' => 'kg'])),
+        capabilityResult(['packageTypes' => ['SMALL_PACKAGE']] + $weight(['value' => 0.0035, 'unit' => 'kg'])),
     ]);
 
-    $range = $set->weightRangeFor(Carrier::POSTNL, PackageType::MAILBOX_NAME);
+    $range = $set->getWeightRangeFor(Carrier::POSTNL, PackageType::MAILBOX_NAME);
 
     expect($range->getMinGrams())->toBe(20)
-        ->and($range->getMaxGrams())->toBe(2000);
+        ->and($range->getMaxGrams())->toBe(2000)
+        ->and($set->getWeightRangeFor(Carrier::POSTNL, PackageType::PACKAGE_SMALL_NAME)->getMinGrams())->toBe(4);
 });
 
 it('reports no weight bounds when permissive or from contract definitions', function () {
-    $permissive = CapabilitySet::permissive()->weightRangeFor(Carrier::POSTNL, PackageType::MAILBOX_NAME);
+    $permissive = CapabilitySet::permissive()->getWeightRangeFor(Carrier::POSTNL, PackageType::MAILBOX_NAME);
     $contract   = CapabilitySet::fromContractDefinitionItems([contractDefinitionItem()])
-        ->weightRangeFor(Carrier::POSTNL, PackageType::MAILBOX_NAME);
+        ->getWeightRangeFor(Carrier::POSTNL, PackageType::MAILBOX_NAME);
 
     expect([$permissive->getMinGrams(), $permissive->getMaxGrams()])->toBe([null, null])
         ->and([$contract->getMinGrams(), $contract->getMaxGrams()])->toBe([null, null]);

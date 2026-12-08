@@ -23,7 +23,7 @@ use MyParcelNL\Magento\Service\Tax;
  * unseeded request does.
  *
  * $forced is what the order carries whatever the shopper picks; an empty list is the ordinary
- * order, which never reaches a narrowed lookup.
+ * order, which asks the narrowed answer of an allowed package type only for its weight range.
  *
  * The cases read the PackageTypeCandidates that checkPackageType() hands to the resolver. The
  * resolver mock offers every package type the capabilities allow, as if every config toggle is on.
@@ -51,8 +51,8 @@ function createCheckoutWith(array $capabilities, string $country = 'NL', array $
 
     $config = createPermissiveConfig();
 
-    // checkPackageType() asks each allowed package type for its weight maximum; a test that seeds
-    // no answer for one gets the agnostic answer, which carries no maximum. Never for a permissive
+    // checkPackageType() asks each allowed package type for its weight range; a test that seeds
+    // no answer for one gets the agnostic answer, which carries no weight range. Never for a permissive
     // answer: those tests prove that no narrowed question is asked.
     if (isset($capabilities['']) && ! $capabilities['']->isPermissive()) {
         $capabilities += array_fill_keys(PackageTypeCandidates::ALL, $capabilities['']);
@@ -114,13 +114,13 @@ it('hands the resolver the weight range of each allowed package type, from the a
     ];
 
     $checkoutSetup = createCheckoutWith([
-        ''              => CapabilitySet::fromApiResults([
+        ''                              => CapabilitySet::fromApiResults([
             capabilityResult(['packageTypes' => ['PACKAGE', 'MAILBOX', 'SMALL_PACKAGE']]),
         ]),
-        'mailbox'       => CapabilitySet::fromApiResults([
+        PackageType::MAILBOX_NAME       => CapabilitySet::fromApiResults([
             capabilityResult(['packageTypes' => ['MAILBOX']] + $maxWeight(2000)),
         ]),
-        'package_small' => CapabilitySet::fromApiResults([
+        PackageType::PACKAGE_SMALL_NAME => CapabilitySet::fromApiResults([
             capabilityResult(['packageTypes' => ['SMALL_PACKAGE']]),
         ]),
     ]);
@@ -235,8 +235,8 @@ it('restricts nothing when capabilities could not be reached, even with a forced
  * getDeliveryData() is private and reaches for tax, delivery costs and a dozen config keys, so it
  * is driven with only the collaborators its carrier loop touches.
  *
- * @param array{hidesDeliveryOptions?: bool, fitsMailboxWeight?: bool, pickupActive?: bool, allowsPriorityDelivery?: bool} $answers what the cart rules,
- *        the resolver and the carrier's pickup/active setting answer
+ * @param array{hidesDeliveryOptions?: bool, fitsMailboxWeight?: bool|callable, pickupActive?: bool, allowsPriorityDelivery?: bool} $answers what the cart rules,
+ *        the resolver and the carrier's pickup/active setting answer; a callable fitsMailboxWeight gets the resolver's arguments
  */
 function carrierSettingsFor(
     string $carrierName,
@@ -252,7 +252,10 @@ function carrierSettingsFor(
     $cartRules     = $checkoutSetup['cartRules'];
 
     $cartRules->shouldReceive('hidesDeliveryOptions')->andReturn($answers['hidesDeliveryOptions'] ?? false);
-    $checkoutSetup['packageTypeResolver']->shouldReceive('fitsMailboxWeight')->andReturn($answers['fitsMailboxWeight'] ?? true);
+    $fitsMailboxWeight = $answers['fitsMailboxWeight'] ?? true;
+    $checkoutSetup['packageTypeResolver']->shouldReceive('fitsMailboxWeight')->andReturnUsing(
+        is_callable($fitsMailboxWeight) ? $fitsMailboxWeight : static fn(): bool => $fitsMailboxWeight
+    );
     $checkoutSetup['config']->shouldReceive('getBoolConfig')->with(Mockery::any(), 'pickup/active')
                             ->andReturn($answers['pickupActive'] ?? true);
 
@@ -328,12 +331,22 @@ it('hides delivery options and pickup when a product in the cart forbids them', 
         ->and($settings['allowPickupLocations'])->toBeFalse();
 });
 
-it('offers delivery options for a mailbox cart only up to the carrier\'s mailbox maximum', function (bool $fits) {
-    $capabilities = ['mailbox' => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['MAILBOX']])])];
+it('offers delivery options for a mailbox cart only when it fits the capability mailbox range', function (bool $fits) {
+    $capabilities = [PackageType::MAILBOX_NAME => CapabilitySet::fromApiResults([capabilityResult([
+        'packageTypes'       => ['MAILBOX'],
+        'physicalProperties' => ['weight' => ['min' => ['value' => 0, 'unit' => 'g'], 'max' => ['value' => 2000, 'unit' => 'g']]],
+    ])])];
+    $asked       = [];
+    $fitsMailbox = static function (array $items, string $carrierName, WeightRange $range, ?int $storeId) use (&$asked, $fits): bool {
+        $asked[$carrierName] = [$range->getMaxGrams(), $storeId];
 
-    $settings = carrierSettingsFor(Carrier::POSTNL, $capabilities, [], PackageType::MAILBOX_NAME, 0.0, ['fitsMailboxWeight' => $fits]);
+        return $fits;
+    };
 
-    expect($settings['allowDeliveryOptions'])->toBe($fits);
+    $settings = carrierSettingsFor(Carrier::POSTNL, $capabilities, [], PackageType::MAILBOX_NAME, 0.0, ['fitsMailboxWeight' => $fitsMailbox]);
+
+    expect($settings['allowDeliveryOptions'])->toBe($fits)
+        ->and($asked[Carrier::POSTNL] ?? null)->toBe([2000, 1]);
 })->with(['within the maximum' => [true], 'above the maximum' => [false]]);
 
 it('offers priority delivery only when capabilities and the cart both allow it', function (bool $capable, bool $cartAllows) {

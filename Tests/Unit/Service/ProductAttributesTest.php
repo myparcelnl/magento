@@ -26,9 +26,8 @@ it('reads a whole batch in one load', function () {
 it('never asks twice for a product it already loaded', function () {
     $attributes = productAttributesFor([7 => ['myparcel_age_check' => '1']], $loads);
 
-    $attributes->preload([7]);
-    $attributes->getValue(7, 'age_check');
     $attributes->getColumn([7], 'age_check');
+    $attributes->getColumn([7], 'classification');
 
     expect($loads)->toHaveCount(1);
 });
@@ -53,17 +52,24 @@ it('treats an empty string as a row that says nothing', function () {
     // The raw reader answered '' here, and every caller then had to test for it separately.
     $attributes = productAttributesFor([7 => ['myparcel_age_check' => '']]);
 
-    expect($attributes->getColumn([7], 'age_check'))->toBe([])
-        ->and($attributes->getValue(7, 'age_check'))->toBeNull();
+    expect($attributes->getColumn([7], 'age_check'))->toBe([]);
 });
 
 it('does not re-query a product the collection never returned', function () {
     // Deleted, or out of this store. Absent is an answer, not a miss to retry.
     $attributes = productAttributesFor([], $loads);
 
-    $attributes->getValue(7, 'age_check');
-    $attributes->getValue(7, 'age_check');
+    $attributes->getColumn([7], 'age_check');
 
-    expect($loads)->toHaveCount(1)
-        ->and($attributes->getValue(7, 'age_check'))->toBeNull();
+    expect($attributes->getColumn([7], 'age_check'))->toBe([])
+        ->and($loads)->toHaveCount(1);
+});
+
+it('answers a column for the products of a list of items', function () {
+    $attributes = productAttributesFor([
+        7 => ['myparcel_digital_stamp' => '1'],
+        9 => ['myparcel_digital_stamp' => '0'],
+    ]);
+
+    expect($attributes->getColumnForItems([quoteItemFor(7), quoteItemFor(9)], 'digital_stamp'))->toBe([7 => '1', 9 => '0']);
 });

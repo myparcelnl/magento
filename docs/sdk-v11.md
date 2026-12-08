@@ -228,6 +228,10 @@ The module stores what the merchant types, up to 18 characters, and sends digits
 - Euro-to-cent conversion rounds instead of truncating.
 - A mailbox abroad also needs the mailbox switched on. A mailbox switched off kept its international
   toggle, and the checkout still offered a mailbox abroad.
+- The minimum and maximum weight of a mailbox, digital stamp and package small come from the
+  account's capabilities. A weight setting can make the maximum lower, not higher, and an empty one
+  means the carrier's maximum. The mailbox weight has no 2000 gram default any more, so a shop that
+  never saved it gets the carrier's maximum.
 - The checkout decides a forced age check as the export does: a product's own value first, the
   carrier default only when no product has one.
 

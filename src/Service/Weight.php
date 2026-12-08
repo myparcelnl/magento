@@ -20,13 +20,7 @@ class Weight
         $this->config = $config;
     }
 
-    /**
-     * Returns weight in grams based on configured weight indication, defaults to self::DEFAULT_WEIGHT
-     *
-     * @param null|float $weight
-     *
-     * @return int
-     */
+    /** Convert a weight in the weight type to grams; no weight gives self::DEFAULT_WEIGHT. */
     public function convertToGrams(?float $weight): int
     {
         if ($this->isKiloWeightType()) {
