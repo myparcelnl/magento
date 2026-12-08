@@ -9,8 +9,8 @@ use Magento\Framework\Exception\LocalizedException;
 use MyParcelNL\Magento\Controller\Adminhtml\LabelExportAction;
 use MyParcelNL\Magento\Model\Sales\MagentoCollection;
 use MyParcelNL\Magento\Model\Sales\MagentoShipmentCollection;
+use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Export\ExportResponse;
-use MyParcelNL\Magento\Ui\Component\Listing\Column\TrackAndTrace;
 
 /**
  * The shipment grid's export: creates the MyParcel shipments for the selected shipments.
@@ -62,7 +62,7 @@ class CreateAndPrintMyParcelTrack extends LabelExportAction
             ->updateMagentoTrack()
         ;
 
-        if (TrackAndTrace::VALUE_CONCEPT === $this->shipmentCollection->getOption('request_type')) {
+        if (Config::REQUEST_TYPE_CONCEPT === $this->shipmentCollection->getOption('request_type')) {
             return null;
         }
 
