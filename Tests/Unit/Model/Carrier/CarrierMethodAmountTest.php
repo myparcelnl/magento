@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 use Magento\Quote\Model\Quote;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
-use MyParcelNL\Magento\Model\Carrier\Carrier;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\DeliveryCosts;
+use MyParcelNL\Magento\Service\ShippingMethodDetails;
 
 /**
  * @param array<string, string> $configValues by full path
@@ -32,18 +32,14 @@ function methodAmountFor(
         $deliveryCosts->shouldReceive('getBasePrice')->andReturn($basePrice);
     }
 
-    $method = newInstanceWithoutConstructor(Carrier::class);
-    setPrivateProperty($method, 'config', $config);
-    setPrivateProperty($method, 'deliveryCosts', $deliveryCosts);
-
-    setPrivateProperty($method, 'deliveryOptions', DeliveryOptions::fromCheckoutData([
+    $deliveryOptions = DeliveryOptions::fromCheckoutData([
         'carrier'         => $carrier,
         'packageType'     => PackageType::PACKAGE_NAME,
         'deliveryType'    => $deliveryType,
         'shipmentOptions' => $shipmentOptions,
-    ]));
+    ]);
 
-    return invokePrivateMethod($method, 'getMethodAmount', [Mockery::mock(Quote::class)]);
+    return (new ShippingMethodDetails($config, $deliveryCosts))->getAmount(Mockery::mock(Quote::class), $deliveryOptions);
 }
 
 it('adds the fee of the delivery type and of the options to the base price', function () {
@@ -79,16 +75,14 @@ it('lists every option that is on in the method title, also one stored as 1', fu
     $config = Mockery::mock(Config::class);
     $config->shouldReceive('getGeneralConfig')->with('shipping_methods/show_details_in_summary')->andReturn('1');
 
-    $method = newInstanceWithoutConstructor(Carrier::class);
-    setPrivateProperty($method, 'config', $config);
-    setPrivateProperty($method, 'deliveryOptions', DeliveryOptions::fromCheckoutData([
+    $deliveryOptions = DeliveryOptions::fromCheckoutData([
         'carrier'         => 'postnl',
         'packageType'     => PackageType::PACKAGE_NAME,
         'deliveryType'    => DeliveryType::STANDARD_NAME,
         'shipmentOptions' => ['signature' => 1, 'only_recipient' => 0, 'insurance' => 500],
-    ]));
+    ]);
 
-    $title = invokePrivateMethod($method, 'getMethodTitle', [Mockery::mock(Quote::class)]);
+    $title = (new ShippingMethodDetails($config, Mockery::mock(DeliveryCosts::class)))->getTitle($deliveryOptions);
 
     expect($title)->toBe('PostNL Standard delivery, Package, Signature on receipt');
 });
