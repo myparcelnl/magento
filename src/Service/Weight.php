@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MyParcelNL\Magento\Service;
 
+use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Quote\Model\Quote;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Source\WeightType;
@@ -44,7 +45,10 @@ class Weight
     /** Check whether the merchant weighs products in kilos; the setting exists at default scope only. */
     public function isKiloWeightType(): bool
     {
-        return WeightType::KILO === $this->config->getConfigValue(Config::XML_PATH_WEIGHT_TYPE);
+        return WeightType::KILO === $this->config->getScopedConfig(
+            Config::XML_PATH_WEIGHT_TYPE,
+            ScopeConfigInterface::SCOPE_TYPE_DEFAULT
+        );
     }
 
     /**
