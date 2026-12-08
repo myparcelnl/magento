@@ -39,8 +39,8 @@ The form shows the `label` of the option's row. Add its translation to every loc
 ### An option in the checkout
 
 `checkout` gives the fee to the rate and to the widget. The checkout widget must support the option,
-and `Model\Quote\Checkout` must switch it on: add its `allow<Name>` key, from `hasOption()` and
-`delivery/<name>_active`. Add `delivery/<name>_active` and `delivery/<name>_fee` to
+and `Service\CheckoutCarrierSettings::getCarrierSettings()` must switch it on: add its `allow<Name>`
+key, from `hasOption()` and `delivery/<name>_active`. Add `delivery/<name>_active` and `delivery/<name>_fee` to
 `etc/dynamic_settings.json` for each carrier that offers the option, as `signature` does.
 
 ### A rule that capabilities do not give
