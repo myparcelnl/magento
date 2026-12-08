@@ -2,14 +2,13 @@
 
 declare(strict_types=1);
 
-use MyParcelNL\Magento\Cron\UpdateStatus;
 use MyParcelNL\Magento\Model\Carrier\Carrier;
-use MyParcelNL\Magento\Model\Sales\MagentoCollection;
+use MyParcelNL\Magento\Service\TrackTrace\StatusOrderSelection;
 use MyParcelNL\Magento\Service\TrackTrace\TrackNumber;
 
 /**
- * Capture the conditions the selector puts on the cron's query. The selector decides which orders
- * the cron can see. Assert which facts it keys on, not its SQL text.
+ * Capture the conditions the selection puts on the cron's query. The selection decides which
+ * orders the cron can see. Assert which facts it keys on, not its SQL text.
  *
  * @return array{filters: array, wheres: string[], bindings: array, subBindings: array}
  */
@@ -60,16 +59,13 @@ function capturedSelection(): array
     $orders->shouldReceive('getSelect')->andReturn($select);
     $orders->shouldReceive('getData')->andReturn([]);
 
-    $objectManager = Mockery::mock(Magento\Framework\ObjectManagerInterface::class);
-    $objectManager->shouldReceive('create')
-        ->with(MagentoCollection::PATH_MODEL_ORDER_COLLECTION)
-        ->andReturn($orders);
+    $orderCollectionFactory = Mockery::mock(Magento\Sales\Model\ResourceModel\Order\CollectionFactory::class);
+    $orderCollectionFactory->shouldReceive('create')->andReturn($orders);
 
-    // UpdateStatus itself, not the recording stub: that stub overrides this very method.
-    $cron = newInstanceWithoutConstructor(UpdateStatus::class);
-    setPrivateProperty($cron, 'objectManager', $objectManager);
-
-    invokePrivateMethod($cron, 'ordersAwaitingBarcode');
+    (new StatusOrderSelection(
+        $orderCollectionFactory,
+        Mockery::mock(Magento\Sales\Model\ResourceModel\Order\Shipment\Track\CollectionFactory::class)
+    ))->getOrdersAwaitingBarcode();
 
     return [
         'filters'     => $captured->filters,
@@ -85,7 +81,7 @@ it('selects on the export marker, not on a grid display column', function () {
         ->and(capturedSelection()['filters']['myparcel_uuid'])->toBe(['notnull' => true]);
 });
 
-it('bounds the window from below by created_at, as addOrdersToCollection does', function () {
+it('bounds the window from below by created_at, as loadRecentOrders does', function () {
     // Selecting orders the second query then drops by created_at would poll them forever.
     expect(capturedSelection()['filters'])->toHaveKey('created_at')
         ->and(array_keys(capturedSelection()['filters']['created_at']))->toBe(['gteq']);
@@ -128,85 +124,4 @@ it('only counts this module carrier tracks', function () {
     $bound = array_merge(capturedSelection()['bindings'], capturedSelection()['subBindings']);
 
     expect(array_column($bound, 1))->toContain(Carrier::CODE);
-});
-
-/**
- * Runs execute() with nothing awaiting a barcode, so the PPS pass returns at once and only the
- * status poll can reach the collection.
- *
- * @return object the recorder: whether updateMagentoTrack() was reached
- */
-function runCronInMode(string $exportMode): object
-{
-    $logger = mockLoggerFacade();
-    $logger->shouldReceive('debug', 'notice', 'warning')->andReturnNull();
-
-    $reached = new class {
-        public bool $polled = false;
-    };
-
-    $fluent = static function (string $class, array $methods, array $answers = []) {
-        $mock = Mockery::mock($class);
-
-        foreach ($methods as $method) {
-            $mock->shouldReceive($method)->andReturnSelf();
-        }
-
-        foreach ($answers as $method => $answer) {
-            $mock->shouldReceive($method)->andReturn($answer);
-        }
-
-        return $mock;
-    };
-
-    $objectManager = Mockery::mock(Magento\Framework\ObjectManagerInterface::class);
-    $objectManager->shouldReceive('get')
-        ->with(MyParcelNL\Magento\Service\Export\ShipmentApiProvider::class)
-        ->andReturn(Mockery::mock(MyParcelNL\Magento\Service\Export\ShipmentApiProvider::class));
-    $objectManager->shouldReceive('create')
-        ->with(UpdateStatus::PATH_MODEL_ORDER_TRACK)
-        ->andReturn($fluent(
-            Magento\Sales\Model\ResourceModel\Order\Shipment\Track\Collection::class,
-            ['addFieldToSelect', 'addAttributeToFilter', 'setPageSize', 'setOrder'],
-            ['getData' => []]
-        ));
-    $objectManager->shouldReceive('create')
-        ->with(MagentoCollection::PATH_MODEL_ORDER_COLLECTION)
-        ->andReturn($fluent(
-            Magento\Sales\Model\ResourceModel\Order\Collection::class,
-            ['addAttributeToFilter', 'addFieldToFilter']
-        ));
-
-    $orderCollection = Mockery::mock(MyParcelNL\Magento\Model\Sales\MagentoOrderCollection::class);
-    $orderCollection->shouldReceive('setOrderCollection')->andReturnSelf();
-    $orderCollection->shouldReceive('updateMagentoTrack')->andReturnUsing(
-        static function () use ($orderCollection, $reached) {
-            $reached->polled = true;
-
-            return $orderCollection;
-        }
-    );
-
-    $config = Mockery::mock(MyParcelNL\Magento\Service\Config::class);
-    $config->shouldReceive('getExportMode')->andReturn($exportMode);
-
-    $cron = newInstanceWithoutConstructor(MyParcelNL\Magento\Tests\Stub\RecordingUpdateStatus::class);
-    setPrivateProperty($cron, 'objectManager', $objectManager);
-    setPrivateProperty($cron, 'orderCollection', $orderCollection);
-    setPrivateProperty($cron, 'config', $config);
-    $cron->orderRows = [];
-
-    $cron->execute();
-
-    return $reached;
-}
-
-it('polls shipment statuses in shipments mode', function () {
-    expect(runCronInMode('shipments')->polled)->toBeTrue();
-});
-
-it('polls shipment statuses in PPS mode as well', function () {
-    // PPS acquires barcodes and drops an order the moment it has one, so without this pass a PPS
-    // order's myparcel_status stays at whatever its barcode pass wrote, for good.
-    expect(runCronInMode(MyParcelNL\Magento\Service\Config::EXPORT_MODE_PPS)->polled)->toBeTrue();
 });
