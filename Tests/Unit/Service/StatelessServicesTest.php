@@ -5,6 +5,7 @@ declare(strict_types=1);
 use MyParcelNL\Magento\Service\CartShippingRules;
 use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
 use MyParcelNL\Magento\Service\PackageTypeResolver;
+use MyParcelNL\Magento\Service\ShippingMethodDetails;
 use MyParcelNL\Magento\Service\AccountSettings\PostnlMailboxInternational;
 
 /** These services are shared between carriers and carts, so each may hold its injected collaborators only. */
@@ -12,6 +13,7 @@ $statelessServices = [
     PackageTypeResolver::class        => [PackageTypeResolver::class],
     CartShippingRules::class          => [CartShippingRules::class],
     CheckoutCarrierSettings::class    => [CheckoutCarrierSettings::class],
+    ShippingMethodDetails::class      => [ShippingMethodDetails::class],
     PostnlMailboxInternational::class => [PostnlMailboxInternational::class],
 ];
 
