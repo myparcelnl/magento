@@ -21,6 +21,8 @@ function configAnswering(callable $lookup): Config
     $config->shouldReceive('getGeneralConfig')
            ->andReturnUsing(static fn(string $code = '', ?int $storeId = null) => $lookup(Config::XML_PATH_GENERAL . $code, $storeId));
     $config->shouldReceive('getBoolConfig')->passthru();
+    $config->shouldReceive('getScopedConfig')
+           ->andReturnUsing(static fn(string $path, string $scopeName = 'default', $scopeId = null) => $lookup($path, 'default' === $scopeName ? null : (int) $scopeId));
 
     return $config;
 }
@@ -64,8 +66,10 @@ function createConfig(
             return $carrierValues[$carrier][$code] ?? [];
         });
     $config->shouldReceive('getScopedConfig')
-        ->andReturnUsing(function (string $path, string $scopeName = 'default', $scopeId = null) use ($scopedValues) {
-            return $scopedValues[$scopeName][(int) $scopeId][$path] ?? null;
+        ->andReturnUsing(function (string $path, string $scopeName = 'default', $scopeId = null) use ($config, $scopedValues) {
+            // The default scope falls back to $values; $perStoreValues never reach it.
+            return $scopedValues[$scopeName][(int) $scopeId][$path]
+                ?? ('default' === $scopeName ? $config->getConfigValue($path) : null);
         });
     $config->shouldReceive('getExportChunkSize')->passthru();
 
