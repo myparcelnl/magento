@@ -171,6 +171,23 @@ class CapabilitySet
         return $this->permissive || null !== $this->optionValue($carrier, $packageType, $option);
     }
 
+    /**
+     * Check whether the account offers all these options on one package type. Not optionsFor(): it has
+     * no permissive guard, so an unreachable service would read as "supports nothing".
+     *
+     * @param string[] $options
+     */
+    public function hasEveryOption(string $carrier, ?string $packageType, array $options): bool
+    {
+        foreach ($options as $option) {
+            if (! $this->hasOption($carrier, $packageType, $option)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /** Get the option's generated model from the first matching result that carries it. */
     public function optionValue(string $carrier, ?string $packageType, string $option): ?ModelInterface
     {
