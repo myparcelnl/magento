@@ -113,6 +113,7 @@ function createOrder(array $overrides = []): Order
         'getBillingAddress'  => null,
         'getItems'           => [],
         'getId'              => 1,
+        'getEntityId'        => 1,
         'getGrandTotal'      => 0.0,
         'getWeight'          => 0.0,
     ];

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Magento\Framework\Message\ManagerInterface;
+use MyParcelNL\Magento\Service\Export\ReturnLabelMails;
 use MyParcelNL\Magento\Service\Export\ShipmentExportService;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\FixedShipmentRecipient;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\ShipmentDefsShipment;
@@ -18,7 +19,7 @@ use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\ShipmentDefsShipment;
  * @param array<string,array<int,int>>                          $returns per key, return id => parent id
  * @param array<int,\Magento\Sales\Model\Order\Shipment\Track[]>   $tracks  keyed by Magento shipment id
  * @param int[]                                                 $ids     MyParcel shipment ids of key-a
- * @param object[]                                              $shipments Magento shipments in the collection
+ * @param object[]                                              $shipments Magento shipments of the export
  * @param array<string,int[]>                                   $idsByApiKey replaces $ids for a run over several keys
  *
  * @return array{sent: bool, errors: string[], successes: int, rows: array}
@@ -62,25 +63,21 @@ function returnMailRun(
         }
     );
 
-    $collection = partialOrderCollection($shipments);
-    $collection->shouldReceive('getMyparcelConsignmentIdsByApiKey')->andReturn($idsByApiKey ?: ['key-a' => $ids]);
-    $collection->shouldReceive('tracksByShipmentId')->andReturn($tracks);
-    setPrivateProperty($collection, 'exportService', $exportService);
-    setPrivateProperty($collection, 'messageManager', $messageManager);
+    $returnLabelMails = new ReturnLabelMails($exportService, $messageManager, shipmentTracksWith([]));
 
-    $sent = $collection->sendReturnLabelMails();
+    $sent = $returnLabelMails->send($idsByApiKey ?: ['key-a' => $ids], $tracks, shipmentCollectionOf($shipments));
 
     return ['sent' => $sent, 'rows' => $rows] + $recorded;
 }
 
 /** A Magento shipment of the given order, as the collection iterates it. */
-function returnMailMagentoShipment(int $id, string $incrementId): object
+function returnMailMagentoShipment(int $shipmentId, string $incrementId): object
 {
     $order = Mockery::mock(\Magento\Sales\Model\Order::class);
     $order->shouldReceive('getIncrementId')->andReturn($incrementId);
 
     $shipment = Mockery::mock(\Magento\Sales\Model\Order\Shipment::class);
-    $shipment->shouldReceive('getId')->andReturn($id);
+    $shipment->shouldReceive('getId')->andReturn($shipmentId);
     $shipment->shouldReceive('getOrder')->andReturn($order);
 
     return $shipment;
@@ -100,12 +97,12 @@ function returnMailTrack(int $myParcelId, int $parentId, string $barcode = ''): 
  * The real type fetchLatestWithErrors() answers with, not a double. This class has no getCarrier(); the
  * export's shipment class does. The real type makes a wrong call a test failure, not an admin fatal.
  */
-function returnMailShipment(int $id = 111, int $carrierId = 1): ShipmentDefsShipment
+function returnMailShipment(int $shipmentId = 111, int $carrierId = 1): ShipmentDefsShipment
 {
     return (new ShipmentDefsShipment())
-        ->setId($id)
+        ->setId($shipmentId)
         ->setCarrierId($carrierId)
-        ->setBarcode('BARCODE' . $id)
+        ->setBarcode('BARCODE' . $shipmentId)
         ->setRecipient(new FixedShipmentRecipient([
             'person' => 'Test Person',
             'email'  => 'test@example.test',

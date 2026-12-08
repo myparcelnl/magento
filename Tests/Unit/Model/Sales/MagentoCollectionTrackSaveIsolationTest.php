@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use MyParcelNL\Magento\Service\Export\ShipmentExportService;
+use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
+
 /**
  * One unsaveable track must not end the run.
  *
@@ -46,18 +49,13 @@ function collectionWhoseFirstTrackCannotSave(): array
     };
 
     $shipment   = createShipment();
-    $collection = partialOrderCollection([$shipment]);
-
-    $collection->shouldReceive('tracksByShipmentId')
-               ->andReturn([(int) $shipment->getId() => [$track(4242, true), $track(4243, false)]]);
-    $collection->shouldReceive('getMyparcelConsignmentIdsByApiKey')
-               ->andReturnUsing(consignmentIdsStub([4242, 4243]));
-    $collection->shouldReceive('updateOrderGrid')->andReturnSelf();
-
-    setPrivateProperty($collection, 'exportService', recordingExportService([
-        4242 => apiShipment(4242, '3SMYPA111', null),
-        4243 => apiShipment(4243, '3SMYPA222', null),
-    ], $saved));
+    $collection = orderCollectionOver([$shipment], [
+        ShipmentTracks::class        => shipmentTracksWith([(int) $shipment->getId() => [$track(4242, true), $track(4243, false)]]),
+        ShipmentExportService::class => recordingExportService([
+            4242 => apiShipment(4242, '3SMYPA111', null),
+            4243 => apiShipment(4243, '3SMYPA222', null),
+        ], $saved),
+    ]);
 
     return [$collection, $saved];
 }
@@ -84,14 +82,14 @@ it('says which run lost a track rather than failing silently', function () {
 it('carries on to the next collo when the track of one collo cannot be saved', function () {
     mockLoggerFacade()->shouldReceive('warning')->once()->with('MyParcel: could not save the track of one collo', Mockery::any());
 
-    [$collection, $saved] = collectionRefreshing(4242, [
+    [$collection, $saved, $shipmentTracks] = collectionRefreshing(4242, [
         4242 => apiShipmentWithColli(4242, '3SMAIN', [apiCollo(4243, '3SCOLLO2'), apiCollo(4244, '3SCOLLO3')]),
     ]);
 
     // The first collo's new track is made but refuses to save; the second saves.
     $made  = 0;
     $saves = [];
-    $collection->shouldReceive('newMagentoTrack')->andReturnUsing(static function () use (&$made, &$saves, $saved) {
+    $shipmentTracks->shouldReceive('createTrack')->andReturnUsing(static function () use (&$made, &$saves, $saved) {
         $number = ++$made;
         $key    = array_push($saved->created, ['number' => null, 'data' => []]) - 1;
 
