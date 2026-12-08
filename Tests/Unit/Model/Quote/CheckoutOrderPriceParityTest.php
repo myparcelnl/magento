@@ -9,9 +9,9 @@ use Magento\Quote\Model\Quote\Address;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
 use MyParcelNL\Magento\Model\Carrier\Carrier;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
-use MyParcelNL\Magento\Model\Quote\Checkout;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
+use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\DeliveryCosts;
 use MyParcelNL\Magento\Service\OrderAmount;
@@ -19,7 +19,7 @@ use MyParcelNL\Magento\Service\Tax;
 use MyParcelNL\Magento\Service\Weight;
 use MyParcelNL\Sdk\Services\CountryService;
 
-// End to end: the real DeliveryCosts, Checkout::getDeliveryData() and Carrier::getMethodAmount() on one matrix.
+// End to end: the real DeliveryCosts, CheckoutCarrierSettings and Carrier::getMethodAmount() on one matrix.
 
 afterEach(function () {
     (new ReflectionProperty(ObjectManager::class, '_instance'))->setValue(null, null);
@@ -150,7 +150,7 @@ it('the checkout shows per option the fee the order charges', function () {
     $widget = checkoutCarrierSettings($config, parityTax(), parityDeliveryCosts($config, 120.0), parityQuote());
 
     foreach (array_keys(ShipmentOption::feePaths()) as $option) {
-        $priceKey   = invokePrivateMethod(newInstanceWithoutConstructor(Checkout::class), 'getPriceKeyFromOption', [$option]);
+        $priceKey   = CheckoutCarrierSettings::getPriceKeyFromOption($option);
         $orderPrice = parityOrderAmount($config, 120.0, 'standard', 'postnl', [$option => true]);
 
         expect($widget)->toHaveKey($priceKey)

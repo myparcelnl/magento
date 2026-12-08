@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Magento\Checkout\Model\Session;
 use Magento\Quote\Model\Quote;
+use Magento\Store\Model\StoreManagerInterface;
 use MyParcelNL\Magento\Model\Quote\Checkout;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
@@ -10,14 +12,16 @@ use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
+use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 use MyParcelNL\Magento\Service\CartShippingRules;
+use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\DeliveryCosts;
 use MyParcelNL\Magento\Service\PackageTypeResolver;
 use MyParcelNL\Magento\Service\Tax;
 
 /**
- * Create a Checkout without its constructor, which reads the checkout session.
+ * The collaborators of Checkout and CheckoutCarrierSettings, for a cart without products in store 1.
  *
  * capabilityLookupWith() seeds the requests; see its doc block for the key format and for what an
  * unseeded request does.
@@ -28,9 +32,9 @@ use MyParcelNL\Magento\Service\Tax;
  * The cases read the PackageTypeCandidates that checkPackageType() hands to the resolver. The
  * resolver mock offers every package type the capabilities allow, as if every config toggle is on.
  *
- * @return array{checkout: Checkout, cartRules: CartShippingRules, packageTypeResolver: PackageTypeResolver, config: Config, calls: object}
+ * @return array{quote: Quote, cartRules: CartShippingRules, packageTypeResolver: PackageTypeResolver, config: Config, capabilityLookup: CapabilitiesLookup, calls: object}
  */
-function createCheckoutWith(array $capabilities, string $country = 'NL', array $forced = []): array
+function checkoutCollaborators(array $capabilities, string $country = 'NL', array $forced = []): array
 {
     $calls = new class {
         public ?PackageTypeCandidates $candidates = null;
@@ -47,10 +51,6 @@ function createCheckoutWith(array $capabilities, string $country = 'NL', array $
         }
     )->byDefault();
 
-    $cartRules = cartShippingRulesMock($forced);
-
-    $config = createPermissiveConfig();
-
     // checkPackageType() asks each allowed package type for its weight range; a test that seeds
     // no answer for one gets the agnostic answer, which carries no weight range. Never for a permissive
     // answer: those tests prove that no narrowed question is asked.
@@ -60,23 +60,37 @@ function createCheckoutWith(array $capabilities, string $country = 'NL', array $
 
     $quote = Mockery::mock(Quote::class);
     $quote->shouldReceive('getAllItems')->andReturn([])->byDefault();
-
-    $checkout = checkoutWith([
-        'packageTypeResolver' => $packageTypeResolver,
-        'cartRules'           => $cartRules,
-        'config'              => $config,
-        'quote'               => $quote,
-        'storeId'             => 1,
-        'capabilityLookup'    => capabilityLookupWith($capabilities, $country),
-    ]);
+    $quote->shouldReceive('getStoreId')->andReturn(1)->byDefault();
 
     return [
-        'checkout'            => $checkout,
-        'cartRules'           => $cartRules,
+        'quote'               => $quote,
+        'cartRules'           => cartShippingRulesMock($forced),
         'packageTypeResolver' => $packageTypeResolver,
-        'config'              => $config,
+        'config'              => createPermissiveConfig(),
+        'capabilityLookup'    => capabilityLookupWith($capabilities, $country),
         'calls'               => $calls,
     ];
+}
+
+/** @return array{checkout: Checkout, calls: object} */
+function createCheckoutWith(array $capabilities, string $country = 'NL', array $forced = []): array
+{
+    $collaborators = checkoutCollaborators($capabilities, $country, $forced);
+
+    $session = Mockery::mock(Session::class);
+    $session->shouldReceive('getQuote')->andReturn($collaborators['quote']);
+
+    $checkout = new Checkout(
+        $collaborators['config'],
+        Mockery::mock(CheckoutCarrierSettings::class),
+        $collaborators['packageTypeResolver'],
+        $collaborators['cartRules'],
+        Mockery::mock(StoreManagerInterface::class),
+        $collaborators['capabilityLookup'],
+        $session
+    );
+
+    return ['checkout' => $checkout, 'calls' => $collaborators['calls']];
 }
 
 /** Whether the candidates the resolver was handed include one package type. */
@@ -232,8 +246,7 @@ it('restricts nothing when capabilities could not be reached, even with a forced
 });
 
 /**
- * getDeliveryData() is private and reaches for tax, delivery costs and a dozen config keys, so it
- * is driven with only the collaborators its carrier loop touches.
+ * The real CheckoutCarrierSettings for one carrier, with only the answers each case is about.
  *
  * @param array{hidesDeliveryOptions?: bool, fitsMailboxWeight?: bool|callable, pickupActive?: bool, allowsPriorityDelivery?: bool} $answers what the cart rules,
  *        the resolver and the carrier's pickup/active setting answer; a callable fitsMailboxWeight gets the resolver's arguments
@@ -247,30 +260,36 @@ function carrierSettingsFor(
     array  $answers = []
 ): array
 {
-    $checkoutSetup = createCheckoutWith($capabilities, 'NL', $forced);
-    $checkout      = $checkoutSetup['checkout'];
-    $cartRules     = $checkoutSetup['cartRules'];
+    $collaborators = checkoutCollaborators($capabilities, 'NL', $forced);
+    $cartRules     = $collaborators['cartRules'];
 
     $cartRules->shouldReceive('hidesDeliveryOptions')->andReturn($answers['hidesDeliveryOptions'] ?? false);
     $fitsMailboxWeight = $answers['fitsMailboxWeight'] ?? true;
-    $checkoutSetup['packageTypeResolver']->shouldReceive('fitsMailboxWeight')->andReturnUsing(
+    $collaborators['packageTypeResolver']->shouldReceive('fitsMailboxWeight')->andReturnUsing(
         is_callable($fitsMailboxWeight) ? $fitsMailboxWeight : static fn(): bool => $fitsMailboxWeight
     );
-    $checkoutSetup['config']->shouldReceive('getBoolConfig')->with(Mockery::any(), 'pickup/active')
+    $collaborators['config']->shouldReceive('getBoolConfig')->with(Mockery::any(), 'pickup/active')
                             ->andReturn($answers['pickupActive'] ?? true);
 
     $cartRules->shouldReceive('allowsPriorityDelivery')->andReturn($answers['allowsPriorityDelivery'] ?? false);
 
     $tax = Mockery::mock(Tax::class);
     $tax->shouldReceive('shippingPrice')->andReturn($price)->byDefault();
-    setPrivateProperty($checkout, 'tax', $tax);
 
     $deliveryCosts = Mockery::mock(DeliveryCosts::class);
     $deliveryCosts->shouldReceive('getOrderAmount')->andReturn(0.0)->byDefault();
     $deliveryCosts->shouldReceive('getBasePriceForClient')->andReturn(0.0)->byDefault();
-    setPrivateProperty($checkout, 'deliveryCosts', $deliveryCosts);
 
-    return carrierSettingsOf($checkout, $packageType, $carrierName);
+    $carrierSettings = new CheckoutCarrierSettings(
+        $tax,
+        $collaborators['config'],
+        $deliveryCosts,
+        $collaborators['packageTypeResolver'],
+        $cartRules,
+        $collaborators['capabilityLookup']
+    );
+
+    return $carrierSettings->getCarrierSettings($collaborators['quote'], 1, $packageType, 'NL', [$carrierName])[$carrierName];
 }
 
 it('does not offer a carrier that cannot carry a forced option on the resolved package type', function () {
