@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 use Magento\Sales\Model\Order;
 use MyParcelNL\Magento\Api\ShipmentStatus;
-use MyParcelNL\Magento\Cron\UpdateStatus;
-use MyParcelNL\Magento\Model\Sales\MagentoCollection;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
 use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
 use MyParcelNL\Magento\Service\TrackTrace\TrackNumber;
-use MyParcelNL\Magento\Tests\Stub\RecordingUpdateStatus;
+use MyParcelNL\Magento\Service\TrackTrace\FulfilmentOrders;
+use MyParcelNL\Magento\Service\TrackTrace\PpsBarcodeUpdate;
+use MyParcelNL\Magento\Service\TrackTrace\StatusOrderSelection;
 use MyParcelNL\Sdk\Collection\Fulfilment\OrderCollection;
 use MyParcelNL\Sdk\Model\Fulfilment\Order as FulfilmentOrder;
 
@@ -33,10 +33,10 @@ function updateStatusConfig(): MyParcelNL\Magento\Service\Config
  * @param Order[]                                                          $alsoLoaded orders the order
  *        load returns besides the polled one, as a filter that matches too much would
  *
- * @return array{0: RecordingUpdateStatus, 1: MagentoOrderCollection, 2: object} the cron, the
- *         collection the matched orders land in, and a recorder for what was handed to it
+ * @return array{0: object, 1: MagentoOrderCollection} a recorder of the queried keys and of what
+ *         was handed to the collection, and the collection the matched orders land in
  */
-function runPpsCron(
+function runPpsBarcodeUpdate(
     array   $orderRows,
     array   $responses = [],
     array   $failingKeys = [],
@@ -48,8 +48,10 @@ function runPpsCron(
     $logger->shouldReceive('notice')->andReturnNull();
     $logger->shouldReceive('warning')->andReturnNull();
 
-    // The selector has its own test; here it is stubbed so these cases are about the per-key loop.
+    // The selection has its own test; here it is mocked so these cases are about the per-key loop.
     $calls = new class {
+        /** @var string[] in call order */
+        public array $queriedKeys  = [];
         public array $fulfilment   = [];
         public array $options      = [];
         public array $orderRow     = [];
@@ -112,16 +114,29 @@ function runPpsCron(
         }
     );
 
-    $objectManager = Mockery::mock(Magento\Framework\ObjectManagerInterface::class);
-    $objectManager->shouldReceive('create')
-        ->with(MagentoCollection::PATH_MODEL_ORDER_COLLECTION)
-        ->andReturn($magentoOrders);
-    $objectManager->shouldReceive('create')
-        ->with(MyParcelNL\Magento\Cron\UpdateStatus::PATH_MODEL_ORDER_TRACK)
-        ->andReturn($trackCollection);
-    $objectManager->shouldReceive('get')
-        ->with(ShipmentApiProvider::class)
-        ->andReturn(new ShipmentApiProvider(updateStatusConfig(), createUserAgent()));
+    $orderCollectionFactory = Mockery::mock(Magento\Sales\Model\ResourceModel\Order\CollectionFactory::class);
+    $orderCollectionFactory->shouldReceive('create')->andReturn($magentoOrders);
+    $trackCollectionFactory = Mockery::mock(Magento\Sales\Model\ResourceModel\Order\Shipment\Track\CollectionFactory::class);
+    $trackCollectionFactory->shouldReceive('create')->andReturn($trackCollection);
+
+    $orderSelection = Mockery::mock(StatusOrderSelection::class);
+    $orderSelection->shouldReceive('getOrdersAwaitingBarcode')->andReturn($orderRows);
+    $orderSelection->shouldReceive('loadRecentOrders')->andReturnNull();
+
+    // Answers each key with a prepared collection, or throws for a key in $failingKeys, to stand in
+    // for one unreachable account.
+    $fulfilmentOrders = Mockery::mock(FulfilmentOrders::class);
+    $fulfilmentOrders->shouldReceive('query')->andReturnUsing(
+        static function (string $apiKey) use ($calls, $responses, $failingKeys): OrderCollection {
+            $calls->queriedKeys[] = $apiKey;
+
+            if (in_array($apiKey, $failingKeys, true)) {
+                throw new RuntimeException('account unreachable');
+            }
+
+            return $responses[$apiKey] ?? new OrderCollection();
+        }
+    );
 
     $orderCollection = Mockery::mock(MagentoOrderCollection::class);
     foreach (['setOrderCollection', 'setNewMagentoShipment', 'setMagentoTrack', 'updateMagentoTrack'] as $fluent) {
@@ -141,43 +156,43 @@ function runPpsCron(
             return $orderCollection;
         });
 
-    $cron = newInstanceWithoutConstructor(RecordingUpdateStatus::class);
-    $cron->orderRows = $orderRows;
-    setPrivateProperty($cron, 'objectManager', $objectManager);
-    setPrivateProperty($cron, 'config', updateStatusConfig());
-    setPrivateProperty($cron, 'orderCollection', $orderCollection);
-    setPrivateProperty($cron, 'orderResource', $orderResource);
-    $cron->responses   = $responses;
-    $cron->failingKeys = $failingKeys;
+    $update = new PpsBarcodeUpdate(
+        $orderSelection,
+        new ShipmentApiProvider(updateStatusConfig(), createUserAgent()),
+        $fulfilmentOrders,
+        $orderResource,
+        $orderCollectionFactory,
+        $trackCollectionFactory
+    );
 
-    invokePrivateMethod($cron, 'updateStatusPPS');
+    $update->update($orderCollection);
 
-    return [$cron, $orderCollection, $calls];
+    return [$calls, $orderCollection];
 }
 
 it('issues one query per distinct API key', function () {
-    [$cron] = runPpsCron([
+    [$calls] = runPpsBarcodeUpdate([
         ['increment_id' => '100000001', 'entity_id' => 1, 'store_id' => 1],
         ['increment_id' => '100000002', 'entity_id' => 2, 'store_id' => 1],
         ['increment_id' => '100000003', 'entity_id' => 3, 'store_id' => 2],
     ]);
 
-    expect($cron->queriedKeys)->toBe(['KEY_A', 'KEY_B']);
+    expect($calls->queriedKeys)->toBe(['KEY_A', 'KEY_B']);
 });
 
 it('never polls a store that has no API key of its own', function () {
     // Skipped, never lent another store's key. That would read one account's orders with
     // another account's credentials.
-    [$cron] = runPpsCron([
+    [$calls] = runPpsBarcodeUpdate([
         ['increment_id' => '100000001', 'entity_id' => 1, 'store_id' => 1],
         ['increment_id' => '100000009', 'entity_id' => 9, 'store_id' => 3],
     ]);
 
-    expect($cron->queriedKeys)->toBe(['KEY_A']);
+    expect($calls->queriedKeys)->toBe(['KEY_A']);
 });
 
 it('keeps updating the other accounts when one account fails', function () {
-    [$cron, $orderCollection] = runPpsCron(
+    [$calls, $orderCollection] = runPpsBarcodeUpdate(
         [
             ['increment_id' => '100000001', 'entity_id' => 1, 'store_id' => 1],
             ['increment_id' => '100000003', 'entity_id' => 3, 'store_id' => 2],
@@ -186,14 +201,14 @@ it('keeps updating the other accounts when one account fails', function () {
         ['KEY_A']
     );
 
-    expect($cron->queriedKeys)->toBe(['KEY_A', 'KEY_B']);
+    expect($calls->queriedKeys)->toBe(['KEY_A', 'KEY_B']);
     $orderCollection->shouldHaveReceived('setNewMagentoShipment');
 });
 
 it('matches each account response only against that account\'s own orders', function () {
     // KEY_A's account answering with store 2's order must not update it: the order belongs to the
     // other account, and a shared id list would let the response cross over.
-    [$cron, $orderCollection] = runPpsCron(
+    [$calls, $orderCollection] = runPpsBarcodeUpdate(
         [
             ['increment_id' => '100000001', 'entity_id' => 1, 'store_id' => 1],
             ['increment_id' => '100000003', 'entity_id' => 3, 'store_id' => 2],
@@ -201,14 +216,14 @@ it('matches each account response only against that account\'s own orders', func
         ['KEY_A' => new OrderCollection([shippedApiOrder('100000003')])]
     );
 
-    expect($cron->queriedKeys)->toBe(['KEY_A', 'KEY_B']);
+    expect($calls->queriedKeys)->toBe(['KEY_A', 'KEY_B']);
     $orderCollection->shouldNotHaveReceived('setNewMagentoShipment');
 });
 
 it('hands the barcode and the MyParcel shipment id to the collection', function () {
     // A PPS track has no myparcel_consignment_id, so updateMagentoTrack() cannot refresh it. Both
     // facts have to travel from the fulfilment response or the track keeps its placeholder.
-    [, , $calls] = runPpsCron(
+    [$calls] = runPpsBarcodeUpdate(
         [['increment_id' => '100000001', 'entity_id' => 1, 'store_id' => 1]],
         ['KEY_A' => new OrderCollection([shippedApiOrder('100000001', '3SMYPA123', 4242)])]
     );
@@ -218,7 +233,7 @@ it('hands the barcode and the MyParcel shipment id to the collection', function 
 
 it('still carries the barcode when the response names no shipment id', function () {
     // order_shipments passes through the SDK as a raw array, so the id is read defensively.
-    [, , $calls] = runPpsCron(
+    [$calls] = runPpsBarcodeUpdate(
         [['increment_id' => '100000001', 'entity_id' => 1, 'store_id' => 1]],
         ['KEY_A' => new OrderCollection([shippedApiOrder('100000001', '3SMYPA123')])]
     );
@@ -228,7 +243,7 @@ it('still carries the barcode when the response names no shipment id', function 
 
 it('leaves an order the backoffice has not shipped yet completely alone', function () {
     // A concept order gets no Magento shipment and no placeholder track.
-    [, $orderCollection, $calls] = runPpsCron(
+    [$calls, $orderCollection] = runPpsBarcodeUpdate(
         [['increment_id' => '100000001', 'entity_id' => 1, 'store_id' => 1]],
         ['KEY_A' => new OrderCollection([conceptApiOrder('100000001')])]
     );
@@ -241,7 +256,7 @@ it('writes the barcode to the order row when the chain could give it no track', 
     // No msi-source, or no shipment Magento would make. canShip() cannot tell that in advance:
     // createMagentoShipment() rolls its quantity change back on failure, so canShip() stays true.
     // Thus what the chain produced decides the fallback.
-    [, , $calls] = runPpsCron(
+    [$calls] = runPpsBarcodeUpdate(
         [['increment_id' => '100000001', 'entity_id' => 1, 'store_id' => 1]],
         ['KEY_A' => new OrderCollection([shippedApiOrder('100000001', '3SMYPA123')])],
         [],
@@ -253,7 +268,7 @@ it('writes the barcode to the order row when the chain could give it no track', 
 
 it('leaves the order row alone once the track carries the barcode', function () {
     // The track is where a barcode belongs: it is the only place a track & trace link can be stored.
-    [, , $calls] = runPpsCron(
+    [$calls] = runPpsBarcodeUpdate(
         [['increment_id' => '100000001', 'entity_id' => 1, 'store_id' => 1]],
         ['KEY_A' => new OrderCollection([shippedApiOrder('100000001', '3SMYPA123')])],
         [],
@@ -264,7 +279,7 @@ it('leaves the order row alone once the track carries the barcode', function () 
 });
 
 it('writes the barcodes on the order row while the track still holds a placeholder', function () {
-    [, , $calls] = runPpsCron(
+    [$calls] = runPpsBarcodeUpdate(
         [['increment_id' => '100000001', 'entity_id' => 1, 'store_id' => 1]],
         ['KEY_A' => new OrderCollection([shippedApiOrder('100000001', '3SMYPA123')])],
         [],
@@ -275,7 +290,7 @@ it('writes the barcodes on the order row while the track still holds a placehold
 });
 
 it('tells the collection not to add a second track to a shipment that has one', function () {
-    [, , $calls] = runPpsCron(
+    [$calls] = runPpsBarcodeUpdate(
         [['increment_id' => '100000001', 'entity_id' => 1, 'store_id' => 1]],
         ['KEY_A' => new OrderCollection([shippedApiOrder('100000001')])]
     );
@@ -290,7 +305,7 @@ it('tells the collection not to add a second track to a shipment that has one', 
  */
 
 it('carries every shipped shipment of one fulfilment order', function () {
-    [, , $calls] = runPpsCron(
+    [$calls] = runPpsBarcodeUpdate(
         [['increment_id' => '100000001', 'entity_id' => 1, 'store_id' => 1]],
         ['KEY_A' => new OrderCollection([
             apiOrderWithShipments('100000001', [
@@ -307,7 +322,7 @@ it('carries every shipped shipment of one fulfilment order', function () {
 });
 
 it('leaves a concept behind while carrying its shipped siblings', function () {
-    [, , $calls] = runPpsCron(
+    [$calls] = runPpsBarcodeUpdate(
         [['increment_id' => '100000001', 'entity_id' => 1, 'store_id' => 1]],
         ['KEY_A' => new OrderCollection([
             apiOrderWithShipments('100000001', [
@@ -322,7 +337,7 @@ it('leaves a concept behind while carrying its shipped siblings', function () {
 });
 
 it('ignores a cancelled shipment among the shipped ones', function () {
-    [, , $calls] = runPpsCron(
+    [$calls] = runPpsBarcodeUpdate(
         [['increment_id' => '100000001', 'entity_id' => 1, 'store_id' => 1]],
         ['KEY_A' => new OrderCollection([
             apiOrderWithShipments('100000001', [
@@ -337,7 +352,7 @@ it('ignores a cancelled shipment among the shipped ones', function () {
 
 it('reads an empty barcode as no barcode yet, as a missing one', function () {
     // '' would pass the selector's placeholder check, and the order would never be polled again.
-    [, , $calls] = runPpsCron(
+    [$calls] = runPpsBarcodeUpdate(
         [['increment_id' => '100000001', 'entity_id' => 1, 'store_id' => 1]],
         ['KEY_A' => new OrderCollection([
             apiOrderWithShipments('100000001', [
@@ -354,7 +369,7 @@ it('reads an empty barcode as no barcode yet, as a missing one', function () {
 });
 
 it('writes every barcode to the order row when the chain could give it no track', function () {
-    [, , $calls] = runPpsCron(
+    [$calls] = runPpsBarcodeUpdate(
         [['increment_id' => '100000001', 'entity_id' => 1, 'store_id' => 1]],
         ['KEY_A' => new OrderCollection([
             apiOrderWithShipments('100000001', [
@@ -372,7 +387,7 @@ it('writes every barcode to the order row when the chain could give it no track'
 it('loads the orders for the order row by entity id', function () {
     // A numeric increment id becomes an int array key, and MySQL compares an int with the varchar
     // column as a number: '100000001-1', the admin-edit copy, matches 100000001 as well.
-    [, , $calls] = runPpsCron(
+    [$calls] = runPpsBarcodeUpdate(
         [['increment_id' => '100000001', 'entity_id' => 1, 'store_id' => 1]],
         ['KEY_A' => new OrderCollection([shippedApiOrder('100000001', '3SMYPA123')])],
         [],
@@ -389,7 +404,7 @@ it('skips an order the load returns that the API did not ship', function () {
     $editedCopy->shouldReceive('getIncrementId')->andReturn('100000001-1');
     $editedCopy->shouldNotReceive('setData');
 
-    [, , $calls] = runPpsCron(
+    [$calls] = runPpsBarcodeUpdate(
         [['increment_id' => '100000001', 'entity_id' => 1, 'store_id' => 1]],
         ['KEY_A' => new OrderCollection([shippedApiOrder('100000001', '3SMYPA123')])],
         [],
