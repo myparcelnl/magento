@@ -45,6 +45,7 @@ use MyParcelNL\Sdk\Model\Carrier\CarrierFactory;
 use MyParcelNL\Sdk\Model\Carrier\CarrierPostNL;
 use MyParcelNL\Sdk\Model\Carrier\CarrierTrunkrs;
 use MyParcelNL\Sdk\Model\Carrier\CarrierUPSStandard;
+use MyParcelNL\Sdk\Model\Consignment\AbstractConsignment;
 use Psr\Log\LoggerInterface;
 
 class Carrier extends AbstractCarrier implements CarrierInterface
@@ -87,6 +88,22 @@ class Carrier extends AbstractCarrier implements CarrierInterface
         'priority_delivery' => 'Priority delivery',
         'receipt_code'      => 'Receipt code',
         'same_day_delivery' => 'Same day delivery',
+    ];
+
+    private const DELIVERY_TYPE_TITLE_KEYS = [
+        AbstractConsignment::DELIVERY_TYPE_STANDARD_NAME => 'standard_delivery_title',
+        AbstractConsignment::DELIVERY_TYPE_MORNING_NAME  => 'morning_title',
+        AbstractConsignment::DELIVERY_TYPE_EVENING_NAME  => 'evening_title',
+        AbstractConsignment::DELIVERY_TYPE_PICKUP_NAME   => 'pickup_title',
+    ];
+
+    private const SHIPMENT_OPTION_TITLE_KEYS = [
+        'signature'         => 'signature_title',
+        'only_recipient'    => 'only_recipient_title',
+        'hide_sender'       => 'hide_sender_title',
+        'priority_delivery' => 'priority_delivery_title',
+        'receipt_code'      => 'receipt_code_title',
+        'same_day_delivery' => 'same_day_title',
     ];
 
     /**
@@ -210,8 +227,9 @@ class Carrier extends AbstractCarrier implements CarrierInterface
         $deliveryOptions = $this->getDeliveryOptionsFromQuote($quote);
         $shipmentOptions = $deliveryOptions->getShipmentOptions() ?? new ShipmentOptionsV3Adapter([]);
         $carrierName     = $deliveryOptions->getCarrier();
+        $storeId         = (int) $quote->getStoreId();
 
-        if (null === $carrierName || '0' === $this->config->getGeneralConfig('shipping_methods/show_details_in_summary')) {
+        if (null === $carrierName || '0' === $this->config->getGeneralConfig('shipping_methods/show_details_in_summary', $storeId)) {
             return $this->config->getMagentoCarrierConfig('name');
         }
 
@@ -221,19 +239,28 @@ class Carrier extends AbstractCarrier implements CarrierInterface
             $carrierHuman = $carrierName;
         }
 
-        $deliveryTypeTitle = PricedDeliveryType::TITLES[$deliveryOptions->getDeliveryType()] ?? $deliveryOptions->getDeliveryType();
+        $deliveryType      = $deliveryOptions->getDeliveryType();
+        $deliveryTypeTitle = PricedDeliveryType::TITLES[$deliveryType] ?? $deliveryType ?? '';
+        $deliveryTypeTitle = $this->getConfiguredTitle(self::DELIVERY_TYPE_TITLE_KEYS[$deliveryType] ?? null, $deliveryTypeTitle, $storeId);
         $packageTypeTitle  = self::PACKAGE_TYPE_TITLES[$deliveryOptions->getPackageType()] ?? $deliveryOptions->getPackageType();
 
         ob_start();
-        echo $carrierHuman, ' ', __($deliveryTypeTitle), ', ', __($packageTypeTitle);
+        echo $carrierHuman, ' ', $deliveryTypeTitle, ', ', __($packageTypeTitle);
 
         foreach ($shipmentOptions->toArray() as $key => $value) {
             if ($value && isset(self::SHIPMENT_OPTION_TITLES[$key])) {
-                echo ', ', __(self::SHIPMENT_OPTION_TITLES[$key]);
+                echo ', ', $this->getConfiguredTitle(self::SHIPMENT_OPTION_TITLE_KEYS[$key] ?? null, self::SHIPMENT_OPTION_TITLES[$key], $storeId);
             }
         }
 
         return trim(ob_get_clean());
+    }
+
+    private function getConfiguredTitle(?string $key, string $fallback, int $storeId): string
+    {
+        $title = null === $key ? null : $this->config->getGeneralConfig("delivery_titles/$key", $storeId);
+
+        return (string) ($title ?: __($fallback));
     }
 
     public function processAdditionalValidation(DataObject $request): bool
