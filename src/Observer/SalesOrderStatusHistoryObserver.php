@@ -49,7 +49,7 @@ class SalesOrderStatusHistoryObserver implements ObserverInterface
                                             ->loadByIncrementId($history->getOrder()->getIncrementId())
         ;
 
-        $uuid = $magentoOrder->getData('myparcel_uuid');
+        $uuid = $magentoOrder->getData(Config::FIELD_MYPARCEL_UUID);
 
         if (! $uuid) {
             return $this;
