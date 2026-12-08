@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use Magento\Framework\ObjectManagerInterface;
 use Magento\Sales\Model\Order;
 use Magento\Sales\Model\ResourceModel\Order as OrderResource;
-use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
+use Magento\Sales\Model\ResourceModel\Order\Status\History\CollectionFactory as OrderStatusHistoryCollectionFactory;
+use MyParcelNL\Magento\Service\Export\FulfilmentExport;
 use MyParcelNL\Magento\Service\Export\FulfilmentOrderBuilder;
 use MyParcelNL\Magento\Service\UserAgent;
 use MyParcelNL\Sdk\Collection\Fulfilment\OrderCollection;
@@ -39,20 +39,17 @@ function ppsBuiltOrder(string $incrementId): FulfilmentOrder
 }
 
 /**
- * A collection over one Magento order per increment id, whose order saves go to $save and whose
+ * A FulfilmentExport and one Magento order per increment id, whose order saves go to $save and whose
  * messages land in $did->errors.
  *
  * @param string[] $incrementIds
  *
- * @return array{0: MagentoOrderCollection, 1: Order[]}
+ * @return array{0: FulfilmentExport, 1: Order[]}
  */
-function ppsExportingCollection(array $incrementIds, object $did, callable $save): array
+function ppsExport(array $incrementIds, object $did, callable $save): array
 {
     $orderResource = Mockery::mock(OrderResource::class);
     $orderResource->shouldReceive('save')->andReturnUsing($save);
-
-    $objectManager = Mockery::mock(ObjectManagerInterface::class);
-    $objectManager->shouldReceive('get')->with(OrderResource::class)->andReturn($orderResource);
 
     $userAgent = Mockery::mock(UserAgent::class);
     $userAgent->shouldReceive('map')->andReturn([]);
@@ -67,18 +64,18 @@ function ppsExportingCollection(array $incrementIds, object $did, callable $save
         $magentoOrders[] = $order;
     }
 
-    $collection = instanceWithProperties(MagentoOrderCollection::class, [
-        'messageManager' => errorRecordingMessageManager($did),
-        'objectManager'  => $objectManager,
-        'userAgent'      => $userAgent,
-        'options'        => [],
-    ]);
+    $export = new FulfilmentExport(
+        $userAgent,
+        errorRecordingMessageManager($did),
+        $orderResource,
+        Mockery::mock(OrderStatusHistoryCollectionFactory::class)
+    );
 
-    return [$collection, $magentoOrders];
+    return [$export, $magentoOrders];
 }
 
 /**
- * Runs exportFulfilmentChunk() for one chunk, with every request answered by $answer.
+ * Runs exportChunk() for one chunk, with every request answered by $answer.
  *
  * @param array<string,FulfilmentOrder> $builtByIncrementId what the builder returns per order
  * @param array{response?: string, code?: int, timeout?: string} $answer
@@ -107,7 +104,7 @@ function ppsChunkRun(array $builtByIncrementId, array $answer): array
         return $curl;
     });
 
-    [$collection, $magentoOrders] = ppsExportingCollection(
+    [$export, $magentoOrders] = ppsExport(
         array_keys($builtByIncrementId),
         $did,
         static function (Order $order) use ($did): void {
@@ -122,7 +119,7 @@ function ppsChunkRun(array $builtByIncrementId, array $answer): array
             ->andReturn($builtByIncrementId[$order->getIncrementId()]);
     }
 
-    invokePrivateMethod($collection, 'exportFulfilmentChunk', [$builder, $magentoOrders]);
+    $export->exportChunk($builder, $magentoOrders, []);
 
     return ['errors' => $did->errors, 'exported' => $did->exported, 'sent' => $did->sent];
 }
@@ -158,7 +155,7 @@ it('marks the other orders exported and names the one whose save failed', functi
 
     $did = new class { public array $errors = []; public array $exported = []; };
 
-    [$collection, $magentoOrders] = ppsExportingCollection(
+    [$export, $magentoOrders] = ppsExport(
         ['100000001', '100000002'],
         $did,
         static function (Order $order) use ($did): void {
@@ -170,10 +167,10 @@ it('marks the other orders exported and names the one whose save failed', functi
         }
     );
 
-    $unconfirmed = invokePrivateMethod($collection, 'setMagentoOrdersAsExported', [
+    $unconfirmed = $export->markOrdersExported(
         $magentoOrders,
-        new OrderCollection([conceptApiOrder('100000001'), conceptApiOrder('100000002')]),
-    ]);
+        new OrderCollection([conceptApiOrder('100000001'), conceptApiOrder('100000002')])
+    );
 
     expect($unconfirmed)->toBe([])
         ->and($did->exported)->toBe(['100000002'])

@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-use Magento\Framework\ObjectManagerInterface;
-use Magento\Sales\Model\ResourceModel\Order\Status\History\Collection as OrderStatusHistoryCollection;
-use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
+use Magento\Framework\Message\ManagerInterface;
+use Magento\Sales\Model\ResourceModel\Order as OrderResource;
+use Magento\Sales\Model\ResourceModel\Order\Status\History\CollectionFactory as OrderStatusHistoryCollectionFactory;
+use MyParcelNL\Magento\Service\Export\FulfilmentExport;
 
 /**
  * The status-history comments a PPS export sends as order notes.
@@ -45,15 +46,20 @@ function commentsFor(array $orders, array $history): array
 {
     $historyCollection = fakeRows($history);
 
-    $objectManager = Mockery::mock(ObjectManagerInterface::class);
-    $objectManager->shouldReceive('create')
-        ->with(OrderStatusHistoryCollection::class)
-        ->andReturn($historyCollection);
+    $factory = Mockery::mock(OrderStatusHistoryCollectionFactory::class);
+    $factory->shouldReceive('create')->andReturn($historyCollection);
 
-    $collection = newInstanceWithoutConstructor(MagentoOrderCollection::class);
-    setPrivateProperty($collection, 'objectManager', $objectManager);
+    return [fulfilmentExportWith($factory)->getOrderComments($orders), $historyCollection];
+}
 
-    return [invokePrivateMethod($collection, 'orderComments', [$orders]), $historyCollection];
+function fulfilmentExportWith(OrderStatusHistoryCollectionFactory $factory): FulfilmentExport
+{
+    return new FulfilmentExport(
+        createUserAgent(),
+        Mockery::mock(ManagerInterface::class),
+        Mockery::mock(OrderResource::class),
+        $factory
+    );
 }
 
 it('groups every order\'s comments in one query, from the orders the chunk already holds', function () {
@@ -90,11 +96,8 @@ it('skips a history row that carries no comment', function () {
 });
 
 it('asks nothing at all when the chunk is empty', function () {
-    $objectManager = Mockery::mock(ObjectManagerInterface::class);
-    $objectManager->shouldReceive('create')->never();
+    $factory = Mockery::mock(OrderStatusHistoryCollectionFactory::class);
+    $factory->shouldReceive('create')->never();
 
-    $collection = newInstanceWithoutConstructor(MagentoOrderCollection::class);
-    setPrivateProperty($collection, 'objectManager', $objectManager);
-
-    expect(invokePrivateMethod($collection, 'orderComments', [[]]))->toBe([]);
+    expect(fulfilmentExportWith($factory)->getOrderComments([]))->toBe([]);
 });

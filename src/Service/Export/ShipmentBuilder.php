@@ -10,13 +10,10 @@ use Magento\Sales\Model\Order;
 use Magento\Sales\Model\Order\Shipment as MagentoShipment;
 use Magento\Sales\Model\Order\Shipment\Track;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
-use MyParcelNL\Magento\Model\Carrier\Carrier as MagentoCarrier;
 use MyParcelNL\Magento\Model\Shipment\BuiltShipment;
 use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
-use MyParcelNL\Magento\Service\Config;
-use MyParcelNL\Magento\Service\TrackTrace\TrackNumber;
 use MyParcelNL\Magento\Service\Weight;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\RefShipmentPickup;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\ShipmentPostShipmentsRequestV11DataShipmentsInnerGeneralSettings as GeneralSettings;
@@ -130,27 +127,6 @@ class ShipmentBuilder
     private static function referenceIdentifierFor(string $shipmentKey, int $colloNumber): string
     {
         return "$shipmentKey-$colloNumber";
-    }
-
-    /**
-     * What a MyParcel track row looks like before it has a barcode. Static because the grid path
-     * builds one without an order in hand; MagentoCollection::setNewMagentoTrack() saves it.
-     *
-     * Sets parent_id itself: TrackRepository::save() checks it before the resource model would.
-     */
-    public static function newTrackFor(ObjectManagerInterface $objectManager, MagentoShipment $magentoShipment): Track
-    {
-        /** @var Track $track */
-        $track = $objectManager->create(Track::class);
-
-        return $track
-            ->setOrderId($magentoShipment->getOrderId())
-            ->setParentId($magentoShipment->getId())
-            ->setShipment($magentoShipment)
-            ->setCarrierCode(MagentoCarrier::CODE)
-            ->setTitle(Config::MYPARCEL_TRACK_TITLE)
-            ->setQty($magentoShipment->getTotalQty())
-            ->setTrackNumber(TrackNumber::EMPTY);
     }
 
     private function recipient($address, ?string $carrier): array

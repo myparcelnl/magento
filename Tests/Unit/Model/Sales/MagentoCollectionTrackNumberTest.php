@@ -130,11 +130,8 @@ it('logs and skips an order whose track cannot be saved, so the run goes on', fu
     $logger = mockLoggerFacade();
     $logger->shouldReceive('warning')->with('MyParcel: could not save the tracks of order 100000001', Mockery::type('array'))->once();
 
-    [$collection] = collectionWithTracks('100000001', [['number' => TrackNumber::EMPTY]]);
-
-    $repository = Mockery::mock(Magento\Sales\Api\ShipmentTrackRepositoryInterface::class);
-    $repository->shouldReceive('save')->andThrow(new RuntimeException('deadlock'));
-    setPrivateProperty($collection, 'trackRepository', $repository);
+    [$collection, , $shipmentTracks] = collectionWithTracks('100000001', [['number' => TrackNumber::EMPTY]]);
+    $shipmentTracks->shouldReceive('saveTrack')->andThrow(new RuntimeException('deadlock'));
 
     expect($collection->setFulfilmentTrackData(['100000001' => [['barcode' => '3SMYPA123', 'shipmentId' => 4242]]]))
         ->toBe($collection);

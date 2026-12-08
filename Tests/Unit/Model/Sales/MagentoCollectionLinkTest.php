@@ -2,83 +2,8 @@
 
 declare(strict_types=1);
 
-use Magento\Sales\Model\Order\Shipment\Track;
-
-use MyParcelNL\Magento\Model\Carrier\Carrier;
-use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
-
-/**
- * A MagentoOrderCollection over one Magento shipment, counting how often the track and shipment
- * collections were created. The counts are filled by reference, so a test reads them after the fact.
- *
- * @param Track[] $tracks what the track query answers with
- */
-function memoisedTrackCollection(array $tracks, ?int &$queries, ?int &$shipmentLoads = null): MagentoOrderCollection
-{
-    $queries       = 0;
-    $shipmentLoads = 0;
-    $shipment      = createShipment(['getId' => 7, 'getEntityId' => 7]);
-
-    $objectManager = Mockery::mock(Magento\Framework\ObjectManagerInterface::class);
-
-    $objectManager->shouldReceive('create')
-        ->with(MyParcelNL\Magento\Model\Sales\MagentoShipmentCollection::PATH_MODEL_SHIPMENT_COLLECTION)
-        ->andReturnUsing(static function () use ($shipment, &$shipmentLoads) {
-            $shipmentLoads++;
-
-            $collection = Mockery::mock(
-                Magento\Sales\Model\ResourceModel\Order\Shipment\Collection::class . ', IteratorAggregate'
-            );
-            $collection->shouldReceive('addAttributeToFilter')->andReturnSelf();
-            $collection->shouldReceive('getIterator')->andReturnUsing(static function () use ($shipment) {
-                return new ArrayIterator([$shipment]);
-            });
-
-            return $collection;
-        });
-
-    $objectManager->shouldReceive('create')
-        ->with('\\Magento\\Sales\\Model\\ResourceModel\\Order\\Shipment\\Track\\Collection')
-        ->andReturnUsing(static function () use ($tracks, &$queries) {
-            $queries++;
-
-            $collection = Mockery::mock(
-                Magento\Sales\Model\ResourceModel\Order\Shipment\Track\Collection::class
-            );
-            $collection->shouldReceive('addAttributeToFilter', 'setResetItemsDataChanged')->andReturnSelf();
-            $collection->shouldReceive('getItems')->andReturn($tracks);
-
-            return $collection;
-        });
-
-    // setNewMagentoTrack() builds one through the object manager and saves it. Every setter has to
-    // answer with the track: newTrackFor() chains seven of them.
-    $objectManager->shouldReceive('create')
-        ->with(Track::class)
-        ->andReturnUsing(static function () {
-            $track = Mockery::mock(Track::class);
-            $track->shouldReceive(
-                'setOrderId',
-                'setParentId',
-                'setShipment',
-                'setCarrierCode',
-                'setTitle',
-                'setQty',
-                'setTrackNumber',
-                'setData'
-            )->andReturnSelf();
-            $track->shouldReceive('save')->andReturnSelf();
-
-            return $track;
-        });
-
-    $collection = newInstanceWithoutConstructor(MagentoOrderCollection::class);
-    setPrivateProperty($collection, 'objectManager', $objectManager);
-    setPrivateProperty($collection, 'orders', []);
-    setPrivateProperty($collection, 'trackRepository', savingTrackRepository());
-
-    return $collection;
-}
+use MyParcelNL\Magento\Model\Sales\MagentoShipmentCollection;
+use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
 
 it('stores the consumer portal link the API returned', function () {
     [$collection, $saved] = collectionRefreshing(4242, [
@@ -120,73 +45,56 @@ it('leaves a track the response said nothing about untouched', function () {
         ->and($saved->numbers)->toBe([]);
 });
 
-it('reads the tracks from their own query once, and hands every caller the same objects', function () {
-    // A Shipment caches its own tracks with no way to reset them, so reading from it misses what
-    // setFulfilmentTrackData() wrote. updateMagentoTrack() then reads that shipment id back off these
+it('reads the tracks once per pass, and hands every caller the same objects', function () {
+    // updateMagentoTrack() reads the shipment id that setFulfilmentTrackData() wrote back off these
     // objects, so fresh instances lose it unless every writer saves first.
-    $track      = recordingTrack([], ['getParentId' => 7]);
-    $collection = memoisedTrackCollection([$track], $queries, $shipmentLoads);
+    $track      = recordingTrack([], ['getParentId' => 7, 'getData' => 0]);
+    $shipment   = createShipment(['getId' => 7, 'getEntityId' => 7]);
+    $loads      = 0;
+    $collection = orderCollectionOver(
+        [$shipment],
+        [ShipmentTracks::class => shipmentTracksWith([7 => [$track]], null, $reads)],
+        [MagentoShipmentCollection::PATH_MODEL_SHIPMENT_COLLECTION => static function () use ($shipment, &$loads) {
+            $loads++;
 
-    $first  = invokePrivateMethod($collection, 'tracksByShipmentId');
-    $second = invokePrivateMethod($collection, 'tracksByShipmentId');
+            return shipmentCollectionOf([$shipment]);
+        }]
+    );
 
-    expect($first[7][0])->toBe($second[7][0])
-        ->and($queries)->toBe(1)
-        ->and($shipmentLoads)->toBe(1);
+    $collection->getExportedShipmentIds();
+    $collection->getMyparcelConsignmentIdsByApiKey();
+
+    expect($reads)->toBe(1)
+        ->and($loads)->toBe(1);
 });
 
 it('reads again once a row has been added, which the memo cannot describe', function () {
-    $collection = memoisedTrackCollection([], $queries);
+    $shipment       = createShipment(['getId' => 7, 'getEntityId' => 7, 'getTotalQty' => 1, 'getOrderId' => 3]);
+    $shipmentTracks = shipmentTracksWith([], static fn() => recordingTrack(['save' => static fn() => null]), $reads);
+    $collection     = orderCollectionOver([$shipment], [ShipmentTracks::class => $shipmentTracks]);
+    $collection->setOption('label_amount', 1);
 
-    invokePrivateMethod($collection, 'tracksByShipmentId');
-    invokePrivateMethod($collection, 'setNewMagentoTrack', [createShipment(['getId' => 7, 'getEntityId' => 7, 'getTotalQty' => 1, 'getOrderId' => 3])]);
-    invokePrivateMethod($collection, 'tracksByShipmentId');
+    $collection->getExportedShipmentIds();
+    $collection->setMagentoTrack();
+    $collection->getExportedShipmentIds();
 
-    expect($queries)->toBe(2);
+    expect($reads)->toBe(2);
 });
 
-it('reads the tracks of every shipment in one query rather than one per shipment', function () {
-    $filters = [];
+it('reads the tracks of every shipment in one read rather than one per shipment', function () {
+    $shipmentTracks = shipmentTracksWith([]);
+    $shipmentTracks->shouldReceive('getMyParcelTracksByShipmentId')->with([7, 8, 9])->once()->andReturn([]);
 
-    $shipments = Mockery::mock(
-        Magento\Sales\Model\ResourceModel\Order\Shipment\Collection::class . ', IteratorAggregate'
-    );
-    $shipments->shouldReceive('getIterator')->andReturnUsing(static function () {
-        return new ArrayIterator([
+    $collection = orderCollectionOver(
+        [
             createShipment(['getId' => 7, 'getEntityId' => 7]),
             createShipment(['getId' => 8, 'getEntityId' => 8]),
             createShipment(['getId' => 9, 'getEntityId' => 9]),
-        ]);
-    });
-
-    $tracks = Mockery::mock(Magento\Sales\Model\ResourceModel\Order\Shipment\Track\Collection::class);
-    $tracks->shouldReceive('addAttributeToFilter')->andReturnUsing(
-        static function ($field, $condition) use ($tracks, &$filters) {
-            $filters[] = [$field, $condition];
-
-            return $tracks;
-        }
+        ],
+        [ShipmentTracks::class => $shipmentTracks]
     );
-    $tracks->shouldReceive('getItems')->andReturn([]);
-    // Without it every loaded track counts as changed, and the refresh saves each one.
-    $tracks->shouldReceive('setResetItemsDataChanged')->with(true)->once()->andReturnSelf();
 
-    $objectManager = Mockery::mock(Magento\Framework\ObjectManagerInterface::class);
-    $objectManager->shouldReceive('create')->andReturn($tracks);
-
-    $collection = Mockery::mock(MagentoOrderCollection::class)
-        ->makePartial()
-        ->shouldAllowMockingProtectedMethods();
-    $collection->shouldReceive('getShipmentsCollection')->andReturn($shipments);
-    setPrivateProperty($collection, 'objectManager', $objectManager);
-
-    invokePrivateMethod($collection, 'tracksByShipmentId');
-
-    // An order can carry a manual DHL track; its barcode must not reach sales_order.track_number.
-    expect($filters)->toBe([
-        ['parent_id', ['in' => [7, 8, 9]]],
-        ['carrier_code', Carrier::CODE],
-    ]);
+    expect($collection->getExportedShipmentIds())->toBe([]);
 });
 
 it('does not save a track the refresh left unchanged', function () {

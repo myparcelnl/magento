@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Magento\Framework\Message\ManagerInterface;
+use MyParcelNL\Magento\Service\Export\ReturnLabelMails;
 use MyParcelNL\Magento\Service\Export\ShipmentExportService;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\FixedShipmentRecipient;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\ShipmentDefsShipment;
@@ -18,7 +19,7 @@ use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\ShipmentDefsShipment;
  * @param array<string,array<int,int>>                          $returns per key, return id => parent id
  * @param array<int,\Magento\Sales\Model\Order\Shipment\Track[]>   $tracks  keyed by Magento shipment id
  * @param int[]                                                 $ids     MyParcel shipment ids of key-a
- * @param object[]                                              $shipments Magento shipments in the collection
+ * @param object[]                                              $shipments Magento shipments of the export
  * @param array<string,int[]>                                   $idsByApiKey replaces $ids for a run over several keys
  *
  * @return array{sent: bool, errors: string[], successes: int, rows: array}
@@ -62,13 +63,9 @@ function returnMailRun(
         }
     );
 
-    $collection = partialOrderCollection($shipments);
-    $collection->shouldReceive('getMyparcelConsignmentIdsByApiKey')->andReturn($idsByApiKey ?: ['key-a' => $ids]);
-    $collection->shouldReceive('tracksByShipmentId')->andReturn($tracks);
-    setPrivateProperty($collection, 'exportService', $exportService);
-    setPrivateProperty($collection, 'messageManager', $messageManager);
+    $returnLabelMails = new ReturnLabelMails($exportService, $messageManager, shipmentTracksWith([]));
 
-    $sent = $collection->sendReturnLabelMails();
+    $sent = $returnLabelMails->send($idsByApiKey ?: ['key-a' => $ids], $tracks, shipmentCollectionOf($shipments));
 
     return ['sent' => $sent, 'rows' => $rows] + $recorded;
 }

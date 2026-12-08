@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use MyParcelNL\Magento\Model\Order\Email\Sender\TrackSender;
-use MyParcelNL\Magento\Model\Sales\MagentoShipmentCollection;
+use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
 use MyParcelNL\Magento\Service\TrackTrace\TrackNumber;
 
 /** @return int[] the ids of the shipments that got a track & trace mail */
@@ -26,10 +26,10 @@ function trackMailsSentFor(array $trackNumbersByShipmentId): array
         $tracks[$shipmentId] = [createShipmentTrack(['getTrackNumber' => $number])];
     }
 
-    $collection = newInstanceWithoutConstructor(MagentoShipmentCollection::class);
-    setPrivateProperty($collection, 'trackSender', $sender);
-    setPrivateProperty($collection, 'shipments', $shipments);
-    setPrivateProperty($collection, 'trackMemo', $tracks);
+    $collection = shipmentCollectionOver($shipments, [
+        TrackSender::class    => $sender,
+        ShipmentTracks::class => shipmentTracksWith($tracks),
+    ]);
 
     $collection->sendTrackEmailFromShipments();
 

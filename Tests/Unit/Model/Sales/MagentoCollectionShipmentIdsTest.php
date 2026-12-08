@@ -43,8 +43,9 @@ function groupShipmentIds(array $entries, array $keysByStore): array
         $tracksByShipmentId[(int) $shipment->getId()] = $tracks;
     }
 
-    $collection = partialOrderCollection($shipments);
-    setPrivateProperty($collection, 'apiProvider', new ShipmentApiProvider(createConfig([], [], $keysByStore), createUserAgent()));
+    $collection = orderCollectionOver($shipments, [
+        ShipmentApiProvider::class => new ShipmentApiProvider(createConfig([], [], $keysByStore), createUserAgent()),
+    ]);
 
     return $collection->getMyparcelConsignmentIdsByApiKey($tracksByShipmentId);
 }

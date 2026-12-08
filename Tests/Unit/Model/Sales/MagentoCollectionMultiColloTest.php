@@ -11,9 +11,6 @@ use MyParcelNL\Sdk\Model\Shipment\Carrier as SdkCarrier;
 use MyParcelNL\Sdk\Model\Shipment\Shipment;
 
 /**
- * The constructor is skipped: it builds half a dozen services, while canUseMultiCollo() reads only
- * the shipment, the API key it is handed, and the capabilities lookup.
- *
  * A real CapabilitiesLookup over the stubbed provider, so the request this builds is the one asserted.
  *
  * @param \GuzzleHttp\Psr7\Response[] $responses
@@ -22,8 +19,9 @@ function createCollectionAnswering(array $responses): array
 {
     $provider = makeCapabilitiesProvider($responses);
 
-    $collection = newInstanceWithoutConstructor(MagentoOrderCollection::class);
-    setPrivateProperty($collection, 'capabilityLookup', capabilitiesLookupOver($provider['provider']));
+    $collection = new MagentoOrderCollection(collectionObjectManager([
+        CapabilitiesLookup::class => capabilitiesLookupOver($provider['provider']),
+    ]));
 
     return ['collection' => $collection, 'history' => &$provider['history']];
 }
