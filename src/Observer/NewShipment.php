@@ -20,15 +20,8 @@ use Magento\Framework\Controller\Result\RedirectFactory;
 use Magento\Framework\Event\Observer;
 use Magento\Framework\Event\ObserverInterface;
 use Magento\Framework\Message\ManagerInterface;
-use Magento\Sales\Model\Order\Shipment;
-use MyParcelNL\Magento\Cron\UpdateStatus;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
-use MyParcelNL\Magento\Model\Shipment\BuiltShipment;
-use MyParcelNL\Magento\Service\Config;
-use MyParcelNL\Magento\Service\Export\ShipmentBuilder;
-use MyParcelNL\Magento\Service\Export\ShipmentExportService;
-use MyParcelNL\Magento\Service\OrderGridColumns;
-use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
+use MyParcelNL\Magento\Service\Export\NewShipmentExport;
 
 /**
  * Exports a shipment to MyParcel as Magento saves it.
@@ -45,8 +38,6 @@ class NewShipment implements ObserverInterface
     private RedirectFactory         $redirectFactory;
     private RequestInterface        $request;
     private ?MagentoOrderCollection $orderCollection;
-    private Config                  $config;
-    private OrderGridColumns        $gridColumns;
 
     /**
      * NewShipment constructor.
@@ -60,8 +51,6 @@ class NewShipment implements ObserverInterface
         $this->redirectFactory = $this->objectManager->get(RedirectFactory::class);
         $this->messageManager  = $this->objectManager->get(ManagerInterface::class);
         $this->orderCollection = $orderCollection;
-        $this->config          = $this->objectManager->get(Config::class);
-        $this->gridColumns     = $this->objectManager->get(OrderGridColumns::class);
     }
 
     /**
@@ -95,7 +84,7 @@ class NewShipment implements ObserverInterface
             $shipment = $observer->getEvent()->getShipment();
 
             try {
-                $this->setMagentoAndMyParcelTrack($shipment);
+                $this->objectManager->get(NewShipmentExport::class)->export($shipment, $this->orderCollection());
             } catch (\Exception $e) {
                 $this->messageManager->addErrorMessage($e->getMessage());
             }
@@ -104,130 +93,5 @@ class NewShipment implements ObserverInterface
                 $this->redirectFactory->create()->setPath('*/*/');
             }
         }
-    }
-
-    /**
-     * Set MyParcel Tracks and update order grid
-     *
-     * @param Shipment $shipment
-     *
-     * @throws \Exception
-     */
-    private function setMagentoAndMyParcelTrack(Shipment $shipment): void
-    {
-        $options = $this->orderCollection()->setOptionsFromParameters()
-                                         ->getOptions()
-        ;
-
-        if (isset($options['carrier']) && false === $options['carrier']) {
-            unset($options['carrier']);
-        }
-
-        // a PPS order needs no label shipment: building one would only call capabilities, and a build
-        // error would stop the export
-        if (Config::EXPORT_MODE_PPS === $this->config->getExportMode()) {
-            $order      = $shipment->getOrder();
-            $uuidBefore = $order->getData('myparcel_uuid');
-
-            $this->exportEntireOrder($shipment);
-
-            // A refused or unconfirmed export gives the order no new uuid and leaves its status as it was.
-            if ($order->getData('myparcel_uuid') !== $uuidBefore) {
-                $this->updateTrackGrid($shipment, true);
-            }
-
-            return;
-        }
-
-        $amount = (int) ($options['label_amount'] ?? self::DEFAULT_LABEL_AMOUNT);
-
-        $builder = new ShipmentBuilder($this->objectManager, $shipment->getOrder());
-
-        /** @var BuiltShipment[] $builtShipments */
-        $builtShipments = [];
-
-        for ($collo = 1; $collo <= $amount; $collo++) {
-            $track = $this->objectManager->get(ShipmentTracks::class)->createTrack($shipment);
-
-            try {
-                $builtShipments[] = $builder->build($track, $options, $collo);
-            } catch (\Throwable $e) {
-                // The builder says what went wrong; naming the order is the reporting layer's job,
-                // here and in MagentoCollection::setNewMyParcelTracks().
-                $this->messageManager->addErrorMessage(
-                    sprintf('%s: %s', $shipment->getOrder()->getIncrementId(), $e->getMessage())
-                );
-
-                return;
-            }
-
-            // One track for the whole multicollo, because parseCreateResponse() drops the response's
-            // secondary_shipments and colli 2..N have no id to store here. They are not lost: the
-            // query response does carry them, so updateMagentoTrack() adds their tracks.
-            if (1 === $collo) {
-                $multiCollo = $this->orderCollection()->asMultiCollo($builtShipments[0], $amount);
-
-                if (null !== $multiCollo) {
-                    $builtShipments = [$multiCollo];
-                    break;
-                }
-            }
-        }
-
-        $report = $this->objectManager->get(ShipmentExportService::class)->createConcepts($builtShipments);
-
-        foreach ($report->failureMessages() as $message) {
-            $this->messageManager->addErrorMessage($message);
-        }
-
-        // Each built shipment carries its own track, so nothing is paired by position.
-        foreach ($builtShipments as $built) {
-            if (! $built->getTrack()->getData('myparcel_consignment_id')) {
-                continue;
-            }
-
-            $shipment->addTrack($built->getTrack());
-        }
-
-        $this->updateTrackGrid($shipment, false);
-    }
-
-    /**
-     * Export the order instance the request already holds, never a fresh load of it.
-     *
-     * Magento saves $shipment->getOrder() once more after this observer, in
-     * Shipment\Save::_saveShipment(). A second instance still carries myparcel_uuid => null, and that
-     * save writes the null back over the uuid setFulfilment() just stored.
-     *
-     * @throws \Exception
-     */
-    private function exportEntireOrder(Shipment $shipment): void
-    {
-        $this->orderCollection()->setOrderCollection([$shipment->getOrder()]);
-        $this->orderCollection()->setFulfilment();
-    }
-
-    /**
-     * Write track_status and track_number for the shipment's order, and keep this order instance in step.
-     *
-     * @throws \Exception
-     */
-    private function updateTrackGrid($shipment, $entireOrder): void
-    {
-        $columns = $this->gridColumns->columnsForTracks($shipment->getTracksCollection());
-
-        if ($entireOrder) {
-            $columns['track_status'] = UpdateStatus::ORDER_STATUS_EXPORTED;
-        }
-
-        $order = $shipment->getOrder();
-
-        // Keep this instance in step with the column write, as Magento saves it again after this
-        // observer. An empty value is left out, as writeColumns() never blanks a column either.
-        foreach (array_filter($columns) as $column => $value) {
-            $order->setData($column, $value);
-        }
-
-        $this->gridColumns->writeColumns((int) $order->getEntityId(), $columns);
     }
 }
