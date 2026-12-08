@@ -9,7 +9,6 @@ use Magento\Quote\Model\Quote\Address;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
 use MyParcelNL\Magento\Model\Carrier\Carrier;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
-use MyParcelNL\Magento\Model\Quote\Checkout;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Service\Config;
@@ -19,7 +18,7 @@ use MyParcelNL\Magento\Service\Tax;
 use MyParcelNL\Magento\Service\Weight;
 use MyParcelNL\Sdk\Services\CountryService;
 
-// End to end: the real DeliveryCosts, Checkout::getDeliveryData() and Carrier::getMethodAmount() on one matrix.
+// End to end: the real DeliveryCosts, CheckoutCarrierSettings and Carrier::getMethodAmount() on one matrix.
 
 afterEach(function () {
     (new ReflectionProperty(ObjectManager::class, '_instance'))->setValue(null, null);
@@ -149,8 +148,16 @@ it('the checkout shows per option the fee the order charges', function () {
 
     $widget = checkoutCarrierSettings($config, parityTax(), parityDeliveryCosts($config, 120.0), parityQuote());
 
-    foreach (array_keys(ShipmentOption::feePaths()) as $option) {
-        $priceKey   = invokePrivateMethod(newInstanceWithoutConstructor(Checkout::class), 'getPriceKeyFromOption', [$option]);
+    // The widget's own key names, so a key the checkout builds wrong shows too.
+    $priceKeys = [
+        'signature'         => 'priceSignature',
+        'receipt_code'      => 'priceReceiptCode',
+        'only_recipient'    => 'priceOnlyRecipient',
+        'priority_delivery' => 'pricePriorityDelivery',
+    ];
+    expect(array_keys($priceKeys))->toEqualCanonicalizing(array_keys(ShipmentOption::feePaths()));
+
+    foreach ($priceKeys as $option => $priceKey) {
         $orderPrice = parityOrderAmount($config, 120.0, 'standard', 'postnl', [$option => true]);
 
         expect($widget)->toHaveKey($priceKey)

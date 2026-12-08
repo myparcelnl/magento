@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use MyParcelNL\Magento\Service\CartShippingRules;
+use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
 use MyParcelNL\Magento\Service\PackageTypeResolver;
 use MyParcelNL\Magento\Service\AccountSettings\PostnlMailboxInternational;
 
@@ -10,6 +11,7 @@ use MyParcelNL\Magento\Service\AccountSettings\PostnlMailboxInternational;
 $statelessServices = [
     PackageTypeResolver::class        => [PackageTypeResolver::class],
     CartShippingRules::class          => [CartShippingRules::class],
+    CheckoutCarrierSettings::class    => [CheckoutCarrierSettings::class],
     PostnlMailboxInternational::class => [PostnlMailboxInternational::class],
 ];
 
