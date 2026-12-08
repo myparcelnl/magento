@@ -10,7 +10,6 @@ use Magento\Framework\DataObject;
 use Magento\Framework\Message\ManagerInterface;
 use Magento\Integration\Api\IntegrationServiceInterface;
 use Magento\Integration\Model\Integration;
-use Magento\Sales\Api\ShipmentTrackRepositoryInterface;
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use MyParcelNL\Magento\Model\Authorization\ApiAccessTokenUserContext;
@@ -109,17 +108,4 @@ function errorRecordingMessageManager(object $into): ManagerInterface
     );
 
     return $messageManager;
-}
-
-/** A track repository whose save() calls save() on the track, so a test double can record it. */
-function savingTrackRepository(): ShipmentTrackRepositoryInterface
-{
-    $repository = Mockery::mock(ShipmentTrackRepositoryInterface::class);
-    $repository->shouldReceive('save')->andReturnUsing(static function ($track) {
-        $track->save();
-
-        return $track;
-    });
-
-    return $repository;
 }

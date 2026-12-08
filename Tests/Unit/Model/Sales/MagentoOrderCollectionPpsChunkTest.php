@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-use Magento\Framework\ObjectManagerInterface;
 use Magento\Sales\Model\Order;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
+use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Magento\Service\Export\FulfilmentExport;
 use MyParcelNL\Magento\Service\Export\RecipientFields;
 use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
 use MyParcelNL\Magento\Service\Weight;
@@ -13,8 +14,8 @@ use MyParcelNL\Sdk\Services\CountryService;
 /**
  * The PPS export chunks by print/export_chunk_size, the same setting the shipment export uses.
  *
- * Only the chunking is driven here: exportFulfilmentChunk() is stubbed, and what reaches it is what
- * these cases assert.
+ * Only the chunking is driven here: FulfilmentExport is a mock, and what reaches it is what these
+ * cases assert.
  *
  * @param array<int|string,int> $storeIdsByIncrementId order increment id => store id
  *
@@ -30,13 +31,12 @@ function ppsChunkCollection(array $storeIdsByIncrementId, $chunkSize = null): ob
     $apiProvider->shouldReceive('apiKeyForStore')
         ->andReturnUsing(static fn(int $storeId): string => 'key-for-store-' . $storeId);
 
-    $objectManager = Mockery::mock(ObjectManagerInterface::class);
-    $objectManager->shouldReceive('get')->with(Weight::class)->andReturn(new Weight($config));
-    $objectManager->shouldReceive('get')->with(ShipmentApiProvider::class)->andReturn($apiProvider);
-    $objectManager->shouldReceive('get')->with(RecipientFields::class)->andReturn(new RecipientFields());
-    $objectManager->shouldReceive('get')->with(CountryService::class)->andReturn(new CountryService());
-
-    $userAgent = createUserAgent();
+    $fulfilmentExport = Mockery::mock(FulfilmentExport::class);
+    $fulfilmentExport->shouldReceive('exportChunk')->andReturnUsing(
+        static function ($builder, array $chunk) use ($did): void {
+            $did->chunks[] = array_map(static fn($order): string => $order->getIncrementId(), $chunk);
+        }
+    );
 
     $orders = [];
 
@@ -47,22 +47,14 @@ function ppsChunkCollection(array $storeIdsByIncrementId, $chunkSize = null): ob
         $orders[] = $order;
     }
 
-    $collection = Mockery::mock(MagentoOrderCollection::class)
-        ->makePartial()
-        ->shouldAllowMockingProtectedMethods();
-    $collection->shouldReceive('exportFulfilmentChunk')->andReturnUsing(
-        static function ($builder, array $chunk) use ($did): void {
-            $did->chunks[] = array_map(static fn($order): string => $order->getIncrementId(), $chunk);
-        }
-    );
-
-    setPrivateProperty($collection, 'config', $config);
-    setPrivateProperty($collection, 'apiProvider', $apiProvider);
-    setPrivateProperty($collection, 'objectManager', $objectManager);
-    setPrivateProperty($collection, 'userAgent', $userAgent);
-    $collection->setOrderCollection($orders);
-
-    $did->collection = $collection;
+    $did->collection = orderCollectionOver([], [
+        Config::class              => $config,
+        ShipmentApiProvider::class => $apiProvider,
+        FulfilmentExport::class    => $fulfilmentExport,
+        Weight::class              => new Weight($config),
+        RecipientFields::class     => new RecipientFields(),
+        CountryService::class      => new CountryService(),
+    ], [], $orders);
 
     return $did;
 }
