@@ -12,6 +12,7 @@ use MyParcelNL\Magento\Service\ShippingMethodDetails;
 use MyParcelNL\Magento\Service\TrackTrace\PpsBarcodeUpdate;
 use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
 use MyParcelNL\Magento\Service\TrackTrace\StatusOrderSelection;
+use MyParcelNL\Magento\Service\AccountSettings\AccountLookup;
 use MyParcelNL\Magento\Service\AccountSettings\PostnlMailboxInternational;
 
 /** These services are shared between carriers and carts, so each may hold its injected collaborators only. */
@@ -27,6 +28,7 @@ $statelessServices = [
     StatusOrderSelection::class       => [StatusOrderSelection::class],
     PpsBarcodeUpdate::class           => [PpsBarcodeUpdate::class],
     PostnlMailboxInternational::class => [PostnlMailboxInternational::class],
+    AccountLookup::class              => [AccountLookup::class],
 ];
 
 it('holds no property that is not an injected collaborator', function (string $class) {
