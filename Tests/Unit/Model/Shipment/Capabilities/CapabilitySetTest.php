@@ -94,8 +94,9 @@ it('reports the weight maximum in grams, taking the highest of the matching resu
     ];
 
     $set = CapabilitySet::fromApiResults([
-        capabilityResult(['packageTypes' => ['MAILBOX']] + $maxWeight(2000, 'g')),
         capabilityResult(['packageTypes' => ['MAILBOX']] + $maxWeight(1500, 'g')),
+        capabilityResult(['packageTypes' => ['MAILBOX']] + $maxWeight(2000, 'g')),
+        capabilityResult(['packageTypes' => ['MAILBOX']] + $maxWeight(1800, 'g')),
         capabilityResult(['packageTypes' => ['PACKAGE']] + $maxWeight(23.5, 'kg')),
         capabilityResult(['packageTypes' => ['SMALL_PACKAGE']] + $maxWeight(30, 'cm')),
         capabilityResult(['packageTypes' => ['DIGITAL_STAMP']]),
@@ -119,6 +120,7 @@ it('reports the weight minimum in grams, each bound converted with its own unit'
     $set = CapabilitySet::fromApiResults([
         capabilityResult(['packageTypes' => ['MAILBOX']] + $weight(['value' => 50, 'unit' => 'g'])),
         capabilityResult(['packageTypes' => ['MAILBOX']] + $weight(['value' => 0.02, 'unit' => 'kg'])),
+        capabilityResult(['packageTypes' => ['MAILBOX']] + $weight(['value' => 30, 'unit' => 'g'])),
         capabilityResult(['packageTypes' => ['SMALL_PACKAGE']] + $weight(['value' => 0.0035, 'unit' => 'kg'])),
     ]);
 

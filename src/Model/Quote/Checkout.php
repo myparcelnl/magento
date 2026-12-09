@@ -23,7 +23,6 @@ use MyParcelNL\Magento\Service\DeliveryCosts;
 use MyParcelNL\Magento\Service\NeedsQuoteProps;
 use MyParcelNL\Magento\Service\PackageTypeResolver;
 use MyParcelNL\Magento\Service\Tax;
-use MyParcelNL\Sdk\Model\Carrier\CarrierPostNL;
 use MyParcelNL\Sdk\Services\CountryCodes;
 
 /**
@@ -139,7 +138,7 @@ class Checkout
     private function getGeneralData(): array
     {
         $activeCarriers = $this->getActiveCarriers();
-        $carrierName    = $activeCarriers[0] ?? CarrierPostNL::NAME;
+        $carrierName    = $activeCarriers[0] ?? $this->config->getDefaultCarrierName($this->quote->getShippingAddress(), $this->storeId);
         $deliveryDaysWindow = $this->config->getIntegerConfig(Config::XML_PATH_GENERAL, 'date_settings/deliverydays_window');
 
         return [

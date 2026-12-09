@@ -16,18 +16,19 @@ use MyParcelNL\Magento\Service\Weight;
  * to one is a behaviour change.
  *
  * Each case:
- *   items      - qty, weight and the myparcel_* attributes the product carries. An attribute left
- *                out has no row at all, which is not the same as a row holding '0'.
- *   country    - the destination, which decides mailbox and digital stamp eligibility.
- *   carrier    - module carrier name; its config path is derived.
- *   groups     - the carrier's config groups, exactly as Magento stores them. A group read whole and
- *                a child read by path are the same tree, so the driver resolves both from this.
- *   weightType - myparcelnl_magento_general/print/weight_indication.
- *   allowed    - what capabilities plus the forced options allow, before config is consulted.
- *   maxWeights - the capability weight maximum in grams per package type; null sets no limit.
- *   minWeights - the capability weight minimum in grams per package type; null sets no limit.
- *   account    - the account's general settings, for postnl mailbox international.
- *   expected   - the package type the resolver must answer.
+ *   items        - qty, weight and the product's MyParcel attributes, without the myparcel_ prefix.
+ *                  An attribute left out has no row at all, which is not the same as a row holding '0'.
+ *   country      - the destination, which decides mailbox and digital stamp eligibility.
+ *   carrier      - module carrier name; its config path is derived.
+ *   groups       - the carrier's config groups, exactly as Magento stores them. A group read whole
+ *                  and a child read by path are the same tree, so the driver resolves both from this.
+ *   weightType   - myparcelnl_magento_general/print/weight_indication.
+ *   allowed      - what capabilities plus the forced options allow, before config is consulted.
+ *   maxWeights   - the capability weight maximum in grams per package type; null sets no limit.
+ *   minWeights   - the capability weight minimum in grams per package type; null sets no limit.
+ *   emptyWeights - the empty package weight in grams per package type, which the export adds.
+ *   account      - the account's general settings, for postnl mailbox international.
+ *   expected     - the package type the resolver must answer.
  *
  * @return array<string, array<string, mixed>>
  */
@@ -43,16 +44,17 @@ function packageTypeCases(): array
 
     $case = static function (array $overrides) use ($allActive, $all): array {
         return array_replace([
-            'items'      => [],
-            'country'    => 'NL',
-            'carrier'    => Carrier::POSTNL,
-            'groups'     => $allActive,
-            'weightType' => WeightType::GRAM,
-            'allowed'    => $all,
-            'maxWeights' => ['digital_stamp' => 2000, 'mailbox' => 2000, 'package_small' => 2000],
-            'minWeights' => ['digital_stamp' => null, 'mailbox' => null, 'package_small' => null],
-            'account'    => ['postnl_mailbox_international' => false],
-            'expected'   => PackageType::PACKAGE_NAME,
+            'items'        => [],
+            'country'      => 'NL',
+            'carrier'      => Carrier::POSTNL,
+            'groups'       => $allActive,
+            'weightType'   => WeightType::GRAM,
+            'allowed'      => $all,
+            'maxWeights'   => ['digital_stamp' => 2000, 'mailbox' => 2000, 'package_small' => 2000],
+            'minWeights'   => ['digital_stamp' => null, 'mailbox' => null, 'package_small' => null],
+            'emptyWeights' => [],
+            'account'      => ['postnl_mailbox_international' => false],
+            'expected'     => PackageType::PACKAGE_NAME,
         ], $overrides);
     };
 
@@ -402,6 +404,77 @@ function packageTypeCases(): array
             'expected'   => PackageType::DIGITAL_STAMP_NAME,
         ]),
 
+        'a weightless cart counts as the default weight against the mailbox minimum' => $case([
+            'items'      => [$item(1.0, 0.0, ['fit_in_mailbox' => '1'])],
+            'allowed'    => $mailboxOnly,
+            'minWeights' => ['digital_stamp' => null, 'mailbox' => 50, 'package_small' => null],
+            'expected'   => PackageType::MAILBOX_NAME,
+        ]),
+
+        'a weightless cart counts as the default weight against the package small minimum' => $case([
+            'items'      => [$item(1.0, 0.0)],
+            'allowed'    => $packageSmallOnly,
+            'minWeights' => ['digital_stamp' => null, 'mailbox' => null, 'package_small' => 50],
+            'expected'   => PackageType::PACKAGE_SMALL_NAME,
+        ]),
+
+        'the empty package weight counts against the digital stamp maximum, as in the export' => $case([
+            'items'        => [$item(1.0, 1990.0, ['digital_stamp' => '1', 'fit_in_mailbox' => '-1'])],
+            'emptyWeights' => ['digital_stamp' => 20],
+            'expected'     => PackageType::PACKAGE_SMALL_NAME,
+        ]),
+
+        'a digital stamp of exactly the maximum with its empty package weight is a digital stamp' => $case([
+            'items'        => [$item(1.0, 1980.0, ['digital_stamp' => '1', 'fit_in_mailbox' => '-1'])],
+            'emptyWeights' => ['digital_stamp' => 20],
+            'expected'     => PackageType::DIGITAL_STAMP_NAME,
+        ]),
+
+        'the empty package weight counts against the mailbox maximum' => $case([
+            'items'        => [$item(1.0, 1990.0, ['fit_in_mailbox' => '1'])],
+            'allowed'      => $mailboxOnly,
+            'emptyWeights' => ['mailbox' => 20],
+            'expected'     => PackageType::PACKAGE_NAME,
+        ]),
+
+        'a mailbox of exactly the maximum with its empty package weight is a mailbox' => $case([
+            'items'        => [$item(1.0, 1980.0, ['fit_in_mailbox' => '1'])],
+            'allowed'      => $mailboxOnly,
+            'emptyWeights' => ['mailbox' => 20],
+            'expected'     => PackageType::MAILBOX_NAME,
+        ]),
+
+        'the empty package weight counts against the configured mailbox weight' => $case([
+            'items'        => [$item(1.0, 1490.0)],
+            'groups'       => ['mailbox' => ['active' => '1', 'weight' => '1500']],
+            'allowed'      => $mailboxOnly,
+            'emptyWeights' => ['mailbox' => 20],
+            'expected'     => PackageType::PACKAGE_NAME,
+        ]),
+
+        'the empty mailbox takes room from a product that fits by weight' => $case([
+            // Half the mailbox for the first product; 1000 g is more than half of the 1980 g left.
+            'items'        => [$item(1.0, 10.0, ['fit_in_mailbox' => '2']), $item(1.0, 1000.0)],
+            'allowed'      => $mailboxOnly,
+            'emptyWeights' => ['mailbox' => 20],
+            'expected'     => PackageType::PACKAGE_NAME,
+        ]),
+
+        'the empty package weight counts against the package small maximum' => $case([
+            'items'        => [$item(1.0, 1990.0)],
+            'allowed'      => $packageSmallOnly,
+            'emptyWeights' => ['package_small' => 20],
+            'expected'     => PackageType::PACKAGE_NAME,
+        ]),
+
+        'the empty package weight counts against the package small minimum' => $case([
+            'items'        => [$item(1.0, 80.0)],
+            'allowed'      => $packageSmallOnly,
+            'minWeights'   => ['digital_stamp' => null, 'mailbox' => null, 'package_small' => 100],
+            'emptyWeights' => ['package_small' => 20],
+            'expected'     => PackageType::PACKAGE_SMALL_NAME,
+        ]),
+
         'a digital stamp cart abroad is not a digital stamp' => $case([
             'items'    => [$item(1.0, 100.0, ['digital_stamp' => '1', 'fit_in_mailbox' => '-1'])],
             'country'  => 'DE',
@@ -514,6 +587,10 @@ function packageTypeConfigMap(array $case): array
 {
     $carrierPath = packageTypeCarrierPath($case['carrier']);
     $map         = [Config::XML_PATH_WEIGHT_TYPE => $case['weightType']];
+
+    foreach ($case['emptyWeights'] ?? [] as $packageType => $grams) {
+        $map[Config::XML_PATH_GENERAL . "empty_package_weight/{$packageType}"] = (string) $grams;
+    }
 
     foreach ($case['groups'] as $group => $children) {
         $map[$carrierPath . $group] = $children;

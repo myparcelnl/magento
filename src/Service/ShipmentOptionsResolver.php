@@ -208,37 +208,22 @@ class ShipmentOptionsResolver
      * Null is "no opinion", so the carrier default decides; an order without items must answer null.
      * An explicit non-'1' value is an opinion, and beats the carrier default.
      *
-     * @param iterable $products quote or order items
+     * @param array $products quote or order items
      */
-    public static function getOptionFromProducts($products, ProductAttributes $attributes, string $option): ?bool
+    public static function getOptionFromProducts(array $products, ProductAttributes $attributes, string $option): ?bool
     {
         if (! in_array($option, ShipmentOption::FORCED_OPTIONS, true)) {
             return null;
         }
 
-        $productIds = [];
+        // A product with no value is absent from the map: no opinion.
+        $values = $attributes->getColumnForItems($products, $option);
 
-        foreach ($products as $product) {
-            $productIds[] = (int) $product['product_id'];
+        if (in_array('1', $values, true)) {
+            return true;
         }
 
-        $values    = $attributes->getColumn($productIds, $option);
-        $hasOption = null;
-
-        foreach ($productIds as $productId) {
-            $value = $values[$productId] ?? null;
-
-            if ('1' === $value) {
-                return true;
-            }
-
-            // A product with no value is absent from the map: no opinion.
-            if (null !== $value) {
-                $hasOption = false;
-            }
-        }
-
-        return $hasOption;
+        return $values ? false : null;
     }
 
     /**

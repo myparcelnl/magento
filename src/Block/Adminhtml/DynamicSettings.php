@@ -188,9 +188,8 @@ class DynamicSettings extends Template
     public function renderFrontendModel(string $frontendModel, array $field = []): string
     {
         try {
-            $block = $this->getLayout()->createBlock($frontendModel);
+            $block = $this->createFieldBlock($frontendModel, $field);
             if ($block) {
-                $block->setData('field', $field);
                 $this->frontendModelBlocks[$this->frontendModelKey($frontendModel, $field)] = $block;
 
                 return $block->toHtml();
@@ -225,11 +224,9 @@ class DynamicSettings extends Template
         }
 
         try {
-            $block = $this->getLayout()->createBlock($noteModel);
+            $block = $this->createFieldBlock($noteModel, $field);
 
             if ($block instanceof NoteProviderInterface) {
-                $block->setData('field', $field);
-
                 return $block->getNote();
             }
         } catch (\Throwable $exception) {
@@ -237,6 +234,18 @@ class DynamicSettings extends Template
         }
 
         return '';
+    }
+
+    /** Create the block of a field's frontend or note model, with the field set on it. */
+    private function createFieldBlock(string $blockClass, array $field)
+    {
+        $block = $this->getLayout()->createBlock($blockClass);
+
+        if ($block) {
+            $block->setData('field', $field);
+        }
+
+        return $block;
     }
 
     private function frontendModelKey(string $frontendModel, array $field): string
