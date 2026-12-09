@@ -7,11 +7,9 @@ namespace MyParcelNL\Magento\Controller\Adminhtml\Order;
 use Magento\Backend\App\Action\Context;
 use Magento\Framework\Exception\LocalizedException;
 use MyParcelNL\Magento\Controller\Adminhtml\LabelExportAction;
-use MyParcelNL\Magento\Model\Sales\MagentoCollection;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
-use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Export\ExportResponse;
-use MyParcelNL\Magento\Ui\Component\Listing\Column\TrackAndTrace;
+use MyParcelNL\Magento\Service\Export\OrderGridExport;
 
 /**
  * The order grid's export: creates the MyParcel shipments for the selected orders.
@@ -31,13 +29,13 @@ use MyParcelNL\Magento\Ui\Component\Listing\Column\TrackAndTrace;
 class CreateAndPrintMyParcelTrack extends LabelExportAction
 {
     private MagentoOrderCollection $orderCollection;
-    private Config                 $config;
+    private OrderGridExport        $gridExport;
 
-    public function __construct(Context $context, ExportResponse $response)
+    public function __construct(Context $context, ExportResponse $response, OrderGridExport $gridExport)
     {
         parent::__construct($context, $response);
 
-        $this->config          = $this->_objectManager->get(Config::class);
+        $this->gridExport      = $gridExport;
         $this->orderCollection = new MagentoOrderCollection(
             $this->_objectManager,
             $this->getRequest()
@@ -53,51 +51,12 @@ class CreateAndPrintMyParcelTrack extends LabelExportAction
 
         $this->getRequest()->setParams(['myparcel_track_email' => true]);
 
-        $this->addOrdersToCollection($orderIds);
+        $labelsWanted = $this->gridExport->export($this->orderCollection, $orderIds);
 
-        $this->orderCollection->setOptionsFromParameters();
-
-        if (Config::EXPORT_MODE_PPS === $this->config->getExportMode()) {
-            $this->orderCollection->setFulfilment();
-
-            return null;
-        }
-
-        // The ShipmentIdentity plugin turns off Magento's shipment mail for this request.
-        $this->orderCollection->setNewMagentoShipment(false);
-
-        $this->orderCollection->reload();
-
-        if (! $this->orderCollection->hasShipment()) {
-            $this->messageManager->addErrorMessage(__(MagentoCollection::ERROR_ORDER_HAS_NO_SHIPMENT));
-
-            return null;
-        }
-
-        $this->orderCollection->setMagentoTrack()
-                              ->setNewMyParcelTracks()
-                              ->createMyParcelConcepts()
-                              ->updateMagentoTrack()
-        ;
-
-        // A concept request makes no labels.
-        if (TrackAndTrace::VALUE_CONCEPT === $this->orderCollection->getOption('request_type')) {
+        if (! $labelsWanted) {
             return null;
         }
 
         return $this->labelsFor($this->orderCollection, true);
-    }
-
-    /**
-     * @param string[] $orderIds
-     */
-    private function addOrdersToCollection(array $orderIds): void
-    {
-        /**
-         * @var \Magento\Sales\Model\ResourceModel\Order\Collection $collection
-         */
-        $collection = $this->_objectManager->get(MagentoOrderCollection::PATH_MODEL_ORDER_COLLECTION);
-        $collection->addAttributeToFilter('entity_id', ['in' => $orderIds]);
-        $this->orderCollection->setOrderCollection($collection);
     }
 }
