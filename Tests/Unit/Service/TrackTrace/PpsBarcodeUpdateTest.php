@@ -158,7 +158,7 @@ function runPpsBarcodeUpdate(
 
     $update = new PpsBarcodeUpdate(
         $orderSelection,
-        new ShipmentApiProvider(updateStatusConfig(), createUserAgent()),
+        createShipmentApiProvider(updateStatusConfig()),
         $fulfilmentOrders,
         $orderResource,
         $orderCollectionFactory,

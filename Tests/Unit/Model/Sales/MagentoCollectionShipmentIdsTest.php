@@ -44,7 +44,7 @@ function groupShipmentIds(array $entries, array $keysByStore): array
     }
 
     $collection = orderCollectionOver($shipments, [
-        ShipmentApiProvider::class => new ShipmentApiProvider(createConfig([], [], $keysByStore), createUserAgent()),
+        ShipmentApiProvider::class => createShipmentApiProvider(createConfig([], [], $keysByStore)),
     ]);
 
     return $collection->getMyparcelConsignmentIdsByApiKey($tracksByShipmentId);

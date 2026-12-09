@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\ProductMetadataInterface;
 use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Magento\Service\Export\ShipmentApiClientFactory;
+use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
 use MyParcelNL\Magento\Service\UserAgent;
 
 /**
@@ -94,6 +96,12 @@ function createUserAgent(string $magentoVersion = '2.4.6', string $moduleVersion
     $config->shouldReceive('getVersion')->andReturn($moduleVersion);
 
     return new UserAgent($config, $productMetadata);
+}
+
+/** The real ShipmentApiProvider over $config, making real SDK clients. */
+function createShipmentApiProvider(Config $config): ShipmentApiProvider
+{
+    return new ShipmentApiProvider($config, createUserAgent(), new ShipmentApiClientFactory());
 }
 
 /**
