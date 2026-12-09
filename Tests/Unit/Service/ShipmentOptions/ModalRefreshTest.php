@@ -3,25 +3,16 @@
 declare(strict_types=1);
 
 use Magento\Framework\Exception\LocalizedException;
-use MyParcelNL\Magento\Controller\Adminhtml\ShipmentOptions\Refresh;
 use MyParcelNL\Magento\Service\ShipmentOptions\DeliveryDates;
-use MyParcelNL\Magento\Tests\Stub\WithTestRequest;
+use MyParcelNL\Magento\Service\ShipmentOptions\ModalRefresh;
+use MyParcelNL\Magento\Service\ShipmentOptions\OptionsBlock;
 use MyParcelNL\Magento\ViewModel\ShipmentOptionsForm;
 use MyParcelNL\Magento\ViewModel\ShipmentOptionsFormFactory;
 
-/** Renders the option block as a marker, so the test needs no layout. */
-final class RefreshWithoutLayout extends Refresh
-{
-    use WithTestRequest;
-
-    protected function optionsHtml(ShipmentOptionsForm $form, string $carrier, string $packageType, array $states, bool $emptyAnswer): string
-    {
-        return '<options ' . implode(',', array_keys($states)) . '>';
-    }
-}
-
 /**
- * A Refresh controller over a form double and a DeliveryDates double, called with these params.
+ * A ModalRefresh over a form double and a DeliveryDates double, called with these params. The
+ * option block renders as a marker, so the test needs no layout.
+ *
  * The form answers option states only for the delivery type $statesFor, and allows standard and
  * morning with the ticked signature; without options it also offers pickup.
  *
@@ -45,12 +36,14 @@ function refreshAnswer(
     $formFactory = Mockery::mock(ShipmentOptionsFormFactory::class);
     $formFactory->shouldReceive('create')->andReturn($form);
 
-    return shipmentOptionsAnswer(
-        RefreshWithoutLayout::class,
-        $params,
-        ['formFactory' => $formFactory, 'deliveryDates' => $dates ?? Mockery::mock(DeliveryDates::class)],
-        $orderCount
+    $optionsBlock = Mockery::mock(OptionsBlock::class);
+    $optionsBlock->shouldReceive('render')->andReturnUsing(
+        static fn(ShipmentOptionsForm $form, string $carrier, string $packageType, array $states): string => '<options ' . implode(',', array_keys($states)) . '>'
     );
+
+    $refresh = new ModalRefresh($formFactory, $dates ?? Mockery::mock(DeliveryDates::class), $optionsBlock);
+
+    return $refresh->answer(array_fill(0, $orderCount, createOrder()), $params);
 }
 
 const REFRESH_PARAMS = ['carrier' => 'postnl', 'package_type' => 'package', 'delivery_type' => 'morning', 'options' => ['signature', 'not a name']];

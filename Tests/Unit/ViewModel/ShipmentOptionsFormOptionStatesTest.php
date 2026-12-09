@@ -28,19 +28,20 @@ function postnlPackageOffering(array $options, array $deliveryTypes = ['STANDARD
  */
 function optionStatesForm(array $filtered, array $ticked = [], array $stored = ['deliveryType' => 'standard']): ShipmentOptionsForm
 {
-    $form = createShipmentOptionsFormWith(
+    $defaults = formDefaultOptions();
+    $defaults->shouldReceive('hasOptionSet')->andReturnUsing(
+        static fn(string $option): bool => in_array($option, $ticked, true)
+    );
+
+    return createShipmentOptionsFormWith(
         array_merge([
             ''                        => postnlPackageOffering(['requiresAgeVerification', 'requiresSignature', 'requiresReceiptCode']),
             PackageType::PACKAGE_NAME => postnlPackageOffering(['requiresAgeVerification', 'requiresSignature', 'requiresReceiptCode']),
         ], $filtered),
-        ['getShippingAddress' => createAddress(), 'deliveryOptions' => json_encode($stored)]
+        ['getShippingAddress' => createAddress(), 'deliveryOptions' => json_encode($stored)],
+        [],
+        $defaults
     );
-
-    getPrivateProperty($form, 'defaultOptions')->shouldReceive('hasOptionSet')->andReturnUsing(
-        static fn(string $option): bool => in_array($option, $ticked, true)
-    );
-
-    return $form;
 }
 
 it('greys out an option the delivery type does not allow', function () {

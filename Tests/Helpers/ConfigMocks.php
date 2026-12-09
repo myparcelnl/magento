@@ -2,8 +2,12 @@
 
 declare(strict_types=1);
 
+use Magento\Backend\Model\Auth\Session as AdminSession;
 use Magento\Framework\App\Config\ScopeConfigInterface;
+use Magento\Framework\App\Helper\Context;
 use Magento\Framework\App\ProductMetadataInterface;
+use Magento\Framework\Module\ModuleListInterface;
+use Magento\Store\Model\StoreManagerInterface;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Export\ShipmentApiClientFactory;
 use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
@@ -171,11 +175,18 @@ function createPermissiveConfig(): Config
  */
 function configWithStoreRows(array $rowsByStore, int $currentStoreId = 1): Config
 {
-    $config = newInstanceWithoutConstructor(Config::class);
-    setPrivateProperty($config, 'scopeConfig', mockScopeConfig([], static function (string $path, string $scope = 'default', $scopeId = null) use ($rowsByStore) {
+    $context = Mockery::mock(Context::class)->shouldIgnoreMissing();
+    $context->shouldReceive('getScopeConfig')->andReturn(mockScopeConfig([], static function (string $path, string $scope = 'default', $scopeId = null) use ($rowsByStore) {
         return $rowsByStore[(int) $scopeId][$path] ?? null;
     }));
-    setPrivateProperty($config, 'storeId', $currentStoreId);
 
-    return $config;
+    $storeManager = Mockery::mock(StoreManagerInterface::class);
+    $storeManager->shouldReceive('getStore->getId')->andReturn($currentStoreId);
+
+    return new Config(
+        $context,
+        $storeManager,
+        Mockery::mock(AdminSession::class, ['isLoggedIn' => false]),
+        Mockery::mock(ModuleListInterface::class)
+    );
 }
