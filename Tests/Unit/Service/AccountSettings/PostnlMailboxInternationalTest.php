@@ -17,9 +17,9 @@ use Psr\Log\LoggerInterface;
  * @param array<int, string> $apiKeyByStore store id => its own api key, over $apiKey
  */
 function postnlMailboxInternationalFor(
-    array  $rowsByPath,
-    string $apiKey = 'live-key',
-    array  $apiKeyByStore = []
+    array   $rowsByPath,
+    ?string $apiKey = 'live-key',
+    array   $apiKeyByStore = []
 ): PostnlMailboxInternational
 {
     $objectManager = Mockery::mock(ObjectManagerInterface::class);
@@ -74,11 +74,11 @@ it('answers false when there is no stored row for the key', function () {
 });
 
 it('does not read the account of another key when the store has no api key', function () {
-    // An empty key still fingerprints, so it addresses its own row rather than failing. What it must
-    // never do is fall through to a key that belongs to some other store.
+    // Magento gives null for an unset key. As '' it still fingerprints, so it addresses its own row
+    // rather than failing. What it must never do is fall through to a key of some other store.
     $service = postnlMailboxInternationalFor([
         settingsPathFor('live-key') => accountRowWithGeneralSettings(['postnl_mailbox_international' => true]),
-    ], '');
+    ], null);
 
     expect($service->isEnabled(null))->toBeFalse();
 });

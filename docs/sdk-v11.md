@@ -229,9 +229,13 @@ The module stores what the merchant types, up to 18 characters, and sends digits
 - A mailbox abroad also needs the mailbox switched on. A mailbox switched off kept its international
   toggle, and the checkout still offered a mailbox abroad.
 - The minimum and maximum weight of a mailbox, digital stamp and package small come from the
-  account's capabilities. A weight setting can make the maximum lower, not higher, and an empty one
-  means the carrier's maximum. The mailbox weight has no 2000 gram default any more, so a shop that
-  never saved it gets the carrier's maximum.
+  account's capabilities. The mailbox and package small weight settings can make the maximum lower,
+  not higher. An empty setting means the carrier's maximum, or no maximum when capabilities give
+  none. The mailbox weight has no 2000 gram default any more.
+- Every weight check reads the parcel weight (`Weight::getParcelWeightInGrams()`): the items plus
+  the empty package weight of that package type, and 1000 grams for a cart without weight. The
+  checkout, the shipping price and the export thus read one weight. The mailbox and package small
+  weight settings now limit the parcel, not the items alone.
 - The checkout decides a forced age check as the export does: a product's own value first, the
   carrier default only when no product has one.
 
