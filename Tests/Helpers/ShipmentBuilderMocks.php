@@ -10,6 +10,7 @@ use Psr\Log\LoggerInterface;
 use Magento\Framework\Serialize\Serializer\Json as JsonSerializer;
 use MyParcelNL\Magento\Service\Export\CustomsDeclarationBuilder;
 use MyParcelNL\Magento\Service\Export\OrderShipmentOptions;
+use MyParcelNL\Magento\Service\Export\FulfilmentRecipients;
 use MyParcelNL\Magento\Service\Export\RecipientFields;
 use MyParcelNL\Magento\Service\Export\ShipmentBuilder;
 use MyParcelNL\Magento\Service\Export\ShipmentValidator;
@@ -63,6 +64,8 @@ function mockExportObjectManager(Config $config): ObjectManagerInterface
         ->andReturn(new ShipmentApiProvider($config, createUserAgent()));
     $objectManager->shouldReceive('get')->with(ShipmentValidator::class)->andReturn(new ShipmentValidator());
     $objectManager->shouldReceive('get')->with(RecipientFields::class)->andReturn(new RecipientFields());
+    $objectManager->shouldReceive('get')->with(FulfilmentRecipients::class)
+        ->andReturn(new FulfilmentRecipients(new RecipientFields()));
     $objectManager->shouldReceive('get')->with(CountryService::class)->andReturn(new CountryService());
     // Never reached from a German address (customs is ROW-only), but the constructor fetches it.
     $objectManager->shouldReceive('get')->with(CustomsDeclarationBuilder::class)
@@ -86,6 +89,8 @@ function mockExportObjectManager(Config $config): ObjectManagerInterface
  * The address is in Germany, so age check and customs logic never activate. With $apiKeyStoreId
  * null, every store resolves to the key; pass one to make only that store resolve.
  *
+ * @param Config|null $config replaces the config made from $apiKey and $apiKeyStoreId
+ *
  * @return array{0: ShipmentBuilder, 1: \Magento\Sales\Model\Order\Shipment\Track}
  */
 function createConvertibleShipmentBuilder(
@@ -93,9 +98,10 @@ function createConvertibleShipmentBuilder(
     ?string $apiKey = 'test-api-key',
     int $orderStoreId = 1,
     ?int $apiKeyStoreId = null,
-    array $shipmentOverrides = []
+    array $shipmentOverrides = [],
+    ?Config $config = null
 ): array {
-    $objectManager = mockExportObjectManager(createExportConfig($apiKey, $apiKeyStoreId));
+    $objectManager = mockExportObjectManager($config ?? createExportConfig($apiKey, $apiKeyStoreId));
 
     $address = createAddress(['getCountryId' => 'DE', 'street' => 'Musterstrasse 1']);
     $order   = createOrder([
