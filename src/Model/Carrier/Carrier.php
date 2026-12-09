@@ -75,19 +75,19 @@ class Carrier extends AbstractCarrier implements CarrierInterface
     ];
 
     private const PACKAGE_TYPE_TITLES = [
-        'package'       => 'Package',
-        'mailbox'       => 'Mailbox',
-        'digital_stamp' => 'Digital stamp',
-        'package_small' => 'Packet',
+        AbstractConsignment::PACKAGE_TYPE_PACKAGE_NAME       => 'Package',
+        AbstractConsignment::PACKAGE_TYPE_MAILBOX_NAME       => 'Mailbox',
+        AbstractConsignment::PACKAGE_TYPE_DIGITAL_STAMP_NAME => 'Digital stamp',
+        AbstractConsignment::PACKAGE_TYPE_PACKAGE_SMALL_NAME => 'Packet',
     ];
 
     private const SHIPMENT_OPTION_TITLES = [
-        'signature'         => 'Signature',
-        'only_recipient'    => 'Only recipient',
-        'hide_sender'       => 'Hide sender',
-        'priority_delivery' => 'Priority delivery',
-        'receipt_code'      => 'Receipt code',
-        'same_day_delivery' => 'Same day delivery',
+        AbstractConsignment::SHIPMENT_OPTION_SIGNATURE         => 'Signature',
+        AbstractConsignment::SHIPMENT_OPTION_ONLY_RECIPIENT    => 'Only recipient',
+        AbstractConsignment::SHIPMENT_OPTION_HIDE_SENDER       => 'Hide sender',
+        AbstractConsignment::SHIPMENT_OPTION_PRIORITY_DELIVERY => 'Priority delivery',
+        AbstractConsignment::SHIPMENT_OPTION_RECEIPT_CODE      => 'Receipt code',
+        AbstractConsignment::SHIPMENT_OPTION_SAME_DAY_DELIVERY => 'Same day delivery',
     ];
 
     private const DELIVERY_TYPE_TITLE_KEYS = [
@@ -245,8 +245,8 @@ class Carrier extends AbstractCarrier implements CarrierInterface
             $carrierHuman = $carrierName;
         }
 
-        $deliveryType      = $deliveryOptions->getDeliveryType();
-        $deliveryTypeTitle = PricedDeliveryType::TITLES[$deliveryType] ?? $deliveryType ?? '';
+        $deliveryType      = (string) $deliveryOptions->getDeliveryType();
+        $deliveryTypeTitle = PricedDeliveryType::TITLES[$deliveryType] ?? $deliveryType;
         $deliveryTypeTitle = $this->getConfiguredTitle(self::DELIVERY_TYPE_TITLE_KEYS[$deliveryType] ?? null, $deliveryTypeTitle, $storeId);
         $packageType       = (string) $deliveryOptions->getPackageType();
         $packageTypeTitle  = $this->getConfiguredTitle(
