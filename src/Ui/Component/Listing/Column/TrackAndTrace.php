@@ -7,25 +7,23 @@ namespace MyParcelNL\Magento\Ui\Component\Listing\Column;
 use Magento\Framework\View\Element\UiComponent\ContextInterface;
 use Magento\Framework\View\Element\UiComponentFactory;
 use Magento\Ui\Component\Listing\Columns\Column;
+use MyParcelNL\Magento\Service\TrackTrace\GridCell;
 use MyParcelNL\Magento\Service\TrackTrace\LinkResolver;
-use MyParcelNL\Magento\Service\TrackTrace\TrackNumber;
 
 class TrackAndTrace extends Column
 {
     public const NAME          = 'track_number';
     public const VALUE_CONCEPT = 'concept';
 
-    /**
-     * Script tag to unbind the click event from the td wrapping the barcode link.
-     */
-    private const SCRIPT_UNBIND_CLICK = "<script type='text/javascript'>jQuery('.myparcel-barcode-link').closest('td').unbind('click');</script>";
-
     private LinkResolver $links;
+
+    private GridCell $cell;
 
     public function __construct(
         ContextInterface   $context,
         UiComponentFactory $uiComponentFactory,
         LinkResolver       $links,
+        GridCell           $cell,
         array              $components = [],
         array              $data = []
     )
@@ -33,6 +31,7 @@ class TrackAndTrace extends Column
         parent::__construct($context, $uiComponentFactory, $components, $data);
 
         $this->links = $links;
+        $this->cell  = $cell;
     }
 
     /**
@@ -61,31 +60,12 @@ class TrackAndTrace extends Column
         $name         = $this->getData('name');
 
         foreach ($dataSource['data']['items'] as & $item) {
-            $html = $this->links->html($linksByOrder[(int) ($item['entity_id'] ?? 0)] ?? []);
-
-            if ('' === $html) {
-                $item[$name] = self::cellWithoutLinks($item[$name] ?? null);
-
-                continue;
-            }
-
-            // Render the T&T as a link and add the script to remove the click handler.
-            $item[$name] = $html . self::SCRIPT_UNBIND_CLICK;
+            $item[$name] = $this->cell->render(
+                $linksByOrder[(int) ($item['entity_id'] ?? 0)] ?? [],
+                $item[$name] ?? null
+            );
         }
 
         return $dataSource;
-    }
-
-    /**
-     * The cell of an order without links. LinkResolver reads the barcode list on the order row, so a list
-     * that gave no link shows nothing. The grid binds the cell as HTML, so any other value is escaped.
-     */
-    private static function cellWithoutLinks(?string $value): ?string
-    {
-        if (null === $value || null !== TrackNumber::barcodesFromOrderRow($value)) {
-            return null;
-        }
-
-        return htmlspecialchars($value, ENT_QUOTES);
     }
 }

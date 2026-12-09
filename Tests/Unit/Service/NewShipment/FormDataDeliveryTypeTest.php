@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-use MyParcelNL\Magento\Block\Sales\NewShipment;
+use MyParcelNL\Magento\Service\NewShipment\FormData;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 
-function createNewShipmentBlockFor(?string $deliveryTypeName, string $incrementId = '100000042'): NewShipment
+function createNewShipmentBlockFor(?string $deliveryTypeName, string $incrementId = '100000042'): FormData
 {
-    return createNewShipmentBlockWith(CapabilitySet::permissive(), [
+    return createFormDataWith(CapabilitySet::permissive(), [
         'getIncrementId'  => $incrementId,
         'deliveryOptions' => json_encode(
             null === $deliveryTypeName ? [] : ['deliveryType' => $deliveryTypeName]
@@ -54,11 +54,11 @@ it('withholds the receipt code option when the delivery type is unrecognised', f
 
     // The capabilities are permissive, so a false here is the module's own standard-only rule
     // beating the capability answer rather than agreeing with it.
-    $block = createNewShipmentBlockFor('teleport');
+    $formData = createNewShipmentBlockFor('teleport');
 
-    expect($block->hasShipmentOption(Carrier::POSTNL, PackageType::PACKAGE_NAME, ShipmentOption::RECEIPT_CODE))
+    expect($formData->hasShipmentOption(Carrier::POSTNL, PackageType::PACKAGE_NAME, ShipmentOption::RECEIPT_CODE))
         ->toBeFalse()
-        ->and($block->hasShipmentOption(Carrier::POSTNL, PackageType::PACKAGE_NAME, ShipmentOption::SIGNATURE))
+        ->and($formData->hasShipmentOption(Carrier::POSTNL, PackageType::PACKAGE_NAME, ShipmentOption::SIGNATURE))
         ->toBeTrue();
 });
 

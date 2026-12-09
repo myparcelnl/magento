@@ -9,7 +9,10 @@ use MyParcelNL\Magento\Service\Export\FulfilmentRecipients;
 use MyParcelNL\Magento\Service\Export\NewShipmentExport;
 use MyParcelNL\Magento\Service\Export\ReturnLabelMails;
 use MyParcelNL\Magento\Service\PackageTypeResolver;
+use MyParcelNL\Magento\Service\Settings\InsuranceAmountField;
+use MyParcelNL\Magento\Service\Settings\WeightTypeNoteText;
 use MyParcelNL\Magento\Service\ShippingMethodDetails;
+use MyParcelNL\Magento\Service\TrackTrace\GridCell;
 use MyParcelNL\Magento\Service\TrackTrace\PpsBarcodeUpdate;
 use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
 use MyParcelNL\Magento\Service\TrackTrace\StatusOrderSelection;
@@ -31,6 +34,9 @@ $statelessServices = [
     PpsBarcodeUpdate::class           => [PpsBarcodeUpdate::class],
     PostnlMailboxInternational::class => [PostnlMailboxInternational::class],
     AccountLookup::class              => [AccountLookup::class],
+    GridCell::class                   => [GridCell::class],
+    InsuranceAmountField::class       => [InsuranceAmountField::class],
+    WeightTypeNoteText::class         => [WeightTypeNoteText::class],
 ];
 
 it('holds no property that is not an injected collaborator', function (string $class) {
