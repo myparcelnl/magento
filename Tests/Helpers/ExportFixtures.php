@@ -304,11 +304,11 @@ function makeLabelPositions(?string $paperType = null): LabelPositions
 }
 
 /**
- * The options an export ends up with for a given POST, through the real setOptionsFromParameters().
+ * A collection that read the options of this POST, through the real setOptionsFromParameters().
  *
  * @param array<string,mixed> $params
  */
-function optionsFromParams(array $params, ?string $paperType = null): array
+function collectionFromParams(array $params, ?string $paperType = null): MagentoOrderCollection
 {
     $request = Mockery::mock(RequestInterface::class);
     $request->shouldReceive('getParam')
@@ -321,12 +321,5 @@ function optionsFromParams(array $params, ?string $paperType = null): array
         $request
     );
 
-    $collection->setOptionsFromParameters();
-    $options = [];
-
-    foreach (['create_track_if_one_already_exist', 'request_type', 'positions'] as $option) {
-        $options[$option] = $collection->getOption($option);
-    }
-
-    return $options;
+    return $collection->setOptionsFromParameters();
 }
