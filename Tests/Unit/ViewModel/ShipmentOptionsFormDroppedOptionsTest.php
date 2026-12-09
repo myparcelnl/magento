@@ -14,14 +14,11 @@ use MyParcelNL\Magento\Model\Source\DefaultOptions;
  */
 function droppedOptionsFor(CapabilitySet $capabilities, array $on, int $insurance = 0): array
 {
-    $form = createShipmentOptionsFormWith($capabilities);
-
     $defaults = Mockery::mock(DefaultOptions::class);
     $defaults->shouldReceive('hasOptionSet')->andReturnUsing(static fn(string $option): bool => in_array($option, $on, true));
     $defaults->shouldReceive('getDefaultInsurance')->andReturn($insurance);
-    setPrivateProperty($form, 'defaultOptions', $defaults);
 
-    return $form->getDroppedOptions('postnl', 'package');
+    return createShipmentOptionsFormWith($capabilities, [], [], $defaults)->getDroppedOptions('postnl', 'package');
 }
 
 it('names the options on for the order that the carrier does not offer', function () {
