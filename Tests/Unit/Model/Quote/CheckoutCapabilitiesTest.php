@@ -74,22 +74,26 @@ function checkoutCollaborators(array $capabilities, string $country = 'NL', arra
     ];
 }
 
-/** @return array{checkout: Checkout, cartRules: CartShippingRules, calls: object} */
-function createCheckoutWith(array $capabilities, string $country = 'NL', array $forced = []): array
+/**
+ * @param array<string, object> $overrides collaborators by the keys of checkoutCollaborators(), or
+ *                                         carrierSettings, storeManager, contractDefinitions
+ * @return array{checkout: Checkout, cartRules: CartShippingRules, calls: object}
+ */
+function createCheckoutWith(array $capabilities, string $country = 'NL', array $forced = [], array $overrides = []): array
 {
-    $collaborators = checkoutCollaborators($capabilities, $country, $forced);
+    $collaborators = array_merge(checkoutCollaborators($capabilities, $country, $forced), $overrides);
 
     $session = Mockery::mock(Session::class);
     $session->shouldReceive('getQuote')->andReturn($collaborators['quote']);
 
     $checkout = new Checkout(
         $collaborators['config'],
-        Mockery::mock(CheckoutCarrierSettings::class),
+        $collaborators['carrierSettings'] ?? Mockery::mock(CheckoutCarrierSettings::class),
         $collaborators['packageTypeResolver'],
         $collaborators['cartRules'],
-        Mockery::mock(StoreManagerInterface::class),
+        $collaborators['storeManager'] ?? Mockery::mock(StoreManagerInterface::class),
         $collaborators['capabilityLookup'],
-        contractFor($capabilities),
+        $collaborators['contractDefinitions'] ?? contractFor($capabilities),
         $session
     );
 
@@ -115,15 +119,34 @@ function contractFor($capabilities): ContractDefinitions
     return storedContractFor(1, array_values(array_unique($v2Names)));
 }
 
-/** A store that answers what getGeneralData() reads from it. */
-function giveCheckoutAStore(Checkout $checkout): void
+/** Overrides for createCheckoutWith() so getDeliveryOptions() can run: a store, a quote to NL and empty carrier settings. */
+function widgetCollaborators(): array
 {
     $store = Mockery::mock(StoreInterface::class);
     $store->shouldReceive('getCurrentCurrency->getCode')->andReturn('EUR');
     $store->shouldReceive('getBaseUrl')->andReturn('https://shop.test/');
     $storeManager = Mockery::mock(StoreManagerInterface::class);
     $storeManager->shouldReceive('getStore')->andReturn($store);
-    setPrivateProperty($checkout, 'storeManager', $storeManager);
+
+    $quote = Mockery::mock(Quote::class);
+    $quote->shouldReceive('getAllItems')->andReturn([]);
+    $quote->shouldReceive('getStoreId')->andReturn(1);
+    $quote->shouldReceive('getShippingAddress->getCountryId')->andReturn('NL');
+
+    $carrierSettings = Mockery::mock(CheckoutCarrierSettings::class);
+    $carrierSettings->shouldReceive('getCarrierSettings')->andReturn([]);
+
+    $config = createPermissiveConfig();
+    $config->shouldReceive('getGeneralConfig')->andReturn('');
+    $config->shouldReceive('getVersion')->andReturn('6.0.0');
+
+    return ['storeManager' => $storeManager, 'quote' => $quote, 'carrierSettings' => $carrierSettings, 'config' => $config];
+}
+
+/** The config the widget gets from getDeliveryOptions(). */
+function widgetConfigOf(Checkout $checkout): array
+{
+    return $checkout->getDeliveryOptions()['root']['data']['config'];
 }
 
 /** Whether the candidates the resolver was handed include one package type. */
@@ -148,25 +171,23 @@ it('turns off a package type the account does not have, whatever configuration s
 
 it('asks the parcel locker rule with no carrier when none is active', function () {
     // No stored contract, so no active carrier: only the general and product rules decide.
-    $checkoutSetup = createCheckoutWith(['' => CapabilitySet::permissive()]);
+    $checkoutSetup = createCheckoutWith(['' => CapabilitySet::permissive()], 'NL', [], widgetCollaborators());
     $checkoutSetup['cartRules']->shouldReceive('getDropOffDelay')->andReturn(null)->byDefault();
     $checkoutSetup['cartRules']->shouldReceive('excludesParcelLockers')->once()->with([], null, 1)->andReturn(true);
-    giveCheckoutAStore($checkoutSetup['checkout']);
 
     expect($checkoutSetup['checkout']->getActiveCarriers())->toBe([])
-        ->and(invokePrivateMethod($checkoutSetup['checkout'], 'getGeneralData')['excludeParcelLockers'])->toBeTrue();
+        ->and(widgetConfigOf($checkoutSetup['checkout'])['excludeParcelLockers'])->toBeTrue();
 });
 
 it('asks the parcel locker rule with the first active carrier', function () {
     // PostNL is contracted and every toggle is on, so its forced age check can exclude parcel lockers.
-    $checkoutSetup = createCheckoutWith(['' => CapabilitySet::fromApiResults([capabilityResult()])]);
+    $checkoutSetup = createCheckoutWith(['' => CapabilitySet::fromApiResults([capabilityResult()])], 'NL', [], widgetCollaborators());
     $checkoutSetup['cartRules']->shouldReceive('getDropOffDelay')->andReturn(null)->byDefault();
     $checkoutSetup['cartRules']->shouldReceive('excludesParcelLockers')->once()
         ->with([], 'postnl', 1)->andReturn(true);
-    giveCheckoutAStore($checkoutSetup['checkout']);
 
     expect($checkoutSetup['checkout']->getActiveCarriers())->toBe(['postnl'])
-        ->and(invokePrivateMethod($checkoutSetup['checkout'], 'getGeneralData')['excludeParcelLockers'])->toBeTrue();
+        ->and(widgetConfigOf($checkoutSetup['checkout'])['excludeParcelLockers'])->toBeTrue();
 });
 
 it('never offers Monday delivery, also when a stored row switches it on', function () {
@@ -467,12 +488,16 @@ it('ships a cart abroad as a mailbox only when the capabilities of that country 
         packageTypeProductRows($case['items'])
     );
 
-    $checkoutSetup = createCheckoutWith(['' => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => $packageTypes])])], 'BE');
-    $checkout      = $checkoutSetup['checkout'];
-    $quote         = Mockery::mock(Quote::class);
+    $quote = Mockery::mock(Quote::class);
     $quote->shouldReceive('getAllItems')->andReturn(packageTypeQuoteItems($case['items']));
-    setPrivateProperty($checkout, 'packageTypeResolver', $resolver);
-    setPrivateProperty($checkout, 'quote', $quote);
+    $quote->shouldReceive('getStoreId')->andReturn(1);
+
+    $checkout = createCheckoutWith(
+        ['' => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => $packageTypes])])],
+        'BE',
+        [],
+        ['packageTypeResolver' => $resolver, 'quote' => $quote]
+    )['checkout'];
 
     expect($checkout->checkPackageType('postnl', 'BE'))->toBe($expected);
 })->with([
