@@ -1,0 +1,360 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MyParcelNL\Magento\Service\NewShipment;
+
+use Exception;
+use Magento\Sales\Model\Order;
+use MyParcelNL\Magento\Block\Sales\NewShipmentForm;
+use MyParcelNL\Magento\Facade\Logger;
+use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
+use MyParcelNL\Magento\Model\Shipment\Capabilities\InsuranceRange;
+use MyParcelNL\Magento\Model\Shipment\Carrier;
+use MyParcelNL\Magento\Model\Shipment\DeliveryType;
+use MyParcelNL\Magento\Model\Shipment\PackageType;
+use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
+use MyParcelNL\Magento\Model\Source\DefaultOptions;
+use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
+use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Magento\Service\DigitalStampWeight;
+use MyParcelNL\Magento\Service\Weight;
+
+/**
+ * The data of the admin New Shipment form of one order, resolved from the account's capabilities per
+ * carrier and package type. One instance per order: it remembers the delivery type it read.
+ *
+ * getFormCarriers() is what performs those lookups, so the template must call it before asking
+ * hasUnverifiedCapabilities(), which otherwise answers about a render that has not happened.
+ */
+class FormData
+{
+    private Order $order;
+
+    private CapabilitiesLookup $capabilityLookup;
+
+    private DigitalStampWeight $digitalStampWeight;
+
+    private Weight $weightService;
+
+    private DefaultOptions $defaultOptions;
+
+    private bool $deliveryTypeRead = false;
+
+    private ?int $deliveryType = null;
+
+    public function __construct(
+        Order              $order,
+        CapabilitiesLookup $capabilityLookup,
+        DigitalStampWeight $digitalStampWeight,
+        Weight             $weightService,
+        DefaultOptions     $defaultOptions
+    ) {
+        $this->order              = $order;
+        $this->capabilityLookup   = $capabilityLookup;
+        $this->digitalStampWeight = $digitalStampWeight;
+        $this->weightService      = $weightService;
+        $this->defaultOptions     = $defaultOptions;
+    }
+
+    /**
+     * @param string $option 'signature', 'only_recipient'
+     * @param string $carrier
+     *
+     * @return bool
+     */
+    public function hasDefaultOption(string $option, string $carrier): bool
+    {
+        return $this->defaultOptions->hasOptionSet($option, $carrier);
+    }
+
+    /**
+     * Get default value of insurance based on order grand total
+     *
+     * @param string $carrier
+     *
+     * @return int
+     * @throws Exception
+     */
+    public function getDefaultInsurance(string $carrier): int
+    {
+        return $this->defaultOptions->getDefaultInsurance($carrier);
+    }
+
+    /**
+     * Get default value of insurance based on order grand total
+     * @return int
+     */
+    public function getDigitalStampWeight(): int
+    {
+        $weight = $this->weightService->convertToGrams((float) $this->order->getWeight());
+
+        if (0 === $weight) {
+            $weight = $this->defaultOptions->getDigitalStampDefaultWeight();
+        }
+
+        return $weight;
+    }
+
+    /**
+     * Unresolved on purpose: an unrecognised value matches no radio, so nothing is pre-selected
+     * rather than the form suggesting a package type the customer never chose.
+     */
+    public function getPackageTypeName(): string
+    {
+        return $this->defaultOptions->getPackageTypeName() ?? PackageType::DEFAULT_NAME;
+    }
+
+    /**
+     * @return string
+     */
+    public function getCarrier(): string
+    {
+        return $this->defaultOptions->getCarrierName();
+    }
+
+    /**
+     * @return string
+     */
+    public function getCountry(): string
+    {
+        if (($address = $this->order->getShippingAddress())) {
+            return $address->getCountryId();
+        }
+
+        return '';
+    }
+
+    /**
+     * Null means the order carries a delivery type we do not recognise, so callers withhold
+     * anything that depends on it rather than guessing. Absent is different: no stored type means
+     * there was never a choice to honour, so it defaults quietly.
+     */
+    public function getDeliveryType(): ?int
+    {
+        // Read once: the form asks per carrier, package type and option, and an unknown type logs.
+        if ($this->deliveryTypeRead) {
+            return $this->deliveryType;
+        }
+
+        $this->deliveryTypeRead = true;
+
+        try {
+            $deliveryOptions  = json_decode($this->order->getData(Config::FIELD_DELIVERY_OPTIONS), true);
+            $deliveryTypeName = $deliveryOptions['deliveryType'] ?? null;
+        } catch (\Throwable $e) {
+            $deliveryTypeName = null;
+        }
+
+        if (null === $deliveryTypeName) {
+            return $this->deliveryType = DeliveryType::DEFAULT;
+        }
+
+        $deliveryType = $this->deliveryType = DeliveryType::toIdOrNull($deliveryTypeName);
+
+        if (null === $deliveryType) {
+            Logger::warning(sprintf(
+                'Unrecognised delivery type "%s" on order %s; shipment options that depend on the '
+                . 'delivery type are withheld rather than guessed.',
+                (string) $deliveryTypeName,
+                (string) $this->order->getIncrementId()
+            ));
+        }
+
+        return $deliveryType;
+    }
+
+    /** @see CapabilitiesLookup::forRequest() for what a null package type asks, and what it must not be used for. */
+    private function getCapabilities(?string $packageType = null): CapabilitySet
+    {
+        return $this->capabilityLookup->forRequest(
+            (int) $this->order->getStoreId(),
+            $this->getCountry(),
+            $packageType
+        );
+    }
+
+    /**
+     * Get the carriers to offer. A carrier without settings in this module cannot be offered: it would
+     * have no fee, no active flag and no drop-off days.
+     *
+     * @return string[]
+     */
+    public function getCarriers(): array
+    {
+        return $this->getCapabilities()->configuredCarriers();
+    }
+
+    /**
+     * @return string[] module package type names
+     */
+    public function getPackageTypes(string $carrier): array
+    {
+        if ($this->getCapabilities()->isPermissive()) {
+            // without capabilities, offer the types of PACKAGE_TYPE_HUMAN_MAP: hiding everything is
+            // worse, and pallet and envelope do not belong on this form
+            return array_map(
+                [PackageType::class, 'nameFromIdOrNull'],
+                array_keys(NewShipmentForm::PACKAGE_TYPE_HUMAN_MAP)
+            );
+        }
+
+        return $this->getCapabilities()->packageTypesFor($carrier);
+    }
+
+    /**
+     * Options to render as checkboxes. Insurance is excluded: the template renders it as an amount
+     * selector of its own.
+     *
+     * @return string[]
+     */
+    public function getShipmentOptions(string $carrier, string $packageType): array
+    {
+        $capabilities = $this->getCapabilities($packageType);
+
+        $options = $capabilities->isPermissive()
+            ? ShipmentOption::having('toggle')
+            : $capabilities->optionsFor($carrier, $packageType);
+
+        return array_values(array_filter(
+            $options,
+            function (string $option) use ($carrier, $packageType): bool {
+                return ShipmentOption::INSURANCE !== $option
+                       && $this->hasShipmentOption($carrier, $packageType, $option);
+            }
+        ));
+    }
+
+    public function hasShipmentOption(string $carrier, string $packageType, string $shipmentOption): bool
+    {
+        $deliveryTypeId = $this->getDeliveryType();
+
+        // An unknown stored type allows no option that only some delivery types take.
+        if (null === $deliveryTypeId && isset(ShipmentOption::LIMIT_DELIVERY_TYPE[$shipmentOption])) {
+            return false;
+        }
+
+        $deliveryType = DeliveryType::nameFromIdOrNull($deliveryTypeId);
+
+        if (! ShipmentOption::allowedForDeliveryType($shipmentOption, $deliveryType)) {
+            return false;
+        }
+
+        return $this->getCapabilities($packageType)->hasOption($carrier, $packageType, $shipmentOption);
+    }
+
+    /**
+     * Whether any answer this render used was a fallback rather than the account's own.
+     *
+     * Only meaningful once the form data has been resolved, which is why the template asks for
+     * getFormCarriers() first.
+     */
+    public function hasUnverifiedCapabilities(): bool
+    {
+        return $this->capabilityLookup->answeredPermissively();
+    }
+
+    /**
+     * The whole form, resolved: carriers, their package types, and per package type the options,
+     * insurance and digital-stamp weights.
+     *
+     * Built here rather than in the template so the template is a renderer, and so the
+     * unverified-capabilities notice can be rendered above a form whose data is already known.
+     *
+     * @return array<int,array{name:string,human:string,packageTypes:array}>
+     */
+    public function getFormCarriers(): array
+    {
+        $carriers = [];
+
+        foreach ($this->getCarriers() as $carrierName) {
+            $packageTypes = [];
+
+            foreach ($this->getPackageTypes($carrierName) as $packageTypeName) {
+                $packageTypeId = PackageType::toIdOrNull($packageTypeName);
+
+                if (null === $packageTypeId) {
+                    // Nothing to submit: the radio's value would resolve to no id on the way out.
+                    continue;
+                }
+
+                $packageTypes[] = [
+                    'name'      => $packageTypeName,
+                    'id'        => $packageTypeId,
+                    'human'     => NewShipmentForm::PACKAGE_TYPE_HUMAN_MAP[$packageTypeId] ?? $packageTypeName,
+                    'options'   => $this->getShipmentOptions($carrierName, $packageTypeName),
+                    'insurance' => $this->hasInsurance($carrierName, $packageTypeName)
+                        ? $this->insuranceField($carrierName, $packageTypeName)
+                        : null,
+                    'weights'   => PackageType::DIGITAL_STAMP === $packageTypeId
+                        ? $this->getDigitalStampWeightOptions()
+                        : null,
+                ];
+            }
+
+            $carriers[] = [
+                'name'         => $carrierName,
+                'human'        => Carrier::humanFor($carrierName),
+                'packageTypes' => $packageTypes,
+            ];
+        }
+
+        return $carriers;
+    }
+
+    /**
+     * Digital stamp weight ranges, with the one the order falls in pre-selected.
+     *
+     * The ranges are DigitalStampWeight's, shared with the admin default-weight setting.
+     *
+     * @return array<int,array{value:int,label:\Magento\Framework\Phrase,selected:bool}>
+     */
+    public function getDigitalStampWeightOptions(): array
+    {
+        $selected = $this->digitalStampWeight->valueFor($this->getDigitalStampWeight());
+
+        return array_map(
+            static function (array $option) use ($selected): array {
+                return [
+                    'value'    => $option['value'],
+                    'label'    => $option['label'],
+                    // NO_STANDARD_WEIGHT is never the answer valueFor() gives, so it stays unselected.
+                    'selected' => $option['value'] === $selected,
+                ];
+            },
+            $this->digitalStampWeight->options()
+        );
+    }
+
+    public function hasInsurance(string $carrier, string $packageType): bool
+    {
+        return $this->getCapabilities($packageType)
+                    ->hasOption($carrier, $packageType, ShipmentOption::INSURANCE);
+    }
+
+    /**
+     * The amount field's bounds and starting value.
+     *
+     * Asked with the package type set, so the bound is this request's rather than a union across
+     * package types. Null bounds render an unbounded field: the export path clamps against
+     * the real destination anyway, and refusing to offer insurance because a lookup failed is exactly
+     * what must not happen.
+     *
+     * @return array{default: int, max: int|null, floor: int, note: string|null}
+     */
+    private function insuranceField(string $carrier, string $packageType): array
+    {
+        $range = InsuranceRange::fromOptionValue(
+            $this->getCapabilities($packageType)
+                 ->optionValue($carrier, $packageType, ShipmentOption::INSURANCE)
+        );
+
+        return [
+            'default' => $this->getDefaultInsurance($carrier),
+            'max'     => $range ? $range->max() : null,
+            // Zero is enterable unless the contract makes insurance compulsory.
+            'floor'   => $range ? $range->lowestAccepted() : 0,
+            'note'    => $range ? $range->note() : null,
+        ];
+    }
+}
