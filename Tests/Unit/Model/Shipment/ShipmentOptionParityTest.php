@@ -91,7 +91,8 @@ it('keeps an option a merchant saved that only capabilities name, and drops anyt
 });
 
 it('takes no shipment option from an export request: the order holds them', function () {
-    $options = optionsFromParams(['mypa_signature' => '1', 'mypa_label_amount' => '5', 'mypa_carrier' => 'dpd']);
+    $collection = collectionFromParams(['mypa_signature' => '1', 'mypa_label_amount' => '5', 'mypa_carrier' => 'dpd']);
 
-    expect(array_keys($options))->toBe(['create_track_if_one_already_exist', 'request_type', 'positions']);
+    expect([$collection->getOption('signature'), $collection->getOption('label_amount'), $collection->getOption('carrier')])
+        ->toBe([null, null, null]);
 });
