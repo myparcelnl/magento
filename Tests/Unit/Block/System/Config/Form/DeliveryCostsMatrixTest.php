@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Magento\Backend\Block\Template\Context;
 use Magento\Framework\App\RequestInterface;
 use Magento\Store\Model\ScopeInterface;
 use MyParcelNL\Magento\Block\System\Config\Form\DeliveryCostsMatrix;
@@ -24,9 +25,7 @@ function deliveryCostsMatrixFor(array $contracted): DeliveryCostsMatrixUnderTest
     $settings = Mockery::mock(Settings::class);
     $settings->shouldReceive('getCurrentScopeFromRequest')->andReturn([ScopeInterface::SCOPE_STORES, 1]);
 
-    $block = newInstanceWithoutConstructor(DeliveryCostsMatrixUnderTest::class);
-    setPrivateProperty($block, 'contractDefinitions', storedContractFor(1, $contracted));
-    setPrivateProperty($block, 'settings', $settings);
+    $block          = new DeliveryCostsMatrixUnderTest(Mockery::mock(Context::class), storedContractFor(1, $contracted), $settings);
     $block->request = Mockery::mock(RequestInterface::class);
 
     return $block;

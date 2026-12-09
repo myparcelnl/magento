@@ -6,9 +6,10 @@ use MyParcelNL\Magento\Block\Adminhtml\DynamicSettings;
 
 const YESNO_OPTIONS = [['value' => 1, 'label' => 'Yes'], ['value' => 0, 'label' => 'No']];
 
+/** A partial mock: the method reads no state, so the constructor is not needed. */
 function selectedValue($value, array $options = YESNO_OPTIONS): string
 {
-    return newInstanceWithoutConstructor(DynamicSettings::class)->getSelectedValue($value, $options);
+    return Mockery::mock(DynamicSettings::class)->makePartial()->getSelectedValue($value, $options);
 }
 
 it('shows No for a path with no value, so a save does not switch it on', function () {
