@@ -3,32 +3,29 @@
 declare(strict_types=1);
 
 use MyParcelNL\Magento\Service\Config;
-use MyParcelNL\Magento\Service\DeliveryCosts;
+use MyParcelNL\Magento\Service\DeliveryCostsMatrix;
 
 /** @param array<int, array{price: float, conditions: array}> $matrix */
-function deliveryCostsWithMatrix(?array $matrix, float $flatRate = 9.99): DeliveryCosts
+function deliveryCostsWithMatrix(?array $matrix, float $flatRate = 9.99): DeliveryCostsMatrix
 {
     $config = Mockery::mock(Config::class);
     $config->shouldReceive('getGeneralConfig')->with('matrix/delivery_costs')
         ->andReturn(null === $matrix ? null : json_encode($matrix));
     $config->shouldReceive('getMagentoCarrierConfig')->with('shipping_cost')->andReturn((string) $flatRate);
 
-    $deliveryCosts = newInstanceWithoutConstructor(DeliveryCosts::class);
-    setPrivateProperty($deliveryCosts, 'config', $config);
-
-    return $deliveryCosts;
+    return new DeliveryCostsMatrix($config);
 }
 
-function matrixPriceFor(DeliveryCosts $deliveryCosts, float $orderAmount, string $deliveryType = 'standard', string $country = 'NL'): float
+function matrixPriceFor(DeliveryCostsMatrix $deliveryCosts, float $orderAmount, string $deliveryType = 'standard', string $country = 'NL'): float
 {
-    return invokePrivateMethod($deliveryCosts, 'calculate', [[
+    return $deliveryCosts->getPrice([
         'carrier_name'  => 'postnl',
         'package_type'  => 1,
         'country'       => $country,
         'weight'        => 1000,
         'order_amount'  => $orderAmount,
         'delivery_type' => $deliveryType,
-    ]]);
+    ]);
 }
 
 /** Free pickup, € 1 home delivery from € 50, € 6.95 below it. */
@@ -203,17 +200,18 @@ it('rules out a rule with any unmet condition, so a rule without conditions is t
     ]);
 
     $priceForWeight = static function (int $weight) use ($deliveryCosts): float {
-        return invokePrivateMethod($deliveryCosts, 'calculate', [[
+        return $deliveryCosts->getPrice([
             'carrier_name'  => 'postnl',
             'package_type'  => 1,
             'country'       => 'NL',
             'weight'        => $weight,
             'order_amount'  => 30.0,
             'delivery_type' => 'standard',
-        ]]);
+        ]);
     };
 
     expect($priceForWeight(1000))->toBe(5.0)
+        ->and($priceForWeight(2000))->toBe(5.0)
         ->and($priceForWeight(3000))->toBe(10.0);
 });
 
