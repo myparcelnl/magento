@@ -21,35 +21,8 @@ use MyParcelNL\Magento\Service\ShipmentOptionsResolver;
  */
 function ageCheckProductTierQuote(array $values, ?array &$loads = null): array
 {
-    $loads    = [];
-    $filtered = [];
-
-    $collection = Mockery::mock(ProductCollection::class);
-    $collection->shouldReceive('addIdFilter')->andReturnUsing(
-        static function (array $ids) use (&$filtered, &$loads, $collection) {
-            $filtered = $ids;
-            $loads[]  = $ids;
-
-            return $collection;
-        }
-    );
-    $collection->shouldReceive('addAttributeToSelect')->andReturnSelf();
-    $collection->shouldReceive('getItems')->andReturnUsing(
-        static function () use (&$filtered, $values): array {
-            $products = [];
-
-            foreach ($filtered as $id) {
-                $product = Mockery::mock();
-                $product->shouldReceive('getId')->andReturn($id);
-                $product->shouldReceive('getData')->andReturnUsing(
-                    static fn(string $code) => 'myparcel_age_check' === $code ? ($values[$id] ?? null) : null
-                );
-                $products[] = $product;
-            }
-
-            return $products;
-        }
-    );
+    $rows       = array_map(static fn(string $value): array => ['myparcel_age_check' => $value], $values);
+    $collection = productCollectionFor($rows, $loads);
 
     $objectManager = Mockery::mock(ObjectManagerInterface::class);
     $objectManager->shouldReceive('create')->with(ProductCollection::class)->andReturn($collection);
@@ -61,13 +34,7 @@ function ageCheckProductTierQuote(array $values, ?array &$loads = null): array
 
     ObjectManager::setInstance($objectManager);
 
-    $items = [];
-
-    foreach (array_keys($values) as $productId) {
-        $items[] = ['product_id' => $productId];
-    }
-
-    return $items;
+    return array_map(static fn(int $productId) => quoteItemFor($productId), array_keys($values));
 }
 
 /** The tier's answer, through the shared reader that ageCheckProductTierQuote() registers. */
@@ -117,7 +84,7 @@ it('has no opinion about an option that is not a forced option', function () {
     $attributes = productAttributesFor([7 => ['myparcel_priority_delivery' => '1']]);
 
     expect(ShipmentOptionsResolver::getOptionFromProducts(
-        [['product_id' => 7]],
+        [quoteItemFor(7)],
         $attributes,
         ShipmentOption::PRIORITY_DELIVERY
     ))->toBeNull();

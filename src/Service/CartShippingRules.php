@@ -11,7 +11,7 @@ use Throwable;
  * Tells what a cart's items and the carrier's settings say about how it may ship: forced options,
  * delivery options, drop-off delay.
  *
- * With no active carrier, checkout passes PostNL, so the carrier can be one that is switched off.
+ * With no active carrier, checkout passes the default carrier, so the carrier can be one that is switched off.
  * Holds no state of its own.
  */
 class CartShippingRules
@@ -59,7 +59,7 @@ class CartShippingRules
     {
         try {
             if ($this->config->getBoolConfig(Config::XML_PATH_GENERAL, 'shipping_methods/exclude_parcel_lockers', $storeId)
-                || $this->anyItemHas($items, 'exclude_parcel_lockers')
+                || $this->hasAnyItemWith($items, 'exclude_parcel_lockers')
             ) {
                 return true;
             }
@@ -81,7 +81,7 @@ class CartShippingRules
             return true;
         }
 
-        return $this->anyItemHas($items, 'priority_delivery');
+        return $this->hasAnyItemWith($items, 'priority_delivery');
     }
 
     /**
@@ -91,7 +91,7 @@ class CartShippingRules
      */
     public function hidesDeliveryOptions(array $items): bool
     {
-        return $this->anyItemHas($items, 'disable_checkout');
+        return $this->hasAnyItemWith($items, 'disable_checkout');
     }
 
     /**
@@ -108,7 +108,7 @@ class CartShippingRules
     }
 
     /** @param \Magento\Quote\Model\Quote\Item[] $items */
-    private function anyItemHas(array $items, string $column): bool
+    private function hasAnyItemWith(array $items, string $column): bool
     {
         return (bool) array_filter($this->attributes->getColumnForItems($items, $column));
     }

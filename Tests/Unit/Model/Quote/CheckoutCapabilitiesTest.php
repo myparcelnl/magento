@@ -323,7 +323,7 @@ it('prices only the options that capabilities offer', function () {
 });
 
 it('hides delivery options and pickup when a product in the cart forbids them', function () {
-    $capabilities = ['package' => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['PACKAGE']])])];
+    $capabilities = [PackageType::PACKAGE_NAME => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['PACKAGE']])])];
 
     $settings = carrierSettingsFor(Carrier::POSTNL, $capabilities, [], PackageType::PACKAGE_NAME, 0.0, ['hidesDeliveryOptions' => true]);
 
@@ -351,7 +351,7 @@ it('offers delivery options for a mailbox cart only when it fits the capability 
 
 it('offers priority delivery only when capabilities and the cart both allow it', function (bool $capable, bool $cartAllows) {
     $options      = $capable ? ['priorityDelivery' => []] : [];
-    $capabilities = ['mailbox' => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['MAILBOX'], 'options' => $options])])];
+    $capabilities = [PackageType::MAILBOX_NAME => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['MAILBOX'], 'options' => $options])])];
 
     $settings = carrierSettingsFor(Carrier::POSTNL, $capabilities, [], PackageType::MAILBOX_NAME, 0.0, ['allowsPriorityDelivery' => $cartAllows]);
 
@@ -363,7 +363,7 @@ it('offers priority delivery only when capabilities and the cart both allow it',
 ]);
 
 it('offers no pickup locations when the carrier switched pickup off', function () {
-    $capabilities = ['package' => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['PACKAGE']])])];
+    $capabilities = [PackageType::PACKAGE_NAME => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['PACKAGE']])])];
 
     $settings = carrierSettingsFor(Carrier::POSTNL, $capabilities, [], PackageType::PACKAGE_NAME, 0.0, ['pickupActive' => false]);
 

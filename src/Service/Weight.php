@@ -87,13 +87,19 @@ class Weight
     }
 
     /**
-     * Returns weight of products in Quote in grams, skips products with quantity < 1 or weight <= 0
+     * Get the parcel weight for this package type, the one weight every check and the export read:
+     * the items in grams plus the empty package.
      *
-     * @param Quote $quote
-     * @return int
+     * @param float $weight the items, in the weight type; no weight gives self::DEFAULT_WEIGHT
      */
-    public function getQuoteWeightInGrams(Quote $quote): int
+    public function getParcelWeightInGrams(float $weight, int $packageType): int
     {
-        return $this->convertToGrams($this->getItemsWeight($quote->getAllItems()));
+        return $this->convertToGrams($weight) + $this->getEmptyPackageWeightInGrams($packageType);
+    }
+
+    /** Get the parcel weight of the quote's items for this package type; see getParcelWeightInGrams(). */
+    public function getQuoteWeightInGrams(Quote $quote, int $packageType): int
+    {
+        return $this->getParcelWeightInGrams($this->getItemsWeight($quote->getAllItems()), $packageType);
     }
 }

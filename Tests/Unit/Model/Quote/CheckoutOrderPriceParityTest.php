@@ -64,7 +64,6 @@ function parityTax(): Tax
 function parityDeliveryCosts(Config $config, float $orderAmount): DeliveryCosts
 {
     $weight = Mockery::mock(Weight::class);
-    $weight->shouldReceive('getEmptyPackageWeightInGrams')->andReturn(0);
     $weight->shouldReceive('getQuoteWeightInGrams')->andReturn(1000);
 
     $amount = Mockery::mock(OrderAmount::class);

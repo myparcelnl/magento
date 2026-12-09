@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
 use MyParcelNL\Magento\Model\Shipment\Carrier;
+use MyParcelNL\Magento\Model\Source\WeightType;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\PackageTypeResolver;
 
@@ -19,6 +20,16 @@ function packageTypeResolverFor(array|ArrayAccess $map, array $rows, callable $m
     $config = configAnswering(static fn(string $path) => $map[$path] ?? null);
 
     return createPackageTypeResolver($config, $rows, static fn(?int $storeId): bool => $mailboxInternational());
+}
+
+/** The config map of a PostNL mailbox group, read as a group and as single keys. */
+function postnlMailboxConfig(string $active, string $weight): array
+{
+    return packageTypeConfigMap([
+        'carrier'    => Carrier::POSTNL,
+        'groups'     => ['mailbox' => ['active' => $active, 'weight' => $weight]],
+        'weightType' => WeightType::GRAM,
+    ]);
 }
 
 /** Resolve one case of packageTypeCases(), with the candidates built by the resolver itself. */
@@ -80,7 +91,7 @@ it('decides every case on one shared resolver, in both orders, so no call leaves
 
 it('finds a cart within the mailbox maximum light enough, and one above it too heavy', function () {
     $resolver = packageTypeResolverFor(
-        [Config::XML_PATH_POSTNL_SETTINGS . 'mailbox' => ['active' => '1', 'weight' => '2000']],
+        postnlMailboxConfig('1', '2000'),
         [],
         static fn(): bool => false
     );
@@ -93,7 +104,7 @@ it('finds a cart within the mailbox maximum light enough, and one above it too h
 
 it('lets the capability maximum lower the configured mailbox weight', function () {
     $resolver = packageTypeResolverFor(
-        [Config::XML_PATH_POSTNL_SETTINGS . 'mailbox' => ['active' => '1', 'weight' => '2000']],
+        postnlMailboxConfig('1', '2000'),
         [],
         static fn(): bool => false
     );
@@ -106,7 +117,7 @@ it('lets the capability maximum lower the configured mailbox weight', function (
 
 it('sets no mailbox limit without a capability maximum or a configured weight', function () {
     $resolver = packageTypeResolverFor(
-        [Config::XML_PATH_POSTNL_SETTINGS . 'mailbox' => ['active' => '1', 'weight' => '']],
+        postnlMailboxConfig('1', ''),
         [],
         static fn(): bool => false
     );
@@ -116,7 +127,7 @@ it('sets no mailbox limit without a capability maximum or a configured weight', 
 
 it('finds a cart below the capability minimum too light for a mailbox', function () {
     $resolver = packageTypeResolverFor(
-        [Config::XML_PATH_POSTNL_SETTINGS . 'mailbox' => ['active' => '1', 'weight' => '']],
+        postnlMailboxConfig('1', ''),
         [],
         static fn(): bool => false
     );
@@ -126,9 +137,20 @@ it('finds a cart below the capability minimum too light for a mailbox', function
         ->and($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 100.0)], Carrier::POSTNL, $range, 1))->toBeTrue();
 });
 
+it('counts the empty mailbox against the mailbox maximum, as the export does', function () {
+    $resolver = packageTypeResolverFor(
+        postnlMailboxConfig('1', '2000') + [Config::XML_PATH_GENERAL . 'empty_package_weight/mailbox' => '20'],
+        [],
+        static fn(): bool => false
+    );
+
+    expect($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 1980.0)], Carrier::POSTNL, WeightRange::unbounded(), 1))->toBeTrue()
+        ->and($resolver->fitsMailboxWeight([quoteItemFor(1, 1.0, 1981.0)], Carrier::POSTNL, WeightRange::unbounded(), 1))->toBeFalse();
+});
+
 it('finds no cart light enough for a mailbox group that is switched off, not even a weightless one', function () {
     $resolver = packageTypeResolverFor(
-        [Config::XML_PATH_POSTNL_SETTINGS . 'mailbox' => ['active' => '0', 'weight' => '2000']],
+        postnlMailboxConfig('0', '2000'),
         [],
         static fn(): bool => false
     );

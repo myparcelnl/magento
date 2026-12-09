@@ -222,7 +222,7 @@ class ShipmentBuilder
             $total += (float) $item['weight'] * (float) $item['qty'];
         }
 
-        return $this->weight->convertToGrams($total) + $this->weight->getEmptyPackageWeightInGrams($packageType);
+        return $this->weight->getParcelWeightInGrams($total, $packageType);
     }
 
     /** @throws \RuntimeException with the problems, so one bad shipment does not fail the batch */
