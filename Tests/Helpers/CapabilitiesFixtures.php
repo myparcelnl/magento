@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use MyParcelNL\Sdk\Model\Capabilities\CapabilitiesRequest;
 use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -310,8 +311,8 @@ function assertFlatInsuranceShape(array $results): void
 }
 
 /**
- * A CapabilitiesLookup that already holds its answers. Reaching the provider fails the test: that is
- * the assertion that the code asked only the requests the test seeded.
+ * A CapabilitiesLookup over capabilitiesProviderAnswering(). A request the test did not seed fails it:
+ * that is the assertion that the code asked only the requests the test seeded.
  *
  * Requests are keyed by module package type name, with '' for the package-type-agnostic lookup. Pass a
  * single CapabilitySet to seed every request at once, for a test the request distinction is not about.
@@ -320,22 +321,40 @@ function assertFlatInsuranceShape(array $results): void
  */
 function capabilityLookupWith($answers, string $country = 'NL'): CapabilitiesLookup
 {
+    return capabilitiesLookupOver(capabilitiesProviderAnswering($answers, $country));
+}
+
+/**
+ * A CapabilitiesProvider that answers only the seeded requests for CAPABILITIES_TEST_API_KEY in
+ * $country, without a carrier. Keys as capabilityLookupWith() takes them.
+ *
+ * @param CapabilitySet|array<string,CapabilitySet> $answers
+ */
+function capabilitiesProviderAnswering($answers, string $country = 'NL'): CapabilitiesProvider
+{
     if ($answers instanceof CapabilitySet) {
         $answers = array_fill_keys(array_merge([''], array_keys(PackageType::NAMES_IDS_MAP)), $answers);
     }
 
-    $seeded = [];
+    $byV2Name = [];
 
     foreach ($answers as $packageType => $set) {
-        // Same key as CapabilitiesLookup::forApiKeyRequest() builds: key, country, package type, carrier.
-        $seeded[CAPABILITIES_TEST_API_KEY . '|' . $country . '|' . $packageType . '|'] = $set;
+        $byV2Name['' === $packageType ? '' : (string) PackageType::toV2Name($packageType)] = $set;
     }
 
     $provider = Mockery::mock(CapabilitiesProvider::class);
-    $provider->shouldNotReceive('forApiKey');
+    $provider->shouldReceive('forApiKey')->andReturnUsing(
+        static function (string $apiKey, CapabilitiesRequest $request) use ($byV2Name, $country): CapabilitySet {
+            $packageType = (string) $request->getPackageType();
 
-    $lookup = capabilitiesLookupOver($provider);
-    setPrivateProperty($lookup, 'answers', $seeded);
+            if (CAPABILITIES_TEST_API_KEY !== $apiKey || $country !== $request->getCountryCode()
+                || null !== $request->getCarrier() || ! isset($byV2Name[$packageType])) {
+                throw new LogicException("The test seeded no capabilities answer for {$request->getCountryCode()}, package type '$packageType'.");
+            }
 
-    return $lookup;
+            return $byV2Name[$packageType];
+        }
+    );
+
+    return $provider;
 }

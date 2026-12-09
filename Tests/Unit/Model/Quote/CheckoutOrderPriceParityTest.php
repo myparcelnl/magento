@@ -21,10 +21,6 @@ use MyParcelNL\Sdk\Services\CountryService;
 
 // End to end: the real DeliveryCosts, CheckoutCarrierSettings and ShippingMethodDetails on one matrix.
 
-afterEach(function () {
-    (new ReflectionProperty(ObjectManager::class, '_instance'))->setValue(null, null);
-});
-
 /**
  * NL 6.95, free pickup, standard 1.00 from 50.
  *
