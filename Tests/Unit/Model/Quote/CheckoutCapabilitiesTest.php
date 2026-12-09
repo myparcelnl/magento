@@ -7,6 +7,7 @@ use Magento\Quote\Model\Quote;
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use MyParcelNL\Magento\Model\Quote\Checkout;
+use MyParcelNL\Magento\Model\Settings\Proposition;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
@@ -617,4 +618,23 @@ it('tells the widget to show surcharges only in the surcharge price view', funct
 })->with([
     'surcharge view' => [true],
     'total view'     => [false],
+]);
+
+it('gives the widget the proposition of the store its account, or the default one', function (?int $id, string $name) {
+    $storedAccount = Mockery::mock(StoredAccount::class);
+    $storedAccount->shouldReceive('propositionForStore')->with(1)->andReturn(Proposition::forId($id));
+
+    $checkoutSetup = createCheckoutWith(
+        ['' => CapabilitySet::permissive()],
+        'NL',
+        [],
+        widgetCollaborators() + ['storedAccount' => $storedAccount]
+    );
+    $checkoutSetup['cartRules']->shouldReceive('getDropOffDelay')->andReturn(0)->byDefault();
+    $checkoutSetup['cartRules']->shouldReceive('excludesParcelLockers')->andReturn(false);
+
+    expect(widgetConfigOf($checkoutSetup['checkout'])['platform'])->toBe($name);
+})->with([
+    'listed'   => [3, 'belgie'],
+    'unlisted' => [99, 'myparcel'],
 ]);
