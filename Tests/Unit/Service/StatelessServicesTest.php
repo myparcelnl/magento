@@ -7,6 +7,7 @@ use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
 use MyParcelNL\Magento\Service\Export\FulfilmentExport;
 use MyParcelNL\Magento\Service\Export\FulfilmentRecipients;
 use MyParcelNL\Magento\Service\Export\NewShipmentExport;
+use MyParcelNL\Magento\Service\Export\OrderGridExport;
 use MyParcelNL\Magento\Service\Export\ReturnLabelMails;
 use MyParcelNL\Magento\Service\PackageTypeResolver;
 use MyParcelNL\Magento\Service\Settings\InsuranceAmountField;
@@ -29,6 +30,7 @@ $statelessServices = [
     ReturnLabelMails::class           => [ReturnLabelMails::class],
     FulfilmentExport::class           => [FulfilmentExport::class],
     NewShipmentExport::class          => [NewShipmentExport::class],
+    OrderGridExport::class            => [OrderGridExport::class],
     FulfilmentRecipients::class       => [FulfilmentRecipients::class],
     StatusOrderSelection::class       => [StatusOrderSelection::class],
     PpsBarcodeUpdate::class           => [PpsBarcodeUpdate::class],
