@@ -86,23 +86,3 @@ function nlShippingAddressQuery(): ShippingAddressQuery
 
     return new ShippingAddressQuery($storedAccount);
 }
-
-/**
- * The answer of one shipment options controller, built without its constructor, for this many
- * orders. $properties are set on it as collaborators.
- *
- * @param class-string<\MyParcelNL\Magento\Controller\Adminhtml\ShipmentOptions\AbstractShipmentOptions> $class
- * @param array<string,mixed> $params the request parameters
- * @param array<string,mixed> $properties
- */
-function shipmentOptionsAnswer(string $class, array $params, array $properties, int $orderCount = 1): array
-{
-    $controller = newInstanceWithoutConstructor($class);
-    setPrivateProperty($controller, '_request', mockRequestWithParams($params));
-
-    foreach ($properties as $name => $value) {
-        setPrivateProperty($controller, $name, $value);
-    }
-
-    return invokePrivateMethod($controller, 'answer', [array_fill(0, $orderCount, createOrder())]);
-}
