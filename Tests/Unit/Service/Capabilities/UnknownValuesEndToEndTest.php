@@ -64,21 +64,18 @@ it('caches and stores an answer with values the SDK does not know, and reads it 
 it('serves the stored answer with values the SDK does not know when the API fails', function () {
     mockLoggerFacade()->shouldReceive('notice', 'warning')->byDefault();
 
-    $r       = makeCapabilitiesProvider([
-        new GuzzleResponse(200, [], capabilitiesBody([unknownValuesResult()])),
-        new GuzzleResponse(500, [], ''),
-    ]);
+    $r       = makeCapabilitiesProvider([new GuzzleResponse(200, [], capabilitiesBody([unknownValuesResult()]))]);
     $request = CapabilitiesRequest::forCountry('NL');
 
     $r['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
 
-    // A new request: the cache is gone, the API fails, the stored answer remains.
-    setPrivateProperty($r['provider'], 'memo', []);
-    $r['store']->entries = [];
+    // A new request on a fresh provider: no memo and no cache entry, the API fails, the stored answer remains.
+    $again                  = makeCapabilitiesProvider([new GuzzleResponse(500, [], '')]);
+    $again['store']->stored = $r['store']->stored;
 
-    $set = $r['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
+    $set = $again['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
 
-    expect($r['history'])->toHaveCount(2)
+    expect($again['history'])->toHaveCount(1)
         ->and($set->isPermissive())->toBeFalse()
         ->and($set->carriers())->toBe(['hoopla']);
 });
