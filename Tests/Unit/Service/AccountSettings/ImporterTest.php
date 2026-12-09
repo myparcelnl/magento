@@ -2,14 +2,8 @@
 
 declare(strict_types=1);
 
-use Magento\Framework\App\Config\Storage\WriterInterface;
-use MyParcelNL\Magento\Service\Capabilities\Client;
 use MyParcelNL\Magento\Service\AccountSettings\AccountFeatures;
-use MyParcelNL\Magento\Service\AccountSettings\Importer;
-use MyParcelNL\Magento\Service\Config;
-use MyParcelNL\Sdk\Model\Account\Account;
-use MyParcelNL\Sdk\Model\Account\Shop;
-use MyParcelNL\Sdk\Support\Collection;
+use MyParcelNL\Magento\Service\Capabilities\Client;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -33,21 +27,6 @@ function importerClientRefusing(): Client
            ->andThrow(new RuntimeException('contract definitions responded 500'));
 
     return $client;
-}
-
-/** The collection fetchConfigurations() hands createArray(): one shop, its account, and what the overrides add. */
-function importedSettings(array $overrides = []): Collection
-{
-    return new Collection(array_replace([
-        'shop'                 => new Shop(['id' => 42, 'name' => 'Test Shop']),
-        'account'              => new Account([
-            'id'               => 7,
-            'proposition_id'   => 1,
-            'shops'            => [['id' => 42, 'name' => 'Test Shop']],
-            'general_settings' => [],
-        ]),
-        'contract_definitions' => [],
-    ], $overrides));
 }
 
 it('reports settings present when a row with features and contract definitions exists for the key', function () {
@@ -158,13 +137,26 @@ it('keeps insurance bounds verbatim on the way into storage', function () {
     expect($definitions[0]['options']['insurance']['max']['amount'])->toBe(500000);
 });
 
-it('answers no features rather than failing the import when whoami fails', function () {
-    $logger = Mockery::mock(LoggerInterface::class);
-    $logger->shouldReceive('warning')->once();
-    $features = Mockery::mock(AccountFeatures::class);
-    $features->shouldReceive('forApiKey')->andThrow(new RuntimeException('iam unavailable'));
+/** AccountFeatures that answers $features, or fails as whoami does when null. */
+function accountFeaturesAnswering(?array $features): AccountFeatures
+{
+    $accountFeatures = Mockery::mock(AccountFeatures::class);
+    $answer          = $accountFeatures->shouldReceive('forApiKey')->with('live-key');
+    null === $features ? $answer->andThrow(new RuntimeException('iam unavailable')) : $answer->andReturn($features);
 
-    expect(invokePrivateMethod(importerFor([], null, $features, $logger), 'fetchFeatures', ['live-key']))->toBeNull();
+    return $accountFeatures;
+}
+
+it('stores no features rather than failing the import when whoami fails', function () {
+    $stored = importedRow(
+        [],
+        importerClientAnswering([contractDefinitionItem()]),
+        importerLoggerExpectingWarning(fn ($context) => [] !== $context),
+        accountFeaturesAnswering(null)
+    );
+
+    expect($stored)->not->toHaveKey('features')
+        ->and($stored['account']['id'])->toBe(7);
 });
 
 it('stores shop, account, contract definitions and features and nothing else', function () {
@@ -181,9 +173,9 @@ it('stores what whoami answered, or else the features of the row it replaces', f
     ?array $stored,
     array  $expected
 ) {
-    $settings = importedSettings(null === $answered ? [] : ['features' => $answered]);
+    $rowsByPath = null === $stored ? [] : [settingsPathFor('live-key') => accountSettingsRow([], ['features' => $stored])];
 
-    expect(invokePrivateMethod(importerFor([]), 'createArray', [$settings, $stored])['features'])->toBe($expected);
+    expect(importedRow($rowsByPath, null, null, accountFeaturesAnswering($answered))['features'])->toBe($expected);
 })->with([
     'answered, nothing stored' => [['ORDER_MANAGEMENT'], null, ['ORDER_MANAGEMENT']],
     'not answered, stored'     => [null, ['LEGACY_ORDER_MANAGEMENT'], ['LEGACY_ORDER_MANAGEMENT']],

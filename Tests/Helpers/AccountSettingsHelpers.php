@@ -87,15 +87,19 @@ function importerFor(
  *
  * @param array<string, string> $rowsByPath the rows stored before the import
  */
-function importedRow(array $rowsByPath, ?Client $client = null, ?LoggerInterface $logger = null): array
-{
+function importedRow(
+    array            $rowsByPath,
+    ?Client          $client = null,
+    ?LoggerInterface $logger = null,
+    ?AccountFeatures $features = null
+): array {
     $saved  = [];
     $writer = Mockery::mock(WriterInterface::class);
     $writer->shouldReceive('save')->andReturnUsing(static function (string $path, string $value) use (&$saved): void {
         $saved[$path] = $value;
     });
 
-    importerFor($rowsByPath, $client, null, $logger, $writer)->importFor('live-key');
+    importerFor($rowsByPath, $client, $features, $logger, $writer)->importFor('live-key');
 
     return json_decode($saved[settingsPathFor('live-key')], true);
 }
@@ -153,15 +157,16 @@ function contractRow(int $maxCents = 500000, int $minCents = 0, bool $required =
  * The ObjectManager instance is global, so call this inside the test that needs it.
  *
  * @param array<string, string> $rowsByPath
+ * @param array<string, object> $alsoBind   more services the static ObjectManager answers
  */
-function stubAccountSettingsReader(array $rowsByPath, ?callable $reader = null): LoggerInterface
+function stubAccountSettingsReader(array $rowsByPath, ?callable $reader = null, array $alsoBind = []): LoggerInterface
 {
     $scopeConfig = mockScopeConfig($rowsByPath, $reader);
 
     $logger = mockLoggerFacade([
         ScopeConfigInterface::class => $scopeConfig,
         Fingerprint::class          => new Fingerprint(),
-    ]);
+    ] + $alsoBind);
     $logger->shouldIgnoreMissing();
 
     return $logger;
