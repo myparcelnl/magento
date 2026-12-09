@@ -3,18 +3,12 @@
 declare(strict_types=1);
 
 use Magento\Framework\Exception\LocalizedException;
-use MyParcelNL\Magento\Controller\Adminhtml\ShipmentOptions\PickupLocations;
+use MyParcelNL\Magento\Service\ShipmentOptions\ModalPickupLocations;
 use MyParcelNL\Magento\Service\ShipmentOptions\PickupLocations as PickupLocationsService;
-use MyParcelNL\Magento\Tests\Stub\WithTestRequest;
-
-final class PickupLocationsWithRequest extends PickupLocations
-{
-    use WithTestRequest;
-}
 
 function pickupLocationsAnswer(PickupLocationsService $service, int $orderCount = 1): array
 {
-    return shipmentOptionsAnswer(PickupLocationsWithRequest::class, ['carrier' => 'postnl'], ['pickupLocations' => $service], $orderCount);
+    return (new ModalPickupLocations($service))->answer(array_fill(0, $orderCount, createOrder()), 'postnl');
 }
 
 it('answers the locations near the shipping address of the order', function () {
