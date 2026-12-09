@@ -55,15 +55,15 @@ class DeliveryCostsMatrix extends Field
         return $carriers;
     }
 
+    /** Get the package type titles, keyed by the id the package_type condition compares. */
     public function getPackageTypes(): array
     {
-        return [
-            PackageType::PACKAGE       => __('Package'),
-            PackageType::MAILBOX       => __('Mailbox'),
-            PackageType::LETTER        => __('Letter'),
-            PackageType::DIGITAL_STAMP => __('Digital stamp'),
-            PackageType::PACKAGE_SMALL => __('Small package'),
-        ];
+        $packageTypes = [];
+        foreach (PackageType::TITLES as $name => $title) {
+            $packageTypes[PackageType::NAMES_IDS_MAP[$name]] = __($title);
+        }
+
+        return $packageTypes;
     }
 
     /** Get the delivery type titles, keyed by the name the delivery_type condition compares. */

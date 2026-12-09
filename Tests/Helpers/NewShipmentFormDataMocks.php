@@ -1,0 +1,95 @@
+<?php
+
+declare(strict_types=1);
+
+use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
+use MyParcelNL\Magento\Model\Shipment\Carrier;
+use MyParcelNL\Magento\Model\Shipment\PackageType;
+use MyParcelNL\Magento\Model\Source\DefaultOptions;
+use MyParcelNL\Magento\Service\DigitalStampWeight;
+use MyParcelNL\Magento\Service\NewShipment\FormData;
+use MyParcelNL\Magento\Service\Weight;
+
+/**
+ * capabilityLookupWith() seeds the requests; see its doc block for the key format and for what an
+ * unseeded request does.
+ *
+ * @param CapabilitySet|array<string,CapabilitySet> $capabilities
+ * @param int                                       $orderWeightGrams what the weight service converts the order weight to
+ * @param int                                       $defaultStampWeight the configured digital stamp default weight
+ * @param int                                       $defaultInsurance   the configured default insurance amount
+ */
+function createFormDataWith(
+    $capabilities,
+    array $orderOverrides = [],
+    int $orderWeightGrams = 0,
+    int $defaultStampWeight = 0,
+    int $defaultInsurance = 0
+): FormData {
+    $order = createOrder(array_merge([
+        'deliveryOptions' => json_encode(['deliveryType' => 'standard']),
+    ], $orderOverrides));
+
+    $defaults = Mockery::mock(DefaultOptions::class);
+    $defaults->shouldReceive('getDefaultInsurance')->andReturn($defaultInsurance)->byDefault();
+    $defaults->shouldReceive('getDigitalStampDefaultWeight')->andReturn($defaultStampWeight)->byDefault();
+
+    $weight = Mockery::mock(Weight::class);
+    $weight->shouldReceive('convertToGramsOrZero')->with((float) $order->getWeight())->andReturn($orderWeightGrams);
+
+    return new FormData(
+        $order,
+        capabilityLookupWith(
+            $capabilities,
+            $order->getShippingAddress() ? $order->getShippingAddress()->getCountryId() : '',
+            (int) $order->getStoreId()
+        ),
+        new DigitalStampWeight(),
+        $weight,
+        $defaults
+    );
+}
+
+/** Get the carrier names the form offers, in form order. */
+function getFormCarrierNames(FormData $formData): array
+{
+    return array_column($formData->getFormCarriers(), 'name');
+}
+
+/** Get the package type names the form offers for a carrier. */
+function getFormPackageTypeNames(FormData $formData, string $carrier): array
+{
+    foreach ($formData->getFormCarriers() as $formCarrier) {
+        if ($carrier === $formCarrier['name']) {
+            return array_column($formCarrier['packageTypes'], 'name');
+        }
+    }
+
+    return [];
+}
+
+/** Get the form's entry of one package type of a carrier, or null when the form does not offer it. */
+function getFormPackageType(FormData $formData, string $carrier, string $packageType): ?array
+{
+    foreach ($formData->getFormCarriers() as $formCarrier) {
+        foreach ($formCarrier['packageTypes'] as $entry) {
+            if ($carrier === $formCarrier['name'] && $packageType === $entry['name']) {
+                return $entry;
+            }
+        }
+    }
+
+    return null;
+}
+
+/** Get the checkbox options of a package type on the form, or null when the form does not offer it. */
+function getFormOptions(FormData $formData, string $carrier, string $packageType): ?array
+{
+    return getFormPackageType($formData, $carrier, $packageType)['options'] ?? null;
+}
+
+/** Get the insurance field of PostNL package on the form, or null when the form shows none. */
+function getPackageInsuranceField(FormData $formData): ?array
+{
+    return getFormPackageType($formData, Carrier::POSTNL, PackageType::PACKAGE_NAME)['insurance'] ?? null;
+}

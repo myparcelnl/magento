@@ -16,6 +16,7 @@ use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\LogContext;
 use MyParcelNL\Magento\Service\Settings;
+use MyParcelNL\Magento\Service\Settings\ConfigFormField;
 
 /**
  * Block for rendering dynamic settings form.
@@ -263,7 +264,7 @@ class DynamicSettings extends Template
      */
     public function getFieldHtmlId(array $field): string
     {
-        return str_replace('/', '_', $field['path']);
+        return ConfigFormField::getHtmlId($field['path']);
     }
 
     /**
@@ -274,7 +275,7 @@ class DynamicSettings extends Template
      */
     public function getFieldName(array $field): string
     {
-        return "config[{$field['path']}]";
+        return ConfigFormField::getName($field['path']);
     }
 
     /**

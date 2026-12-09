@@ -10,6 +10,7 @@ use Magento\Config\Block\System\Config\Form\Field;
 use Magento\Framework\Data\Form\Element\AbstractElement;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Settings;
+use MyParcelNL\Magento\Service\Settings\ConfigFormField;
 
 class SettingsButton extends Field
 {
@@ -43,7 +44,7 @@ class SettingsButton extends Field
     /** The api key input this button depends on, by the id the config form gives it. */
     public function getApiKeyFieldId(): string
     {
-        return str_replace('/', '_', Config::XML_PATH_API_KEY);
+        return ConfigFormField::getHtmlId(Config::XML_PATH_API_KEY);
     }
 
     /**

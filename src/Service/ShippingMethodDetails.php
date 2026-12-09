@@ -14,6 +14,7 @@ use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 /** The price and the title of the myparcel shipping method for the delivery options the shopper chose. */
 class ShippingMethodDetails
 {
+    /** Checkout wording, so package_small is 'Packet' as in the widget, not the admin's PackageType::TITLES. */
     private const PACKAGE_TYPE_TITLES = [
         'package'       => 'Package',
         'mailbox'       => 'Mailbox',
