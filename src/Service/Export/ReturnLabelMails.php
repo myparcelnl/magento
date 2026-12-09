@@ -248,10 +248,7 @@ class ReturnLabelMails
                 continue;
             }
 
-            $track->setData(
-                ReturnIds::FIELD,
-                json_encode(array_merge(ReturnIds::of($track), [$returnId]))
-            );
+            ReturnIds::addTo($track, (int) $returnId);
             $changed[$parentId] = $track;
         }
 
