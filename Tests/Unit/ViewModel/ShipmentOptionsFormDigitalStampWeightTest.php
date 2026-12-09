@@ -16,8 +16,6 @@ use MyParcelNL\Magento\Service\Config;
 /** @param int $orderWeightGrams what getDigitalStampWeight() resolves to */
 function createOptionsFormWeighing(int $orderWeightGrams): ShipmentOptionsForm
 {
-    $block = newInstanceWithoutConstructor(ShipmentOptionsForm::class);
-
     $weight = Mockery::mock(\MyParcelNL\Magento\Service\Weight::class);
     $weight->shouldReceive('convertToGrams')->andReturn($orderWeightGrams);
 
@@ -27,12 +25,13 @@ function createOptionsFormWeighing(int $orderWeightGrams): ShipmentOptionsForm
     $defaults->shouldReceive('getDigitalStampDefaultWeight')->andReturn(0);
     $defaults->shouldReceive('getSavedDigitalStampWeight')->andReturn(null);
 
-    setPrivateProperty($block, 'order', createOrder(['getWeight' => (float) $orderWeightGrams]));
-    setPrivateProperty($block, 'weightService', $weight);
-    setPrivateProperty($block, 'defaultOptions', $defaults);
-    setPrivateProperty($block, 'digitalStampWeight', new DigitalStampWeight());
-
-    return $block;
+    return createShipmentOptionsFormWith(
+        \MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet::permissive(),
+        ['getWeight' => (float) $orderWeightGrams],
+        [],
+        $defaults,
+        $weight
+    );
 }
 
 /** @return int[] values of the selected buckets */
