@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Magento\Framework\Exception\LocalizedException;
-use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use MyParcelNL\Sdk\Model\Carrier\CarrierDHLForYou;
@@ -95,7 +94,7 @@ it('resolves the API key from the order\'s own store, not another store\'s', fun
 it('keeps the checkout carrier when handed the collection\'s default options', function () {
     // The order grid's PPS export passes MagentoCollection's constructor defaults straight through.
     // A carrier literal in those defaults reads as an admin override and replaces the customer's.
-    $defaults = newInstanceWithoutConstructor(MagentoOrderCollection::class)->getOptions();
+    $defaults = orderCollectionOver([])->getOptions();
 
     $order = createFulfilmentOrderBuilder()->build(
         createFulfilmentMagentoOrder(['carrier' => CarrierDHLForYou::NAME, 'deliveryType' => 'standard']),
