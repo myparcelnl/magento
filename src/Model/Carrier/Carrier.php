@@ -98,12 +98,18 @@ class Carrier extends AbstractCarrier implements CarrierInterface
     ];
 
     private const SHIPMENT_OPTION_TITLE_KEYS = [
-        'signature'         => 'signature_title',
-        'only_recipient'    => 'only_recipient_title',
-        'hide_sender'       => 'hide_sender_title',
-        'priority_delivery' => 'priority_delivery_title',
-        'receipt_code'      => 'receipt_code_title',
-        'same_day_delivery' => 'same_day_title',
+        AbstractConsignment::SHIPMENT_OPTION_SIGNATURE         => 'signature_title',
+        AbstractConsignment::SHIPMENT_OPTION_ONLY_RECIPIENT    => 'only_recipient_title',
+        AbstractConsignment::SHIPMENT_OPTION_HIDE_SENDER       => 'hide_sender_title',
+        AbstractConsignment::SHIPMENT_OPTION_PRIORITY_DELIVERY => 'priority_delivery_title',
+        AbstractConsignment::SHIPMENT_OPTION_RECEIPT_CODE      => 'receipt_code_title',
+        AbstractConsignment::SHIPMENT_OPTION_SAME_DAY_DELIVERY => 'same_day_title',
+    ];
+
+    private const PACKAGE_TYPE_TITLE_KEYS = [
+        AbstractConsignment::PACKAGE_TYPE_MAILBOX_NAME       => 'mailbox_title',
+        AbstractConsignment::PACKAGE_TYPE_DIGITAL_STAMP_NAME => 'digital_stamp_title',
+        AbstractConsignment::PACKAGE_TYPE_PACKAGE_SMALL_NAME => 'package_small_title',
     ];
 
     /**
@@ -242,10 +248,15 @@ class Carrier extends AbstractCarrier implements CarrierInterface
         $deliveryType      = $deliveryOptions->getDeliveryType();
         $deliveryTypeTitle = PricedDeliveryType::TITLES[$deliveryType] ?? $deliveryType ?? '';
         $deliveryTypeTitle = $this->getConfiguredTitle(self::DELIVERY_TYPE_TITLE_KEYS[$deliveryType] ?? null, $deliveryTypeTitle, $storeId);
-        $packageTypeTitle  = self::PACKAGE_TYPE_TITLES[$deliveryOptions->getPackageType()] ?? $deliveryOptions->getPackageType();
+        $packageType       = (string) $deliveryOptions->getPackageType();
+        $packageTypeTitle  = $this->getConfiguredTitle(
+            self::PACKAGE_TYPE_TITLE_KEYS[$packageType] ?? null,
+            self::PACKAGE_TYPE_TITLES[$packageType] ?? $packageType,
+            $storeId
+        );
 
         ob_start();
-        echo $carrierHuman, ' ', $deliveryTypeTitle, ', ', __($packageTypeTitle);
+        echo $carrierHuman, ' ', $deliveryTypeTitle, ', ', $packageTypeTitle;
 
         foreach ($shipmentOptions->toArray() as $key => $value) {
             if ($value && isset(self::SHIPMENT_OPTION_TITLES[$key])) {
