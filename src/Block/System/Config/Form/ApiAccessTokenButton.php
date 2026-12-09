@@ -10,6 +10,7 @@ use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Store\Model\ScopeInterface;
 use MyParcelNL\Magento\Service\ApiAccessToken\TokenService;
 use MyParcelNL\Magento\Service\Settings;
+use MyParcelNL\Magento\Service\Settings\ConfigFormField;
 
 /**
  * Admin config-form block rendering the "Generate / Revoke" buttons for the
@@ -54,7 +55,7 @@ class ApiAccessTokenButton extends Template
 
     public function getFieldHtmlId(): string
     {
-        return str_replace('/', '_', $this->getTokenPath());
+        return ConfigFormField::getHtmlId($this->getTokenPath());
     }
 
     public function getAjaxUrl(): string
