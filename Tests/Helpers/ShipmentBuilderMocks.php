@@ -57,8 +57,7 @@ function createOrderShipmentOptions(
         'deliveryOptions'    => null === $stored ? '' : json_encode($stored),
     ]);
 
-    // The resolver and the export log what they cannot resolve. A test about a notice asserts it on
-    // the facade's logger afterwards.
+    // The resolver logs what it cannot resolve, such as the insurance range without capabilities.
     mockLoggerFacade()->shouldReceive('notice')->byDefault();
 
     return new OrderShipmentOptions($objectManager, $order, $options, $defaultOptions);
@@ -86,7 +85,7 @@ function mockExportObjectManager(Config $config): ObjectManagerInterface
     $objectManager->shouldReceive('get')->with(JsonSerializer::class)->andReturn(new JsonSerializer());
     $objectManager->shouldReceive('get')->with(Weight::class)->andReturn(new Weight($config));
     $objectManager->shouldReceive('get')->with(ShipmentApiProvider::class)
-        ->andReturn(new ShipmentApiProvider($config, createUserAgent()));
+        ->andReturn(createShipmentApiProvider($config));
     $objectManager->shouldReceive('get')->with(ShipmentValidator::class)->andReturn(new ShipmentValidator());
     $objectManager->shouldReceive('get')->with(RecipientFields::class)->andReturn(new RecipientFields());
     $objectManager->shouldReceive('get')->with(FulfilmentRecipients::class)

@@ -211,12 +211,7 @@ function makeCapabilitiesProvider(array $responses = []): array
 /** A real CapabilitiesLookup over $provider, for stores whose API key is $apiKey. */
 function capabilitiesLookupOver(CapabilitiesProvider $provider, string $apiKey = CAPABILITIES_TEST_API_KEY): CapabilitiesLookup
 {
-    $apiProvider = new MyParcelNL\Magento\Service\Export\ShipmentApiProvider(
-        createConfig(['api/key' => $apiKey]),
-        createUserAgent()
-    );
-
-    return new CapabilitiesLookup($provider, $apiProvider);
+    return new CapabilitiesLookup($provider, createShipmentApiProvider(createConfig(['api/key' => $apiKey])));
 }
 
 /**

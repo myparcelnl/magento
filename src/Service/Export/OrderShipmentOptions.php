@@ -14,7 +14,6 @@ use Magento\Sales\Model\Order\Shipment;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptionsFactory;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\ShipmentOptions as ResolvedOptions;
-use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\InsuranceRange;
 use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
@@ -189,22 +188,9 @@ class OrderShipmentOptions
             $options->{$setter}($this->flag($resolved->option($option)));
         }
 
+        // CapabilitySet::allOptionsFor() offers only options ShipmentOption::isSendable() accepts.
         foreach ($resolved->getDiscovered() as $option => $chosen) {
-            $setter = SdkShipmentOptions::setters()[$option] ?? null;
-
-            if (null !== $setter) {
-                $options->{$setter}($this->flag($chosen));
-
-                continue;
-            }
-
-            if ($chosen) {
-                Logger::notice(sprintf(
-                    'Shipment option "%s" left off order %s: the SDK cannot send it yet.',
-                    $option,
-                    $this->order->getIncrementId()
-                ));
-            }
+            $options->{SdkShipmentOptions::setters()[$option]}($this->flag($chosen));
         }
 
         if ($deliveryOptions->isPickup()) {
