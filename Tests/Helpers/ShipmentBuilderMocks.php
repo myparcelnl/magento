@@ -10,6 +10,7 @@ use Psr\Log\LoggerInterface;
 use Magento\Framework\Serialize\Serializer\Json as JsonSerializer;
 use MyParcelNL\Magento\Service\Export\CustomsDeclarationBuilder;
 use MyParcelNL\Magento\Service\Export\OrderShipmentOptions;
+use MyParcelNL\Magento\Service\Export\FulfilmentRecipients;
 use MyParcelNL\Magento\Service\Export\RecipientFields;
 use MyParcelNL\Magento\Service\Export\ShipmentBuilder;
 use MyParcelNL\Magento\Service\Export\ShipmentValidator;
@@ -63,6 +64,8 @@ function mockExportObjectManager(Config $config): ObjectManagerInterface
         ->andReturn(new ShipmentApiProvider($config, createUserAgent()));
     $objectManager->shouldReceive('get')->with(ShipmentValidator::class)->andReturn(new ShipmentValidator());
     $objectManager->shouldReceive('get')->with(RecipientFields::class)->andReturn(new RecipientFields());
+    $objectManager->shouldReceive('get')->with(FulfilmentRecipients::class)
+        ->andReturn(new FulfilmentRecipients(new RecipientFields()));
     $objectManager->shouldReceive('get')->with(CountryService::class)->andReturn(new CountryService());
     // Never reached from a German address (customs is ROW-only), but the constructor fetches it.
     $objectManager->shouldReceive('get')->with(CustomsDeclarationBuilder::class)

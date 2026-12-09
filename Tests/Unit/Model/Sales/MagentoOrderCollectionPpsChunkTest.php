@@ -6,6 +6,7 @@ use Magento\Sales\Model\Order;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Export\FulfilmentExport;
+use MyParcelNL\Magento\Service\Export\FulfilmentRecipients;
 use MyParcelNL\Magento\Service\Export\RecipientFields;
 use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
 use MyParcelNL\Magento\Service\Weight;
@@ -52,7 +53,7 @@ function ppsChunkCollection(array $storeIdsByIncrementId, $chunkSize = null): ob
         ShipmentApiProvider::class => $apiProvider,
         FulfilmentExport::class    => $fulfilmentExport,
         Weight::class              => new Weight($config),
-        RecipientFields::class     => new RecipientFields(),
+        FulfilmentRecipients::class => new FulfilmentRecipients(new RecipientFields()),
         CountryService::class      => new CountryService(),
     ], [], $orders);
 
