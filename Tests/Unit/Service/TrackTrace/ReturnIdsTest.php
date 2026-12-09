@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Magento\Framework\DataObject;
-use MyParcelNL\Magento\Block\Sales\View;
 use MyParcelNL\Magento\Service\TrackTrace\ReturnIds;
 
 function trackWithReturnIds(?string $stored): DataObject
@@ -30,7 +29,5 @@ it('lists every return mailed for an order, over all its tracks', function () {
         trackWithReturnIds('[902,903]'),
     ]);
 
-    $block = newInstanceWithoutConstructor(View::class);
-
-    expect($block->getReturnShipmentIds($order))->toBe([901, 902, 903]);
+    expect(ReturnIds::ofOrder($order))->toBe([901, 902, 903]);
 });
