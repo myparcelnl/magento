@@ -8,10 +8,7 @@ use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Service\Config;
-use MyParcelNL\Sdk\Model\Account\Account;
-use MyParcelNL\Sdk\Model\Account\Shop;
 use MyParcelNL\Sdk\Model\Capabilities\CapabilitiesRequest;
-use MyParcelNL\Sdk\Support\Collection;
 
 // A new carrier, package type, delivery type and option, through the real Client and cache.
 
@@ -39,15 +36,17 @@ it('caches an answer with values the SDK does not know, and reads it back', func
 
     $fresh = $r['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
 
-    // Drop the per-request memo, so the second read comes from the cache entry.
-    setPrivateProperty($r['provider'], 'memo', []);
-    $cached = $r['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
+    // A fresh provider over the same cache entries has no memo, so it reads the cache entry.
+    $again                   = makeCapabilitiesProvider();
+    $again['store']->entries = $r['store']->entries;
+    $cached                  = $again['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
 
     $cacheEntries = array_values(array_filter($r['store']->entries, static function (string $entry): bool {
         return '1' !== $entry;
     }));
 
     expect($r['history'])->toHaveCount(1)
+        ->and($again['history'])->toBeEmpty()
         // The raw answer, unknown values included.
         ->and(json_decode($cacheEntries[0], true))->toBe(unknownValuesResults());
 
@@ -76,16 +75,8 @@ it('stores contract definitions with values the SDK does not know, and reads the
         contractDefinitionItem(['carrier' => 'HOOPLA']),
     ];
 
-    $client   = makeCapabilitiesClient([new GuzzleResponse(200, [], contractDefinitionsBody($items))]);
-    $importer = importerFor([], $client['client']);
-
-    // importFor() calls the SDK account service directly, so the row is built from its two halves.
-    $definitions = invokePrivateMethod($importer, 'fetchContractDefinitions', ['live-key']);
-    $row         = json_encode(invokePrivateMethod($importer, 'createArray', [new Collection([
-        'shop'                 => new Shop(['id' => 42, 'name' => 'Test Shop']),
-        'account'              => new Account(['id' => 7, 'platform_id' => 1, 'shops' => [], 'general_settings' => []]),
-        'contract_definitions' => $definitions,
-    ])]));
+    $client = makeCapabilitiesClient([new GuzzleResponse(200, [], contractDefinitionsBody($items))]);
+    $row    = json_encode(importedRow([], $client['client']));
 
     $contracts = contractDefinitionsFor(
         [settingsPathFor('live-key') => $row],

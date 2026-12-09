@@ -79,6 +79,7 @@ These rules are specific to this module. A reviewer can not read them from the c
 - An around plugin needs a docblock that says why a before or after plugin is not enough. `ProblemDetailsError` is an example: it skips `$proceed()` so that Magento does not render the exception.
 - Setup scripts check that a table or column exists before they change it (`isTableExists()`, `tableColumnExists()`). Data migrations go in `src/Setup/Migrations/`.
 - `print/weight_indication` (the weight type) exists at default scope only: product `weight` is a global attribute, so one weight type applies to every store. `WeightTypeNote` warns when an installation makes `weight` scoped.
+- A test does not call a private method, read or set a private property, or skip a constructor through reflection. Move the logic into a service that the test can build.
 - Every external host that the frontend loads needs an entry in `etc/csp_whitelist.xml`.
 - User-facing strings use `__()`, with a translation in every locale file in `i18n/`. `en_US.csv` is the exception: it holds only the English texts that differ from the source string.
 

@@ -64,13 +64,7 @@ class View extends AbstractOrder
     /** @return int[] the return shipments mailed for this order, oldest first */
     public function getReturnShipmentIds(Order $order): array
     {
-        $lists = [];
-
-        foreach ($order->getTracksCollection() as $track) {
-            $lists[] = ReturnIds::of($track);
-        }
-
-        return array_merge([], ...$lists);
+        return ReturnIds::ofOrder($order);
     }
 
     /**
