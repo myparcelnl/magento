@@ -22,6 +22,7 @@ use Magento\Framework\Event\ObserverInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Message\ManagerInterface;
 use Magento\Framework\Model\AbstractModel;
+use Magento\Framework\ObjectManagerInterface;
 use Magento\Sales\Model\ResourceModel\Order\Collection;
 use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Model\Sales\MagentoCollection;
@@ -33,7 +34,7 @@ use MyParcelNL\Sdk\Exception\MissingFieldException;
 
 class CreateConceptAfterInvoice implements ObserverInterface
 {
-    private ObjectManager $objectManager;
+    private ObjectManagerInterface $objectManager;
     private MagentoOrderCollection    $orderCollection;
     private Config                    $config;
 
