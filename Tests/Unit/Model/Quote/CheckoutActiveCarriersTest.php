@@ -2,8 +2,15 @@
 
 declare(strict_types=1);
 
+use Magento\Checkout\Model\Session;
+use Magento\Quote\Model\Quote;
+use Magento\Store\Model\StoreManagerInterface;
 use MyParcelNL\Magento\Model\Quote\Checkout;
+use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
+use MyParcelNL\Magento\Service\CartShippingRules;
+use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
 use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Magento\Service\PackageTypeResolver;
 
 /**
  * @param string[] $contracted v2 carrier names in the store's contract; empty reads permissive
@@ -16,10 +23,21 @@ function activeCarriersFor(array $contracted, array $switchedOn): array
         return 'delivery/active' === $key && in_array(Config::getCarrierFromPath($path . $key), $switchedOn, true);
     });
 
-    $checkout = newInstanceWithoutConstructor(Checkout::class);
-    setPrivateProperty($checkout, 'config', $config);
-    setPrivateProperty($checkout, 'storeId', 1);
-    setPrivateProperty($checkout, 'contractDefinitions', storedContractFor(1, $contracted));
+    $quote = Mockery::mock(Quote::class);
+    $quote->shouldReceive('getStoreId')->andReturn(1);
+    $session = Mockery::mock(Session::class);
+    $session->shouldReceive('getQuote')->andReturn($quote);
+
+    $checkout = new Checkout(
+        $config,
+        Mockery::mock(CheckoutCarrierSettings::class),
+        Mockery::mock(PackageTypeResolver::class),
+        Mockery::mock(CartShippingRules::class),
+        Mockery::mock(StoreManagerInterface::class),
+        Mockery::mock(CapabilitiesLookup::class),
+        storedContractFor(1, $contracted),
+        $session
+    );
 
     return $checkout->getActiveCarriers();
 }

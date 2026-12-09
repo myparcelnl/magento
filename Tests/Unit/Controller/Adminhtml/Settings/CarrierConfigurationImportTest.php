@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Magento\Backend\App\Action\Context;
 use Magento\Framework\App\Cache\TypeListInterface;
 use Magento\Framework\App\Config\ReinitableConfigInterface;
 use Magento\Framework\App\Config\ScopeConfigInterface;
@@ -9,12 +10,13 @@ use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Controller\Result\Json;
 use Magento\Framework\Controller\Result\JsonFactory;
 use Magento\Framework\Message\ManagerInterface;
+use Magento\Store\Model\StoreManagerInterface;
 use MyParcelNL\Magento\Controller\Adminhtml\Settings\CarrierConfigurationImport;
 use MyParcelNL\Magento\Service\AccountSettings\Importer;
 use MyParcelNL\Magento\Service\AccountSettings\Maintenance;
 use MyParcelNL\Magento\Service\Config;
 
-/** Skips the Backend Action constructor, which the test bootstrap stubs empty. */
+/** The test bootstrap stubs the Backend Action empty, so the request and message manager its Context would give are set here. */
 final class FakeCarrierConfigurationImport extends CarrierConfigurationImport
 {
     /** @var JsonFactory */
@@ -25,10 +27,11 @@ final class FakeCarrierConfigurationImport extends CarrierConfigurationImport
 
     private RequestInterface $request;
 
-    public function __construct(RequestInterface $request, JsonFactory $resultFactory, ManagerInterface $messageManager)
+    public function __construct(RequestInterface $request, ManagerInterface $messageManager, array $collaborators)
     {
+        parent::__construct(Mockery::mock(Context::class), ...$collaborators);
+
         $this->request        = $request;
-        $this->resultFactory  = $resultFactory;
         $this->messageManager = $messageManager;
     }
 
@@ -66,13 +69,15 @@ function importControllerWhereTheRowChanges(bool $changed): array
     $maintenance->shouldReceive('reconcile')->once();
 
     $messages   = Mockery::mock(ManagerInterface::class);
-    $controller = new FakeCarrierConfigurationImport($request, $resultFactory, $messages);
-
-    setPrivateProperty($controller, 'config', $config);
-    setPrivateProperty($controller, 'importer', $importer);
-    setPrivateProperty($controller, 'accountSettingsMaintenance', $maintenance);
-    setPrivateProperty($controller, 'appConfig', Mockery::spy(ReinitableConfigInterface::class));
-    setPrivateProperty($controller, 'typeListInterface', Mockery::spy(TypeListInterface::class));
+    $controller = new FakeCarrierConfigurationImport($request, $messages, [
+        $config,
+        $resultFactory,
+        Mockery::spy(TypeListInterface::class),
+        Mockery::spy(ReinitableConfigInterface::class),
+        $importer,
+        $maintenance,
+        Mockery::mock(StoreManagerInterface::class),
+    ]);
 
     return ['controller' => $controller, 'response' => $response, 'messages' => $messages];
 }
