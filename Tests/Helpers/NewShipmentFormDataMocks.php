@@ -11,8 +11,8 @@ use MyParcelNL\Magento\Service\NewShipment\FormData;
 use MyParcelNL\Magento\Service\Weight;
 
 /**
- * capabilityLookupWith() seeds the requests; see its doc block for the key format and for what an
- * unseeded request does.
+ * A FormData for an order to NL, unless $orderOverrides says otherwise. capabilityLookupWith() seeds
+ * the requests; see its doc block for the key format and for what an unseeded request does.
  *
  * @param CapabilitySet|array<string,CapabilitySet> $capabilities
  * @param int                                       $orderWeightGrams what the weight service converts the order weight to
@@ -27,7 +27,8 @@ function createFormDataWith(
     int $defaultInsurance = 0
 ): FormData {
     $order = createOrder(array_merge([
-        'deliveryOptions' => json_encode(['deliveryType' => 'standard']),
+        'getShippingAddress' => createAddress(['getCountryId' => 'NL']),
+        'deliveryOptions'    => json_encode(['deliveryType' => 'standard']),
     ], $orderOverrides));
 
     $defaults = Mockery::mock(DefaultOptions::class);
@@ -41,8 +42,7 @@ function createFormDataWith(
         $order,
         capabilityLookupWith(
             $capabilities,
-            $order->getShippingAddress() ? $order->getShippingAddress()->getCountryId() : '',
-            (int) $order->getStoreId()
+            $order->getShippingAddress() ? $order->getShippingAddress()->getCountryId() : ''
         ),
         new DigitalStampWeight(),
         $weight,
