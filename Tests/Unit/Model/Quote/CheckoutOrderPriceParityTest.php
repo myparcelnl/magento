@@ -13,6 +13,7 @@ use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\DeliveryCosts;
+use MyParcelNL\Magento\Service\DeliveryCostsMatrix;
 use MyParcelNL\Magento\Service\OrderAmount;
 use MyParcelNL\Magento\Service\ShippingMethodDetails;
 use MyParcelNL\Magento\Service\Tax;
@@ -69,7 +70,7 @@ function parityDeliveryCosts(Config $config, float $orderAmount): DeliveryCosts
     $amount = Mockery::mock(OrderAmount::class);
     $amount->shouldReceive('get')->andReturn($orderAmount);
 
-    return new DeliveryCosts($weight, $config, parityTax(), $amount);
+    return new DeliveryCosts($weight, $config, parityTax(), $amount, new DeliveryCostsMatrix($config));
 }
 
 function parityQuote(): Quote
