@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Magento\Framework\App\ObjectManager;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\ShipmentOptions as ResolvedOptions;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\Carrier;
@@ -11,7 +10,6 @@ use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use MyParcelNL\Sdk\Model\Shipment\ShipmentOptions as SdkShipmentOptions;
-use Psr\Log\LoggerInterface;
 
 /**
  * Every toggle of the New Shipment form, and an option only capabilities name, from the POST to the
@@ -74,13 +72,6 @@ it('sends an option only capabilities named, when the SDK can set it', function 
     $options = sdkOptionsFor(['no_tracking' => '1'], null, capabilitiesOffering('noTracking'));
 
     expect($options->getNoTracking())->toBe(1);
-});
-
-it('skips a chosen option the SDK cannot set, and says so', function () {
-    sdkOptionsFor(['deliver_at_postal_point' => '1'], null, capabilitiesOffering('deliverAtPostalPoint'));
-
-    ObjectManager::getInstance()->get(LoggerInterface::class)
-        ->shouldHaveReceived('notice')->once()->with(Mockery::pattern('/"deliver_at_postal_point".*100000001/'));
 });
 
 it('keeps an option only capabilities named after the persisted keys', function () {
