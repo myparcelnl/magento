@@ -20,6 +20,7 @@ use MyParcelNL\Magento\Service\DigitalStampWeight;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
+use MyParcelNL\Magento\Model\Source\DefaultOptionsFactory;
 use MyParcelNL\Magento\Service\AccountSettings\ContractDefinitions;
 use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\Config;
@@ -54,6 +55,7 @@ class ShipmentOptionsForm implements ArgumentInterface
         CapabilitiesProvider $capabilities,
         ShipmentApiProvider    $apiProvider,
         ContractDefinitions    $contractDefinitions,
+        DefaultOptionsFactory  $defaultOptionsFactory,
         Weight                 $weightService,
         StoredAccount          $storedAccount,
         Dating                 $dating,
@@ -64,7 +66,7 @@ class ShipmentOptionsForm implements ArgumentInterface
         // One lookup per form, not the shared one: hasUnverifiedCapabilities() reads its memo.
         $this->capabilityLookup    = new CapabilitiesLookup($capabilities, $apiProvider);
         $this->contractDefinitions = $contractDefinitions;
-        $this->defaultOptions      = new DefaultOptions($order);
+        $this->defaultOptions      = $defaultOptionsFactory->create(['quote' => $order]);
         $this->weightService       = $weightService;
         $this->storedAccount       = $storedAccount;
         $this->dating              = $dating;
