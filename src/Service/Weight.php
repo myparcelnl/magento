@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MyParcelNL\Magento\Service;
 
 use Magento\Framework\App\Config\ScopeConfigInterface;
+use Magento\Sales\Model\Order\Shipment\Track;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Source\WeightType;
 
@@ -85,6 +86,29 @@ class Weight
         }
 
         return (int) $this->config->getGeneralConfig("empty_package_weight/$packageTypeName");
+    }
+
+    /**
+     * Get the weight of the track's shipment in grams: its parcel weight, see getParcelWeightInGrams().
+     *
+     * A digital stamp weight is always grams, whatever the weight type setting says. A preset of zero
+     * falls through to the item weights: the API refuses a zero weight.
+     *
+     * @param int $digitalStampPreset the preset weight in grams, used for a digital stamp only
+     */
+    public function getShipmentWeightInGrams(Track $track, int $packageType, int $digitalStampPreset = 0): int
+    {
+        if (PackageType::DIGITAL_STAMP === $packageType && 0 < $digitalStampPreset) {
+            return $digitalStampPreset;
+        }
+
+        $total = 0.0;
+
+        foreach ($track->getShipment()->getItems() as $item) {
+            $total += (float) $item['weight'] * (float) $item['qty'];
+        }
+
+        return $this->getParcelWeightInGrams($total, $packageType);
     }
 
     /**

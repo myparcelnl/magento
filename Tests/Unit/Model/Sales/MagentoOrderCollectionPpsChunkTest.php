@@ -6,6 +6,7 @@ use Magento\Sales\Model\Order;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Export\FulfilmentExport;
+use MyParcelNL\Magento\Service\Export\FulfilmentRecipients;
 use MyParcelNL\Magento\Service\Export\RecipientFields;
 use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
 use MyParcelNL\Magento\Service\Weight;
@@ -23,7 +24,7 @@ use MyParcelNL\Sdk\Services\CountryService;
  */
 function ppsChunkCollection(array $storeIdsByIncrementId, $chunkSize = null): object
 {
-    $did = new class { public array $chunks = []; public $collection = null; };
+    $did = new class { public array $chunks = []; public array $options = []; public $collection = null; };
 
     $config = createConfig(['print/export_chunk_size' => $chunkSize]);
 
@@ -33,8 +34,9 @@ function ppsChunkCollection(array $storeIdsByIncrementId, $chunkSize = null): ob
 
     $fulfilmentExport = Mockery::mock(FulfilmentExport::class);
     $fulfilmentExport->shouldReceive('exportChunk')->andReturnUsing(
-        static function ($builder, array $chunk) use ($did): void {
-            $did->chunks[] = array_map(static fn($order): string => $order->getIncrementId(), $chunk);
+        static function ($builder, array $chunk, array $options) use ($did): void {
+            $did->chunks[]  = array_map(static fn($order): string => $order->getIncrementId(), $chunk);
+            $did->options[] = $options;
         }
     );
 
@@ -52,7 +54,7 @@ function ppsChunkCollection(array $storeIdsByIncrementId, $chunkSize = null): ob
         ShipmentApiProvider::class => $apiProvider,
         FulfilmentExport::class    => $fulfilmentExport,
         Weight::class              => new Weight($config),
-        RecipientFields::class     => new RecipientFields(),
+        FulfilmentRecipients::class => new FulfilmentRecipients(new RecipientFields()),
         CountryService::class      => new CountryService(),
     ], [], $orders);
 
@@ -93,4 +95,16 @@ it('sends nothing at all for an empty selection', function () {
     $did->collection->setFulfilment();
 
     expect($did->chunks)->toBeEmpty();
+});
+
+it('hands the admin options of the collection to every chunk', function () {
+    $did = ppsChunkCollection(['1' => 1, '2' => 2], 10);
+    $did->collection->setOption('package_type', 'mailbox');
+
+    $did->collection->setFulfilment();
+
+    expect($did->options)->toHaveCount(2)
+        ->and($did->options[0])->toBe($did->collection->getOptions())
+        ->and($did->options[0]['package_type'])->toBe('mailbox')
+        ->and($did->options[1])->toBe($did->collection->getOptions());
 });
