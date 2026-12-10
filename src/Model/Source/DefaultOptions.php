@@ -135,11 +135,9 @@ class DefaultOptions
      */
     public function hasDefaultOption(string $carrier, string $option): bool
     {
-        $settings = $this->settingsFor($carrier);
-
         return ShipmentOptionsResolver::isDefaultOptionOn(
-            $settings["{$option}_active"] ?? null,
-            $settings["{$option}_from_price"] ?? null,
+            $this->settingsFor($carrier),
+            $option,
             (float) ($this->quote->getGrandTotal() ?? 0.0)
         );
     }

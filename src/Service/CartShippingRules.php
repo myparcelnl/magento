@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MyParcelNL\Magento\Service;
 
+use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use Throwable;
 
@@ -68,6 +69,8 @@ class CartShippingRules
 
             return $this->forcesAgeCheck($items, $carrierName, $storeId);
         } catch (Throwable $exception) {
+            Logger::warning('MyParcel: could not read whether to exclude parcel lockers', LogContext::of($exception, ['carrier' => $carrierName]));
+
             return false;
         }
     }
@@ -128,12 +131,12 @@ class CartShippingRules
             return $fromProducts;
         }
 
-        $defaultOption = Config::CARRIERS_XML_PATH_MAP[$carrierName] . 'default_options/' . $option;
-        $quote         = $items ? reset($items)->getQuote() : null;
+        $defaultOptions = $this->config->getConfigValue(Config::CARRIERS_XML_PATH_MAP[$carrierName] . 'default_options', $storeId);
+        $quote          = $items ? reset($items)->getQuote() : null;
 
         return ShipmentOptionsResolver::isDefaultOptionOn(
-            $this->config->getConfigValue($defaultOption . '_active', $storeId),
-            $this->config->getConfigValue($defaultOption . '_from_price', $storeId),
+            (array) $defaultOptions,
+            $option,
             $quote ? (float) $quote->getGrandTotal() : 0.0
         );
     }

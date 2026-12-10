@@ -9,7 +9,7 @@ use MyParcelNL\Magento\Block\System\Config\Form\NoteProviderInterface;
 use MyParcelNL\Magento\Block\System\Config\Form\WeightTypeNote;
 
 /**
- * @param null|bool $isScopeGlobal null means the attribute could not be read at all
+ * @param null|bool $isScopeGlobal null means the attribute does not exist; $throws makes the read fail
  */
 function weightTypeNoteFor(?bool $isScopeGlobal, bool $throws = false): WeightTypeNote
 {
@@ -95,7 +95,9 @@ it('renders the note of the note model, and hands it the field', function () {
     expect($settings->getNoteFor($field))->toBe('the computed note');
 });
 
-it('renders no note when the note model is not a note provider', function () {
+it('renders no note, and logs why, when the note model is not a note provider', function () {
+    mockLoggerFacade()->shouldReceive('warning')->once()->with(Mockery::pattern('/no note provider/'), ['note_model' => 'Some\\Other\\Block']);
+
     // It has a working getNote(), so only the NoteProviderInterface check can give ''.
     $block = new class extends Magento\Framework\DataObject {
         public function getNote(): string

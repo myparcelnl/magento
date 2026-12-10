@@ -14,6 +14,29 @@ use MyParcelNL\Magento\Service\UserAgent;
  * @param callable(string, ?int): mixed $lookup full config path and store id => value
  * @return Config|Mockery\MockInterface
  */
+/**
+ * Read a path from a flat map of full paths as Magento does: a path with no value of its own is a
+ * group, and answers its children by key.
+ *
+ * @param array<string,mixed> $values full path => value
+ */
+function readConfigTree(array $values, string $path)
+{
+    if (array_key_exists($path, $values)) {
+        return $values[$path];
+    }
+
+    $children = [];
+
+    foreach ($values as $childPath => $value) {
+        if (0 === strpos($childPath, "{$path}/")) {
+            $children[substr($childPath, strlen($path) + 1)] = $value;
+        }
+    }
+
+    return $children ?: null;
+}
+
 function configAnswering(callable $lookup): Config
 {
     $config = Mockery::mock(Config::class);

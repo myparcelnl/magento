@@ -22,7 +22,7 @@ const CART_RULES_LOCKERS_PATH              = Config::XML_PATH_GENERAL . 'shippin
 function createCartShippingRules(array $config, array $rows = [], ?array &$loads = null): CartShippingRules
 {
     return new CartShippingRules(
-        configAnswering(static fn(string $path) => $config[$path] ?? null),
+        configAnswering(static fn(string $path) => readConfigTree($config, $path)),
         productAttributesFor($rows, $loads)
     );
 }
