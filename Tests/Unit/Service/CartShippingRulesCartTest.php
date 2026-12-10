@@ -105,7 +105,12 @@ it('allows parcel lockers when nothing excludes them', function () {
     expect($rules->excludesParcelLockers([quoteItemFor(1)], Carrier::POSTNL))->toBeFalse();
 });
 
-it('allows parcel lockers when reading the cart throws', function () {
+it('allows parcel lockers, and logs why, when reading the cart throws', function () {
+    mockLoggerFacade()->shouldReceive('warning')->once()->with(
+        Mockery::pattern('/exclude parcel lockers/'),
+        Mockery::on(static fn(array $context): bool => $context['error'] instanceof Throwable && Carrier::POSTNL === $context['carrier'])
+    );
+
     $rules = createCartShippingRules([], [1 => []]);
 
     expect($rules->excludesParcelLockers([Mockery::mock()], Carrier::POSTNL))->toBeFalse();
