@@ -44,13 +44,21 @@ it('declares a weightless line at the default weight, never at zero grams', func
  * they are keyed by row_id.
  *
  * @param array<int,string|null> $classifications product id => stored HS code
+ * @param array<int,string>      $references      product id => stored external product reference
  */
-function customsItemsReading(array $classifications): CustomsItems
+function customsItemsReading(array $classifications, array $references = []): CustomsItems
 {
-    $config     = createConfig(['print/weight_indication' => 'gram']);
-    $collection = productCollectionFor(
-        array_map(static fn(?string $code): array => ['myparcel_classification' => $code], $classifications)
-    );
+    $config = createConfig(['print/weight_indication' => 'gram', 'print/country_of_origin' => 'NL']);
+    $rows   = [];
+
+    foreach (array_keys($classifications + $references) as $productId) {
+        $rows[$productId] = [
+            'myparcel_classification'             => $classifications[$productId] ?? null,
+            'myparcel_external_product_reference' => $references[$productId] ?? null,
+        ];
+    }
+
+    $collection = productCollectionFor($rows);
 
     $objectManager = Mockery::mock(ObjectManagerInterface::class);
     $objectManager->shouldReceive('create')->with(ProductCollection::class)->andReturn($collection);
@@ -58,14 +66,22 @@ function customsItemsReading(array $classifications): CustomsItems
     return new CustomsItems($objectManager, $config, new Weight($config));
 }
 
-it('answers HS codes keyed by the public product id', function () {
-    $items = customsItemsReading([7 => '6109.10', 9 => '0901']);
+it('answers the HS code of each line by the public product id', function () {
+    $data = customsItemsReading([7 => '6109.10', 9 => '0901'])->customsDataFor([[7], [9]], 1);
 
-    expect($items->classificationsFor([7, 9]))->toBe([7 => '6109.10', 9 => '0901']);
+    expect(array_column($data, 'classification'))->toBe(['6109.10', '0901']);
 });
 
-it('leaves a product with no HS code out, so the builder sends an empty one', function () {
-    $items = customsItemsReading([7 => '6109.10']);
+it('gives a line whose product has no HS code an empty one, and no reference', function () {
+    $data = customsItemsReading([7 => '6109.10'])->customsDataFor([[7], [9]], 1);
 
-    expect($items->classificationsFor([7, 9]))->toBe([7 => '6109.10']);
+    expect($data[1])->toBe(['classification' => '', 'country' => 'NL', 'external_product_reference' => null]);
+});
+
+it('takes the variant reference when the variant has its own', function () {
+    $references = [7 => 'VARIANT-REF', 9 => 'PARENT-REF'];
+
+    $data = customsItemsReading([], $references)->customsDataFor([[7, 9]], 1);
+
+    expect($data[0]['external_product_reference'])->toBe('VARIANT-REF');
 });
