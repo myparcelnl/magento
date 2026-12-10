@@ -8,13 +8,6 @@ use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\UserAgent;
 
 /**
- * A Config whose getConfigValue(), getGeneralConfig() and getScopedConfig() answer from one lookup by
- * full path. getScopedConfig() passes a null store id for the default scope.
- *
- * @param callable(string, ?int): mixed $lookup full config path and store id => value
- * @return Config|Mockery\MockInterface
- */
-/**
  * Read a path from a flat map of full paths as Magento does: a path with no value of its own is a
  * group, and answers its children by key.
  *
@@ -37,6 +30,13 @@ function readConfigTree(array $values, string $path)
     return $children ?: null;
 }
 
+/**
+ * A Config whose getConfigValue(), getGeneralConfig() and getScopedConfig() answer from one lookup by
+ * full path. getScopedConfig() passes a null store id for the default scope.
+ *
+ * @param callable(string, ?int): mixed $lookup full config path and store id => value
+ * @return Config|Mockery\MockInterface
+ */
 function configAnswering(callable $lookup): Config
 {
     $config = Mockery::mock(Config::class);

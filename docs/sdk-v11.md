@@ -224,7 +224,7 @@ The module stores what the merchant types, up to 18 characters, and sends digits
 - The grid and the order view link the barcodes the status cron writes to an order whose track
   holds no barcode, or that has no shipment.
 - An Order v1 order line sends the weight of the order row in grams, and the sku that was sold. It
-  sent the catalog weight in the shop's weight unit, cut to a whole number.
+  sent the catalog weight in the weight type, cut to a whole number.
 - The checkout offers pickup for every package type the account's capabilities allow. It offered
   pickup for package type `package` only.
 - Euro-to-cent conversion rounds instead of truncating.
@@ -237,7 +237,7 @@ The module stores what the merchant types, up to 18 characters, and sends digits
 - Every weight check reads the parcel weight (`Weight::getParcelWeightInGrams()`): the items plus
   the empty package weight of that package type, and 1000 grams for a cart without weight. The
   checkout, the shipping price, the shipment export and the Order v1 export thus read one weight,
-  rounded to whole grams. The mailbox, digital stamp and package small limits now apply to the
+  rounded to whole grams. Only a digital stamp label sends its preset weight when one is set. The mailbox, digital stamp and package small limits now apply to the
   parcel, not the items alone.
 - The checkout decides a forced age check as the export does: a product's own value first, the
   carrier default only when no product has one.
