@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use MyParcelNL\Magento\Model\Quote\Checkout;
+use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
 
 /** @param array<string, float> $basePrices */
 function checkoutDeliveryTypePrice(array $basePrices, string $deliveryType, float $fee, bool $showTotalPrice): float
 {
-    return invokePrivateMethod(newInstanceWithoutConstructor(Checkout::class), 'deliveryTypePrice', [$basePrices, $deliveryType, $fee, $showTotalPrice]);
+    return CheckoutCarrierSettings::getDeliveryTypePrice($basePrices, $deliveryType, $fee, $showTotalPrice);
 }
 
 it('shows the base price of the delivery type plus its fee as total', function () {
@@ -25,7 +25,7 @@ it('never shows a negative total', function () {
 });
 
 it('builds the widget price key from the delivery type', function (string $deliveryType, string $priceKey) {
-    expect(invokePrivateMethod(newInstanceWithoutConstructor(Checkout::class), 'getPriceKeyFromDeliveryType', [$deliveryType]))->toBe($priceKey);
+    expect(CheckoutCarrierSettings::getPriceKeyFromDeliveryType($deliveryType))->toBe($priceKey);
 })->with([
     ['standard', 'priceStandardDelivery'],
     ['morning', 'priceMorningDelivery'],

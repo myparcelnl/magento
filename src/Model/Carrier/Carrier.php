@@ -31,13 +31,9 @@ use Magento\Quote\Model\Quote\Address\RateResult\MethodFactory;
 use Magento\Shipping\Model\Carrier\AbstractCarrier;
 use Magento\Shipping\Model\Carrier\CarrierInterface;
 use Magento\Shipping\Model\Rate\ResultFactory;
-use MyParcelNL\Magento\Adapter\DeliveryOptions\ShipmentOptions;
-use MyParcelNL\Magento\Model\Shipment\Carrier as ShipmentCarrier;
-use MyParcelNL\Magento\Model\Shipment\DeliveryType;
-use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Service\Config;
-use MyParcelNL\Magento\Service\DeliveryCosts;
 use MyParcelNL\Magento\Service\NeedsQuoteProps;
+use MyParcelNL\Magento\Service\ShippingMethodDetails;
 use MyParcelNL\Magento\Service\Tax;
 use Psr\Log\LoggerInterface;
 
@@ -51,42 +47,21 @@ class Carrier extends AbstractCarrier implements CarrierInterface
     protected $_name;
     protected $_title;
 
-    private Tax           $tax;
-    private Config        $config;
-    private DeliveryCosts $deliveryCosts;
-    private ResultFactory $rateResultFactory;
-    private MethodFactory $rateMethodFactory;
+    private Tax                   $tax;
+    private ShippingMethodDetails $methodDetails;
+    private ResultFactory         $rateResultFactory;
+    private MethodFactory         $rateMethodFactory;
 
-    private const PACKAGE_TYPE_TITLES = [
-        'package'       => 'Package',
-        'mailbox'       => 'Mailbox',
-        'digital_stamp' => 'Digital stamp',
-        'package_small' => 'Packet',
-    ];
-
-    /**
-     * Carrier constructor.
-     *
-     * @param ScopeConfigInterface $scopeConfig
-     * @param ErrorFactory         $rateErrorFactory
-     * @param LoggerInterface      $logger
-     * @param Tax                  $tax
-     * @param Config               $config
-     * @param DeliveryCosts        $deliveryCosts
-     * @param ResultFactory        $rateFactory
-     * @param MethodFactory        $rateMethodFactory
-     * @param array                $data
-     */
     public function __construct(
-        ScopeConfigInterface $scopeConfig,
-        ErrorFactory         $rateErrorFactory,
-        LoggerInterface      $logger,
-        Tax                  $tax,
-        Config               $config,
-        DeliveryCosts        $deliveryCosts,
-        ResultFactory        $rateFactory,
-        MethodFactory        $rateMethodFactory,
-        array                $data = []
+        ScopeConfigInterface  $scopeConfig,
+        ErrorFactory          $rateErrorFactory,
+        LoggerInterface       $logger,
+        Tax                   $tax,
+        Config                $config,
+        ShippingMethodDetails $methodDetails,
+        ResultFactory         $rateFactory,
+        MethodFactory         $rateMethodFactory,
+        array                 $data = []
     )
     {
         parent::__construct(
@@ -100,10 +75,9 @@ class Carrier extends AbstractCarrier implements CarrierInterface
         $this->_title = $config->getMagentoCarrierConfig('title') ?: self::CODE;
 
         $this->tax               = $tax;
-        $this->config            = $config;
+        $this->methodDetails     = $methodDetails;
         $this->rateResultFactory = $rateFactory;
         $this->rateMethodFactory = $rateMethodFactory;
-        $this->deliveryCosts     = $deliveryCosts;
     }
 
     public function collectRates(RateRequest $request)
@@ -152,52 +126,12 @@ class Carrier extends AbstractCarrier implements CarrierInterface
 
     private function getMethodAmount(Quote $quote): float
     {
-        $deliveryOptions = $this->getDeliveryOptionsFromQuote($quote);
-        $configPath      = Config::CARRIERS_XML_PATH_MAP[$deliveryOptions->getCarrier()] ?? '';
-        $shipmentOptions = $deliveryOptions->getShipmentOptions();
-        $deliveryType    = $deliveryOptions->getDeliveryType();
-
-        // the nulls take carrier, package type and country from the quote
-        $amount = $this->deliveryCosts->getBasePrice($quote, null, null, null, $deliveryType);
-        // the delivery type is never below 0 before the option fees, as Checkout::deliveryTypePrice() shows it
-        $amount = max(0.0, $amount + (float) $this->config->getConfigValue("$configPath$deliveryType/fee"));
-
-        foreach (ShipmentOption::feePaths() as $option => $feePath) {
-            if (! $shipmentOptions->option($option)) {
-                continue;
-            }
-            $amount += (float) $this->config->getConfigValue("$configPath$feePath");
-        }
-
-        // the method should never give a discount on the order, so we return 0 if the amount is negative
-        return max(0, $amount);
+        return $this->methodDetails->getAmount($quote, $this->getDeliveryOptionsFromQuote($quote));
     }
 
     private function getMethodTitle(Quote $quote): string
     {
-        $deliveryOptions = $this->getDeliveryOptionsFromQuote($quote);
-        $shipmentOptions = $deliveryOptions->getShipmentOptions();
-        $carrierName     = $deliveryOptions->getCarrier();
-
-        if (null === $carrierName || '0' === $this->config->getGeneralConfig('shipping_methods/show_details_in_summary')) {
-            return $this->config->getMagentoCarrierConfig('name');
-        }
-
-        $carrierHuman = ShipmentCarrier::humanFor($carrierName);
-
-        $deliveryTypeTitle = DeliveryType::TITLES[$deliveryOptions->getDeliveryType()] ?? $deliveryOptions->getDeliveryType();
-        $packageTypeTitle  = self::PACKAGE_TYPE_TITLES[$deliveryOptions->getPackageType()] ?? $deliveryOptions->getPackageType();
-
-        $parts = [$carrierHuman . ' ' . __($deliveryTypeTitle), (string) __($packageTypeTitle)];
-
-        foreach (ShipmentOptions::optionKeys() as $option) {
-            // insurance is an amount, not an option that is on or off
-            if (ShipmentOption::INSURANCE !== $option && $shipmentOptions->option($option)) {
-                $parts[] = (string) __(ShipmentOption::labelFor($option));
-            }
-        }
-
-        return implode(', ', $parts);
+        return $this->methodDetails->getTitle($this->getDeliveryOptionsFromQuote($quote));
     }
 
     public function processAdditionalValidation(DataObject $request): bool

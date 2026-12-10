@@ -11,7 +11,8 @@ use MyParcelNL\Magento\Controller\Adminhtml\Order\PrintMyParcelLabels;
  */
 
 it('hands the label JS the header the label controller sets', function () {
-    $block = (new ReflectionClass(OrdersAction::class))->newInstanceWithoutConstructor();
+    // A partial mock, because the test bootstrap stubs Magento\Backend\Block\Template empty.
+    $block = Mockery::mock(OrdersAction::class)->makePartial();
 
     expect($block->getLabelWarningHeader())->toBe(PrintMyParcelLabels::HEADER_INCOMPLETE);
 });

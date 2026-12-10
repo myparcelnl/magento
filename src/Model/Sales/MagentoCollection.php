@@ -20,12 +20,10 @@ use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Message\ManagerInterface;
 use Magento\Framework\Module\Manager;
 use Magento\Framework\ObjectManagerInterface;
-use Magento\Sales\Api\ShipmentTrackRepositoryInterface;
 use Magento\Sales\Model\Order;
 use Magento\Sales\Model\Order\Shipment\Track;
 use Magento\Sales\Model\ResourceModel\Order\Collection as OrderCollection;
 use Magento\Sales\Model\ResourceModel\Order\Shipment\Collection as ShipmentCollection;
-use Magento\Sales\Model\ResourceModel\Order\Shipment\Track\Collection;
 use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Model\Order\Email\Sender\TrackSender;
 use MyParcelNL\Magento\Model\Shipment\BuiltShipment;
@@ -38,15 +36,13 @@ use MyParcelNL\Magento\Model\Source\SourceItem;
 use MyParcelNL\Magento\Observer\NewShipment;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Export\LabelPositions;
+use MyParcelNL\Magento\Service\Export\ReturnLabelMails;
 use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
 use MyParcelNL\Magento\Service\Export\ShipmentExportService;
 use MyParcelNL\Magento\Service\LogContext;
 use MyParcelNL\Magento\Service\OrderGridColumns;
-use MyParcelNL\Magento\Service\TrackTrace\MyParcelTracks;
-use MyParcelNL\Magento\Service\TrackTrace\ReturnIds;
-use MyParcelNL\Magento\Service\TrackTrace\TrackNumber;
+use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
 use MyParcelNL\Magento\Service\UserAgent;
-use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\RefTypesCarrierReturns;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\ShipmentParametersPaperSize;
 use MyParcelNL\Sdk\Model\Shipment\Carrier as SdkCarrier;
 use MyParcelNL\Sdk\Model\Shipment\Shipment as SdkShipment;
@@ -57,7 +53,7 @@ use Throwable;
  * One export run: the shipments built from a Magento order or shipment selection, and the tracks
  * they write back.
  *
- * Read tracks through tracksByShipmentId(), never off a Shipment. The note there says why.
+ * Read tracks through tracksByShipmentId(), never off a Shipment. ShipmentTracks says why.
  */
 abstract class MagentoCollection implements MagentoCollectionInterface
 {
@@ -68,7 +64,6 @@ abstract class MagentoCollection implements MagentoCollectionInterface
     public const DEFAULT_ERROR_ORDER_HAS_NO_SOURCE = 'Source item not found by source code';
 
     private const PATH_MANAGER_INTERFACE      = '\Magento\Framework\Message\ManagerInterface';
-    private const PATH_ORDER_TRACK_COLLECTION = '\Magento\Sales\Model\ResourceModel\Order\Shipment\Track\Collection';
 
     /** @var BuiltShipment[] built and ready to send */
     private array                    $builtShipments = [];
@@ -82,7 +77,8 @@ abstract class MagentoCollection implements MagentoCollectionInterface
     protected ShipmentApiProvider    $apiProvider;
     protected UserAgent              $userAgent;
     protected CapabilitiesLookup     $capabilityLookup;
-    protected ShipmentTrackRepositoryInterface $trackRepository;
+    protected ShipmentTracks         $shipmentTracks;
+    private ReturnLabelMails         $returnLabelMails;
 
     /** @var array<int,ShipmentBuilder> one per order, built on first use */
     private array $shipmentBuilders = [];
@@ -134,7 +130,8 @@ abstract class MagentoCollection implements MagentoCollectionInterface
         $this->apiProvider    = $objectManager->get(ShipmentApiProvider::class);
         $this->userAgent      = $objectManager->get(UserAgent::class);
         $this->capabilityLookup = $objectManager->get(CapabilitiesLookup::class);
-        $this->trackRepository  = $objectManager->get(ShipmentTrackRepositoryInterface::class);
+        $this->shipmentTracks   = $objectManager->get(ShipmentTracks::class);
+        $this->returnLabelMails = $objectManager->get(ReturnLabelMails::class);
 
         $this->setSourceItemWhenInventoryApiEnabled();
     }
@@ -231,29 +228,15 @@ abstract class MagentoCollection implements MagentoCollectionInterface
      */
     protected function setNewMagentoTrack($shipment)
     {
-        $track = $this->newMagentoTrack($shipment);
-        $this->trackRepository->save($track);
+        $track = $this->shipmentTracks->createTrack($shipment);
+        $this->shipmentTracks->saveTrack($track);
         $this->forgetTracks();
 
         return $track;
     }
 
     /**
-     * Build a MyParcel track for this shipment without saving it. The caller saves it once, with its
-     * MyParcel id: a track saved without one would be exported again as a new shipment.
-     *
-     * @param Order\Shipment $shipment
-     */
-    protected function newMagentoTrack($shipment): Track
-    {
-        return ShipmentBuilder::newTrackFor($this->objectManager, $shipment);
-    }
-
-    /**
-     * Get every track of the collection's shipments, grouped by shipment id, in one query.
-     *
-     * Never read $shipment->getAllTracks(): a Shipment caches its tracks with no way to reset them,
-     * so after a track write it answers with stale tracks, and a cron pass misses the link for good.
+     * Get the MyParcel tracks of the collection's shipments, grouped by shipment id, read once per pass.
      *
      * @return array<int,Track[]>
      */
@@ -263,7 +246,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
             return $this->trackMemo;
         }
 
-        return $this->trackMemo = $this->readTracksByShipmentId();
+        return $this->trackMemo = $this->shipmentTracks->getMyParcelTracksByShipmentId($this->shipmentIds());
     }
 
     /**
@@ -277,59 +260,10 @@ abstract class MagentoCollection implements MagentoCollectionInterface
         $this->trackMemo = null;
     }
 
-    /**
-     * Get the ids of the collection's shipments that have a track of any carrier.
-     *
-     * Not tracksByShipmentId(): that holds only our tracks, and a shipment with another carrier's
-     * track must not get a MyParcel track next to it.
-     *
-     * @return array<int,true>
-     */
+    /** @return array<int,true> the ids of the collection's shipments with a track of any carrier */
     protected function shipmentIdsWithAnyTrack(): array
     {
-        $shipmentIds = $this->shipmentIds();
-
-        if (! $shipmentIds) {
-            return [];
-        }
-
-        /* @var Collection $collection */
-        $collection = $this->objectManager->create(self::PATH_ORDER_TRACK_COLLECTION);
-        $collection->addAttributeToFilter('parent_id', ['in' => $shipmentIds])
-                   ->addFieldToSelect('parent_id');
-
-        $withTrack = [];
-
-        foreach ($collection->getItems() as $track) {
-            $withTrack[(int) $track->getParentId()] = true;
-        }
-
-        return $withTrack;
-    }
-
-    /** @return array<int,Track[]> */
-    private function readTracksByShipmentId(): array
-    {
-        $shipmentIds = $this->shipmentIds();
-
-        if (! $shipmentIds) {
-            return [];
-        }
-
-        /* @var Collection $collection */
-        $collection = $this->objectManager->create(self::PATH_ORDER_TRACK_COLLECTION);
-        $collection->addAttributeToFilter('parent_id', ['in' => $shipmentIds]);
-        MyParcelTracks::scopeCollection($collection);
-        // Loaded tracks start unchanged, or updateMagentoTrack() saves every one of them.
-        $collection->setResetItemsDataChanged(true);
-
-        $grouped = [];
-
-        foreach ($collection->getItems() as $track) {
-            $grouped[(int) $track->getParentId()][] = $track;
-        }
-
-        return $grouped;
+        return $this->shipmentTracks->getShipmentIdsWithAnyTrack($this->shipmentIds());
     }
 
     /** @return int[] */
@@ -424,207 +358,15 @@ abstract class MagentoCollection implements MagentoCollectionInterface
     /**
      * Mail a return label per exported shipment to the customer, against that shipment's own account.
      *
-     * @return bool whether any account was asked and answered. False is not "nothing to do": a
-     *              failed lookup leaves its shipments out of the answer.
+     * @return bool whether any account was asked and answered
      */
     public function sendReturnLabelMails(): bool
     {
-        $idsByApiKey = $this->getMyparcelConsignmentIdsByApiKey();
-        $lookup      = $this->exportService->fetchLatestWithErrors($idsByApiKey);
-        $rows        = [];
-        $reported    = false;
-
-        foreach ($lookup['errors'] as $error) {
-            $this->messageManager->addErrorMessage($error);
-        }
-
-        foreach ($idsByApiKey as $apiKey => $shipmentIds) {
-            foreach ($shipmentIds as $shipmentId) {
-                $shipment = $lookup['shipments'][$shipmentId] ?? null;
-
-                if (null === $shipment) {
-                    // A lookup error already names its account; only a silent miss needs a message.
-                    if (! in_array((string) $apiKey, $lookup['failedApiKeys'], true)) {
-                        $reported = true;
-                        $this->messageManager->addErrorMessage($this->shipmentMessage(
-                            (int) $shipmentId,
-                            static fn (string $name) => __('MyParcel does not know shipment %1 for the API key of this store.', $name)
-                        ));
-                    }
-
-                    continue;
-                }
-
-                // The SDK throws on a carrier outside this enum, which fails the whole account.
-                if (! in_array((int) $shipment->getCarrierId(), RefTypesCarrierReturns::getAllowableEnumValues(), true)) {
-                    $reported = true;
-                    $this->messageManager->addErrorMessage($this->shipmentMessage(
-                        (int) $shipmentId,
-                        static fn (string $name) => __('The carrier of shipment %1 does not support return labels.', $name),
-                        $shipment->getBarcode()
-                    ));
-
-                    continue;
-                }
-
-                // getCarrierId(), not getCarrier(): a queried shipment is a ShipmentDefsShipment,
-                // which spells it differently from the one the export builds.
-                $rows[$apiKey][] = $this->returnRow(
-                    (int) $shipmentId,
-                    (int) $shipment->getCarrierId(),
-                    $shipment->getRecipient()
-                );
-            }
-        }
-
-        if (! $rows) {
-            if (! $lookup['errors'] && ! $reported) {
-                $this->messageManager->addErrorMessage(
-                    __('No MyParcel shipments were found to make a return label for.')
-                );
-            }
-
-            return false;
-        }
-
-        $failedAccounts = 0;
-
-        // One call per account, so that an error can name the orders of that account.
-        foreach ($rows as $apiKey => $accountRows) {
-            $answer = $this->exportService->createReturns([$apiKey => $accountRows]);
-
-            foreach ($answer['errors'] as $error) {
-                $this->messageManager->addErrorMessage($this->ordersMessage(array_column($accountRows, 'parent'), $error));
-            }
-
-            $failedAccounts += $answer['errors'] ? 1 : 0;
-            $this->recordReturns(array_replace([], ...array_values($answer['returns'])));
-        }
-
-        return $failedAccounts < count($rows);
-    }
-
-    /**
-     * Prefix a message with the increment ids of the orders behind these MyParcel shipments.
-     *
-     * @param int[] $shipmentIds
-     */
-    private function ordersMessage(array $shipmentIds, string $message): string
-    {
-        $incrementIds = array_unique(array_filter(array_map(fn (int $id) => $this->incrementIdOf($id), $shipmentIds)));
-
-        return $incrementIds ? sprintf('%s: %s', implode(', ', $incrementIds), $message) : $message;
-    }
-
-    /** The increment id of the order behind a MyParcel shipment, or null when no track names it. */
-    private function incrementIdOf(int $shipmentId): ?string
-    {
-        $track    = $this->firstTrackByMyParcelId()[$shipmentId] ?? null;
-        $shipment = $track ? $this->getShipmentsCollection()->getItemById((int) $track->getData('parent_id')) : null;
-
-        return $shipment ? (string) $shipment->getOrder()->getIncrementId() : null;
-    }
-
-    /**
-     * An error about one MyParcel shipment, prefixed with its order and naming it by barcode.
-     *
-     * The phrase comes in as a callable so its __() keeps a literal, which i18n:collect-phrases needs.
-     *
-     * @param callable(string): \Magento\Framework\Phrase $phrase  receives the barcode, or the id without one
-     * @param string|null                                $barcode the API's, when it answered; else the track's
-     */
-    private function shipmentMessage(int $shipmentId, callable $phrase, ?string $barcode = null): string
-    {
-        $track       = $this->firstTrackByMyParcelId()[$shipmentId] ?? null;
-        $trackNumber = $track ? (string) $track->getData('track_number') : '';
-        $message     = (string) $phrase(
-            $barcode ?: (TrackNumber::isRealBarcode($trackNumber) ? $trackNumber : (string) $shipmentId)
+        return $this->returnLabelMails->send(
+            $this->getMyparcelConsignmentIdsByApiKey(),
+            $this->tracksByShipmentId(),
+            $this->getShipmentsCollection()
         );
-
-        return $this->ordersMessage([$shipmentId], $message);
-    }
-
-    /**
-     * Only the first track per id: colli can share their parent's id until a query names them.
-     *
-     * @return array<int,Track> keyed by MyParcel shipment id
-     */
-    private function firstTrackByMyParcelId(): array
-    {
-        $trackOf = [];
-
-        foreach ($this->tracksByShipmentId() as $tracks) {
-            foreach ($tracks as $track) {
-                $shipmentId           = (int) $track->getData('myparcel_consignment_id');
-                $trackOf[$shipmentId] = $trackOf[$shipmentId] ?? $track;
-            }
-        }
-
-        return $trackOf;
-    }
-
-    /**
-     * Get one row for the return-shipments endpoint.
-     *
-     * The API refuses a row without email and name. They come from the parent's recipient, because
-     * the return goes back to that person. The answer echoes only reference_identifier, so it repeats
-     * the parent id.
-     *
-     * @param object|null $recipient any recipient model carrying getEmail() and getPerson(); the
-     *                               queried and the built shipment each have their own class
-     */
-    private function returnRow(int $parentShipmentId, int $carrier, $recipient): array
-    {
-        return [
-            'parent'               => $parentShipmentId,
-            'reference_identifier' => $parentShipmentId,
-            'carrier'              => $carrier,
-            'email'                => null === $recipient ? '' : (string) $recipient->getEmail(),
-            'name'                 => null === $recipient ? '' : (string) $recipient->getPerson(),
-        ];
-    }
-
-    /**
-     * Adds each return shipment id to the track of the shipment it was made for.
-     *
-     * @param array<int,int> $returns return shipment id => parent shipment id
-     */
-    private function recordReturns(array $returns): void
-    {
-        if (! $returns) {
-            return;
-        }
-
-        $trackOf = $this->firstTrackByMyParcelId();
-        $changed = [];
-
-        foreach ($returns as $returnId => $parentId) {
-            $track = $trackOf[$parentId] ?? null;
-
-            if (null === $track) {
-                Logger::warning('MyParcel: no track found for a return shipment', [
-                    'return_shipment_id' => $returnId,
-                    'parent_shipment_id' => $parentId,
-                ]);
-
-                continue;
-            }
-
-            $track->setData(
-                ReturnIds::FIELD,
-                json_encode(array_merge(ReturnIds::of($track), [$returnId]))
-            );
-            $changed[$parentId] = $track;
-        }
-
-        foreach ($changed as $track) {
-            try {
-                $this->trackRepository->save($track);
-            } catch (Throwable $e) {
-                // The mail is already sent; losing the record is the smaller problem.
-                Logger::warning('MyParcel: could not record a return shipment on its track', LogContext::of($e));
-            }
-        }
     }
 
     /**
@@ -779,7 +521,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
                 // still a transaction.
                 if ($magentoTrack->hasDataChanges()) {
                     try {
-                        $this->trackRepository->save($magentoTrack);
+                        $this->shipmentTracks->saveTrack($magentoTrack);
                     } catch (Throwable $e) {
                         // The cron selects on status without excluding a row that failed before, so
                         // one unsaveable track would take every order behind it down with it, tick
@@ -832,12 +574,12 @@ abstract class MagentoCollection implements MagentoCollectionInterface
 
             try {
                 $magentoTrack = empty($spare[$parentId])
-                    ? $this->newMagentoTrack($entry['shipment'])
+                    ? $this->shipmentTracks->createTrack($entry['shipment'])
                     : array_shift($spare[$parentId]);
 
                 $magentoTrack->setData('myparcel_consignment_id', $colloId);
                 $this->writeShipmentToTrack($magentoTrack, $collo);
-                $this->trackRepository->save($magentoTrack);
+                $this->shipmentTracks->saveTrack($magentoTrack);
                 $this->forgetTracks();
             } catch (Throwable $e) {
                 Logger::warning('MyParcel: could not save the track of one collo', LogContext::of($e));

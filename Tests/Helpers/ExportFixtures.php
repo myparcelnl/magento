@@ -306,9 +306,6 @@ function makeLabelPositions(?string $paperType = null): LabelPositions
 /**
  * The options an export ends up with for a given POST, through the real setOptionsFromParameters().
  *
- * The constructor is skipped: it builds half a dozen services, while setOptionsFromParameters()
- * reads only the request and the label positions.
- *
  * @param array<string,mixed> $params
  */
 function optionsFromParams(array $params, ?string $paperType = null): array
@@ -319,9 +316,10 @@ function optionsFromParams(array $params, ?string $paperType = null): array
             return $params[$name] ?? $default;
         });
 
-    $collection = newInstanceWithoutConstructor(MagentoOrderCollection::class);
-    setPrivateProperty($collection, 'request', $request);
-    setPrivateProperty($collection, 'labelPositions', makeLabelPositions($paperType));
+    $collection = new MagentoOrderCollection(
+        collectionObjectManager([LabelPositions::class => makeLabelPositions($paperType)]),
+        $request
+    );
 
     return $collection->setOptionsFromParameters()->getOptions();
 }

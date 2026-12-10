@@ -6,10 +6,12 @@ use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\Config\Storage\WriterInterface;
 use MyParcelNL\Magento\Service\Capabilities\Client;
 use MyParcelNL\Magento\Model\Settings\AccountSettings;
+use MyParcelNL\Magento\Service\AccountSettings\AccountLookup;
 use MyParcelNL\Magento\Service\AccountSettings\ContractDefinitions;
 use MyParcelNL\Magento\Service\AccountSettings\Importer;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Hash\Fingerprint;
+use MyParcelNL\Sdk\Model\Account\Account;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -48,16 +50,46 @@ function contractDefinitionsFor(array $rowsByPath, array $scopedValues = []): Co
  *
  * @param array<string, string> $rowsByPath
  */
-function importerFor(array $rowsByPath, ?Client $client = null, ?LoggerInterface $logger = null): Importer
-{
+function importerFor(
+    array            $rowsByPath,
+    ?Client          $client = null,
+    ?LoggerInterface $logger = null,
+    ?WriterInterface $configWriter = null
+): Importer {
+    $accountLookup = Mockery::mock(AccountLookup::class);
+    $accountLookup->shouldReceive('getAccount')->andReturn(new Account([
+        'id'               => 7,
+        'platform_id'      => 1,
+        'shops'            => [['id' => 42, 'name' => 'Test Shop']],
+        'general_settings' => [],
+    ]));
+
     return new Importer(
-        Mockery::spy(WriterInterface::class),
+        $configWriter ?? Mockery::spy(WriterInterface::class),
         new Fingerprint(),
         $logger ?? Mockery::spy(LoggerInterface::class),
         $client ?? Mockery::spy(Client::class),
-        createUserAgent(),
+        $accountLookup,
         contractDefinitionsFor($rowsByPath)
     );
+}
+
+/**
+ * Imports 'live-key' for account 7 with shop 42, and returns the row the import saved, decoded.
+ *
+ * @param array<string, string> $rowsByPath the rows stored before the import
+ */
+function importedRow(array $rowsByPath, ?Client $client = null, ?LoggerInterface $logger = null): array
+{
+    $saved  = [];
+    $writer = Mockery::mock(WriterInterface::class);
+    $writer->shouldReceive('save')->andReturnUsing(static function (string $path, string $value) use (&$saved): void {
+        $saved[$path] = $value;
+    });
+
+    importerFor($rowsByPath, $client, $logger, $writer)->importFor('live-key');
+
+    return json_decode($saved[settingsPathFor('live-key')], true);
 }
 
 /**

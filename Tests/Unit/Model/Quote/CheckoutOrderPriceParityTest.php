@@ -7,23 +7,20 @@ use Magento\Framework\ObjectManagerInterface;
 use Magento\Quote\Model\Quote;
 use Magento\Quote\Model\Quote\Address;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
-use MyParcelNL\Magento\Model\Carrier\Carrier;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
-use MyParcelNL\Magento\Model\Quote\Checkout;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
+use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\DeliveryCosts;
+use MyParcelNL\Magento\Service\DeliveryCostsMatrix;
 use MyParcelNL\Magento\Service\OrderAmount;
+use MyParcelNL\Magento\Service\ShippingMethodDetails;
 use MyParcelNL\Magento\Service\Tax;
 use MyParcelNL\Magento\Service\Weight;
 use MyParcelNL\Sdk\Services\CountryService;
 
-// End to end: the real DeliveryCosts, Checkout::getDeliveryData() and Carrier::getMethodAmount() on one matrix.
-
-afterEach(function () {
-    (new ReflectionProperty(ObjectManager::class, '_instance'))->setValue(null, null);
-});
+// End to end: the real DeliveryCosts, CheckoutCarrierSettings and ShippingMethodDetails on one matrix.
 
 /**
  * NL 6.95, free pickup, standard 1.00 from 50.
@@ -69,7 +66,7 @@ function parityDeliveryCosts(Config $config, float $orderAmount): DeliveryCosts
     $amount = Mockery::mock(OrderAmount::class);
     $amount->shouldReceive('get')->andReturn($orderAmount);
 
-    return new DeliveryCosts($weight, $config, parityTax(), $amount);
+    return new DeliveryCosts($weight, $config, parityTax(), $amount, new DeliveryCostsMatrix($config));
 }
 
 function parityQuote(): Quote
@@ -93,15 +90,9 @@ function parityObjectManager(Config $config): void
     ObjectManager::setInstance($om);
 }
 
-/** What the order charges for the chosen delivery type, through the real Carrier. */
+/** What the order charges for the chosen delivery type, through the real ShippingMethodDetails. */
 function parityOrderAmount(Config $config, float $orderAmount, string $deliveryType, string $carrier = 'postnl', array $shipmentOptions = []): float
 {
-    $quote         = parityQuote();
-    $method        = newInstanceWithoutConstructor(Carrier::class);
-    $deliveryCosts = parityDeliveryCosts($config, $orderAmount);
-    setPrivateProperty($method, 'config', $config);
-    setPrivateProperty($method, 'deliveryCosts', $deliveryCosts);
-
     $checkoutData = [
         'carrier'         => $carrier,
         'packageType'     => PackageType::PACKAGE_NAME,
@@ -114,9 +105,9 @@ function parityOrderAmount(Config $config, float $orderAmount, string $deliveryT
             'number' => '1', 'postal_code' => '1000AA', 'city' => 'Amsterdam', 'cc' => 'NL',
         ];
     }
-    setPrivateProperty($method, 'deliveryOptions', DeliveryOptions::fromCheckoutData($checkoutData));
+    $methodDetails = new ShippingMethodDetails($config, parityDeliveryCosts($config, $orderAmount));
 
-    return invokePrivateMethod($method, 'getMethodAmount', [$quote]);
+    return $methodDetails->getAmount(parityQuote(), DeliveryOptions::fromCheckoutData($checkoutData));
 }
 
 it('the checkout shows per delivery type the price the order charges', function (float $orderAmount) {
@@ -150,7 +141,7 @@ it('the checkout shows per option the fee the order charges', function () {
     $widget = checkoutCarrierSettings($config, parityTax(), parityDeliveryCosts($config, 120.0), parityQuote());
 
     foreach (array_keys(ShipmentOption::feePaths()) as $option) {
-        $priceKey   = invokePrivateMethod(newInstanceWithoutConstructor(Checkout::class), 'getPriceKeyFromOption', [$option]);
+        $priceKey   = CheckoutCarrierSettings::getPriceKeyFromOption($option);
         $orderPrice = parityOrderAmount($config, 120.0, 'standard', 'postnl', [$option => true]);
 
         expect($widget)->toHaveKey($priceKey)
