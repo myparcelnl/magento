@@ -6,6 +6,7 @@ namespace MyParcelNL\Magento\Block\Adminhtml;
 
 use Magento\Backend\Block\Template;
 use Magento\Backend\Block\Template\Context;
+use Magento\Framework\DataObject;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\ObjectManagerInterface;
 use Magento\Framework\Serialize\Serializer\Json;
@@ -189,16 +190,12 @@ class DynamicSettings extends Template
     {
         try {
             $block = $this->createFieldBlock($frontendModel, $field);
-            if ($block) {
-                $this->frontendModelBlocks[$this->frontendModelKey($frontendModel, $field)] = $block;
+            $this->frontendModelBlocks[$this->frontendModelKey($frontendModel, $field)] = $block;
 
-                return $block->toHtml();
-            }
+            return $block->toHtml();
         } catch (\Throwable $e) {
             return "<div class='message message-error'>{$this->_escaper->escapeHtml($e->getMessage())}</div>";
         }
-
-        return '';
     }
 
     /**
@@ -237,13 +234,11 @@ class DynamicSettings extends Template
     }
 
     /** Create the block of a field's frontend or note model, with the field set on it. */
-    private function createFieldBlock(string $blockClass, array $field)
+    private function createFieldBlock(string $blockClass, array $field): DataObject
     {
+        /** @var DataObject $block the layout creates an AbstractBlock, or throws */
         $block = $this->getLayout()->createBlock($blockClass);
-
-        if ($block) {
-            $block->setData('field', $field);
-        }
+        $block->setData('field', $field);
 
         return $block;
     }

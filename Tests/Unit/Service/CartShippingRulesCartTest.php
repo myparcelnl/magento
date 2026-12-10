@@ -53,20 +53,23 @@ it('does not let one cart that hides delivery options silence the next', functio
         ->and($rules->hidesDeliveryOptions([quoteItemFor(2)]))->toBeFalse();
 });
 
-it('takes the longest drop off delay in the cart', function () {
-    // The longest first, so the last one read is not the answer.
+it('takes the longest drop off delay in the cart, in either order', function (string $first, string $second) {
     $rules = createCartShippingRules([], [
-        1 => ['myparcel_dropoff_delay' => '5'],
-        2 => ['myparcel_dropoff_delay' => '2'],
+        1 => ['myparcel_dropoff_delay' => $first],
+        2 => ['myparcel_dropoff_delay' => $second],
     ]);
 
     expect($rules->getDropOffDelay([quoteItemFor(1), quoteItemFor(2)]))->toBe(5);
-});
+})->with([
+    'longest first' => ['5', '2'],
+    'longest last'  => ['2', '5'],
+]);
 
-it('answers no drop off delay rather than zero', function () {
+it('answers 0 when no product asks for a drop off delay', function () {
     $rules = createCartShippingRules([], [1 => ['myparcel_dropoff_delay' => '0']]);
 
-    expect($rules->getDropOffDelay([quoteItemFor(1)]))->toBeNull();
+    expect($rules->getDropOffDelay([quoteItemFor(1)]))->toBe(0)
+        ->and($rules->getDropOffDelay([]))->toBe(0);
 });
 
 it('excludes parcel lockers on the general setting alone', function () {

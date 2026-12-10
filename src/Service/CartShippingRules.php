@@ -53,6 +53,8 @@ class CartShippingRules
      * Check whether parcel lockers are excluded: by the general setting, a product, or a forced age
      * check. An error answers "do not exclude", so a failed read never hides pickup locations.
      *
+     * @todo INT-1568 capabilities do not give "age check excludes parcel lockers" yet; read it from there when they do.
+     *
      * @param \Magento\Quote\Model\Quote\Item[] $items
      */
     public function excludesParcelLockers(array $items, string $carrierName, ?int $storeId = null): bool
@@ -95,16 +97,15 @@ class CartShippingRules
     }
 
     /**
-     * Get the longest drop-off delay any item asks for, or null when none does.
+     * Get the longest drop-off delay any item asks for, or 0 when none does.
      *
      * @param \Magento\Quote\Model\Quote\Item[] $items
      */
-    public function getDropOffDelay(array $items): ?int
+    public function getDropOffDelay(array $items): int
     {
-        $delays  = array_map('intval', $this->attributes->getColumnForItems($items, 'dropoff_delay'));
-        $highest = $delays ? max($delays) : 0;
+        $delays = array_map('intval', $this->attributes->getColumnForItems($items, 'dropoff_delay'));
 
-        return $highest > 0 ? $highest : null;
+        return max([0, ...$delays]);
     }
 
     /** @param \Magento\Quote\Model\Quote\Item[] $items */

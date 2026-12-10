@@ -199,6 +199,8 @@ The module stores what the merchant types, up to 18 characters, and sends digits
   global, so the setting exists at default scope only. The upgrade promotes the weight type every
   store view reads; when they disagree it keeps the default and logs each row it removes. A wrong
   weight type reads every weight 1000 times too high or too low.
+- The setting `<carrier>/mailbox/pickup_mailbox` and its defaults. The upgrade deletes its stored rows
+  in every scope.
 
 **Corrected**
 
@@ -234,8 +236,9 @@ The module stores what the merchant types, up to 18 characters, and sends digits
   none. The mailbox weight has no 2000 gram default any more.
 - Every weight check reads the parcel weight (`Weight::getParcelWeightInGrams()`): the items plus
   the empty package weight of that package type, and 1000 grams for a cart without weight. The
-  checkout, the shipping price and the export thus read one weight. The mailbox and package small
-  weight settings now limit the parcel, not the items alone.
+  checkout, the shipping price, the shipment export and the Order v1 export thus read one weight,
+  rounded to whole grams. The mailbox, digital stamp and package small limits now apply to the
+  parcel, not the items alone.
 - The checkout decides a forced age check as the export does: a product's own value first, the
   carrier default only when no product has one.
 

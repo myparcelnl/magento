@@ -139,7 +139,7 @@ class DefaultOptions
 
         return ShipmentOptionsResolver::isDefaultOptionOn(
             $settings["{$option}_active"] ?? null,
-            $settings["{$option}_from_price"] ?? 0,
+            $settings["{$option}_from_price"] ?? null,
             (float) ($this->quote->getGrandTotal() ?? 0.0)
         );
     }
