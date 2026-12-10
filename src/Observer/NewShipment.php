@@ -31,8 +31,6 @@ use MyParcelNL\Magento\Service\Export\NewShipmentExport;
  */
 class NewShipment implements ObserverInterface
 {
-    const DEFAULT_LABEL_AMOUNT = 1;
-
     private ManagerInterface        $messageManager;
     private ObjectManager           $objectManager;
     private RedirectFactory         $redirectFactory;

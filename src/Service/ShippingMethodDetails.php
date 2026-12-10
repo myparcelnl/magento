@@ -9,18 +9,12 @@ use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\ShipmentOptions;
 use MyParcelNL\Magento\Model\Shipment\Carrier as ShipmentCarrier;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
+use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 
 /** The price and the title of the myparcel shipping method for the delivery options the shopper chose. */
 class ShippingMethodDetails
 {
-    private const PACKAGE_TYPE_TITLES = [
-        'package'       => 'Package',
-        'mailbox'       => 'Mailbox',
-        'digital_stamp' => 'Digital stamp',
-        'package_small' => 'Packet',
-    ];
-
     private Config        $config;
     private DeliveryCosts $deliveryCosts;
 
@@ -65,7 +59,7 @@ class ShippingMethodDetails
         $carrierHuman = ShipmentCarrier::humanFor($carrierName);
 
         $deliveryTypeTitle = DeliveryType::TITLES[$deliveryOptions->getDeliveryType()] ?? $deliveryOptions->getDeliveryType();
-        $packageTypeTitle  = self::PACKAGE_TYPE_TITLES[$deliveryOptions->getPackageType()] ?? $deliveryOptions->getPackageType();
+        $packageTypeTitle  = PackageType::TITLES[$deliveryOptions->getPackageType()] ?? $deliveryOptions->getPackageType();
 
         $parts = [$carrierHuman . ' ' . __($deliveryTypeTitle), (string) __($packageTypeTitle)];
 

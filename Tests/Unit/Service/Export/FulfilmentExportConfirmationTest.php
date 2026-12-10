@@ -7,6 +7,7 @@ use Magento\Sales\Model\ResourceModel\Order as OrderResource;
 use Magento\Sales\Model\ResourceModel\Order\Status\History\CollectionFactory as OrderStatusHistoryCollectionFactory;
 use MyParcelNL\Magento\Service\Export\FulfilmentExport;
 use MyParcelNL\Magento\Service\Export\FulfilmentOrderBuilder;
+use MyParcelNL\Magento\Service\Export\ExportErrorRecorder;
 use MyParcelNL\Magento\Service\UserAgent;
 use MyParcelNL\Sdk\Collection\Fulfilment\OrderCollection;
 use MyParcelNL\Sdk\Helper\MyParcelCurl;
@@ -39,8 +40,8 @@ function ppsBuiltOrder(string $incrementId): FulfilmentOrder
 }
 
 /**
- * A FulfilmentExport and one Magento order per increment id, whose order saves go to $save and whose
- * messages land in $did->errors.
+ * A FulfilmentExport and one Magento order per increment id, whose order saves go to $save, whose
+ * messages land in $did->errors and whose export errors land in $did->rows.
  *
  * @param string[] $incrementIds
  *
@@ -53,6 +54,13 @@ function ppsExport(array $incrementIds, object $did, callable $save): array
 
     $userAgent = Mockery::mock(UserAgent::class);
     $userAgent->shouldReceive('map')->andReturn([]);
+
+    $errorRecorder = Mockery::mock(ExportErrorRecorder::class);
+    $errorRecorder->shouldReceive('write')->andReturnUsing(
+        static function (Order $order, ?string $error) use ($did): void {
+            $did->rows[$order->getIncrementId()] = $error;
+        }
+    );
 
     $magentoOrders = [];
 
@@ -68,7 +76,8 @@ function ppsExport(array $incrementIds, object $did, callable $save): array
         $userAgent,
         errorRecordingMessageManager($did),
         $orderResource,
-        Mockery::mock(OrderStatusHistoryCollectionFactory::class)
+        Mockery::mock(OrderStatusHistoryCollectionFactory::class),
+        $errorRecorder
     );
 
     return [$export, $magentoOrders];
@@ -80,11 +89,11 @@ function ppsExport(array $incrementIds, object $did, callable $save): array
  * @param array<string,FulfilmentOrder> $builtByIncrementId what the builder returns per order
  * @param array{response?: string, code?: int, timeout?: string} $answer
  *
- * @return array{errors: string[], exported: string[], sent: string[]}
+ * @return array{errors: string[], exported: string[], sent: string[], rows: array<string,string|null>}
  */
 function ppsChunkRun(array $builtByIncrementId, array $answer): array
 {
-    $did = new class { public array $errors = []; public array $exported = []; public array $sent = []; };
+    $did = new class { public array $errors = []; public array $exported = []; public array $sent = []; public array $rows = []; };
 
     MyParcelRequest::setCurlFactory(static function () use ($answer, $did): MyParcelCurl {
         $curl = Mockery::mock(MyParcelCurl::class);
@@ -121,7 +130,7 @@ function ppsChunkRun(array $builtByIncrementId, array $answer): array
 
     $export->exportChunk($builder, $magentoOrders, []);
 
-    return ['errors' => $did->errors, 'exported' => $did->exported, 'sent' => $did->sent];
+    return ['errors' => $did->errors, 'exported' => $did->exported, 'sent' => $did->sent, 'rows' => $did->rows];
 }
 
 it('tells the admin that a chunk MyParcel did not answer may have been created', function () {
@@ -133,6 +142,7 @@ it('tells the admin that a chunk MyParcel did not answer may have been created',
     expect($run['exported'])->toBe([])
         ->and($run['errors'])->toHaveCount(1)
         ->and($run['errors'][0])->toContain('MyParcel did not confirm these orders, so it is unknown whether it created them: 100000001, 100000002.')
+        ->and($run['rows'])->toBe(['100000001' => $run['errors'][0], '100000002' => $run['errors'][0]])
         ->and($run['errors'][0])->toContain('Operation timed out');
 });
 
@@ -145,7 +155,8 @@ it('does not mark an order exported when the answer leaves it out', function () 
 
     expect($run['exported'])->toBe([])
         ->and($run['errors'])->toHaveCount(1)
-        ->and($run['errors'][0])->toContain('MyParcel did not confirm these orders, so it is unknown whether it created them: 100000001, 100000002.');
+        ->and($run['errors'][0])->toContain('MyParcel did not confirm these orders, so it is unknown whether it created them: 100000001, 100000002.')
+        ->and($run['rows'])->toBe(['100000001' => $run['errors'][0], '100000002' => $run['errors'][0]]);
 });
 
 it('marks the other orders exported and names the one whose save failed', function () {
@@ -153,7 +164,7 @@ it('marks the other orders exported and names the one whose save failed', functi
     $logger->shouldReceive('warning')->once()
         ->with('MyParcel export: order 100000001 created but not marked exported', Mockery::any());
 
-    $did = new class { public array $errors = []; public array $exported = []; };
+    $did = new class { public array $errors = []; public array $exported = []; public array $rows = []; };
 
     [$export, $magentoOrders] = ppsExport(
         ['100000001', '100000002'],
