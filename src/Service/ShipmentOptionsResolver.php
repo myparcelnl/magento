@@ -230,13 +230,13 @@ class ShipmentOptionsResolver
      * Check whether a carrier's default option is on for an order of this amount. The export and the
      * checkout both ask this.
      *
-     * @param array<string,?string> $defaultOptions the carrier's `default_options` group as stored;
-     *                                              an empty `<option>_from_price` is 0
+     * @param array<string,mixed> $defaultOptions the carrier's `default_options` group as stored;
+     *                                            an empty `<option>_from_price` is 0
      */
     public static function isDefaultOptionOn(array $defaultOptions, string $option, float $orderAmount): bool
     {
-        // Compare with '1': large_format_active can store 'price', which casts to true.
-        return '1' === ($defaultOptions["{$option}_active"] ?? null)
+        // Compare with '1' as a string: config.php can store int 1, large_format_active can store 'price'.
+        return '1' === (string) ($defaultOptions["{$option}_active"] ?? '')
             && (float) ($defaultOptions["{$option}_from_price"] ?? 0) <= $orderAmount;
     }
 

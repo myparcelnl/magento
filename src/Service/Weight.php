@@ -89,7 +89,8 @@ class Weight
 
     /**
      * Get the parcel weight for this package type, the one weight every check and both exports read:
-     * the items in grams plus the empty package.
+     * the items in grams plus the empty package. The shipment export sends a digital stamp's preset
+     * weight instead, when one is set.
      *
      * @param float $weight the items, in the weight type; no weight gives self::DEFAULT_WEIGHT
      */
