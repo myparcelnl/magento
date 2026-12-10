@@ -134,7 +134,7 @@ function widgetCollaborators(): array
 {
     $store = Mockery::mock(StoreInterface::class);
     $store->shouldReceive('getCurrentCurrency->getCode')->andReturn('EUR');
-    $store->shouldReceive('getBaseUrl')->andReturn('https://shop.test/');
+    $store->shouldReceive('getUrl')->andReturn('https://shop.test/');
     $storeManager = Mockery::mock(StoreManagerInterface::class);
     $storeManager->shouldReceive('getStore')->andReturn($store);
 
@@ -207,6 +207,32 @@ it('never offers Monday delivery, also when a stored row switches it on', functi
 
     expect($settings['allowMondayDelivery'])->toBeFalse()
         ->and($settings)->not->toHaveKey('priceMondayDelivery');
+});
+
+it('sends the widget a capabilities proxy URL that names the store, so the proxy uses its api key', function () {
+    $store = Mockery::mock(StoreInterface::class);
+    $store->shouldReceive('getCurrentCurrency->getCode')->andReturn('EUR');
+    $store->shouldReceive('getUrl')
+        ->with('', [
+            '_direct'       => 'myparcel/proxy/core/shipments/capabilities',
+            '_scope_to_url' => true,
+            '_nosid'        => true,
+        ])
+        ->andReturn('https://shop.test/myparcel/proxy/core/shipments/capabilities?___store=ITA');
+    $storeManager = Mockery::mock(StoreManagerInterface::class);
+    $storeManager->shouldReceive('getStore')->andReturn($store);
+
+    $checkoutSetup = createCheckoutWith(
+        ['' => CapabilitySet::permissive()],
+        'NL',
+        [],
+        ['storeManager' => $storeManager] + widgetCollaborators()
+    );
+    $checkoutSetup['cartRules']->shouldReceive('getDropOffDelay')->andReturn(null)->byDefault();
+    $checkoutSetup['cartRules']->shouldReceive('excludesParcelLockers')->andReturn(false)->byDefault();
+
+    expect(widgetConfigOf($checkoutSetup['checkout'])['proxyCapabilities'])
+        ->toBe('https://shop.test/myparcel/proxy/core/shipments/capabilities?___store=ITA');
 });
 
 it('leaves the decision to configuration when capabilities could not be reached', function () {
