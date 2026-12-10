@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MyParcelNL\Magento\Service;
 
 use Magento\Framework\App\Config\ScopeConfigInterface;
-use Magento\Quote\Model\Quote;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Source\WeightType;
 
@@ -23,11 +22,13 @@ class Weight
     /** Convert a weight in the weight type to grams; no weight gives self::DEFAULT_WEIGHT. */
     public function convertToGrams(?float $weight): int
     {
-        if ($this->isKiloWeightType()) {
-            return (int) ($weight * 1000) ?: self::DEFAULT_WEIGHT;
-        }
+        return $this->convertToGramsOrZero((float) $weight) ?: self::DEFAULT_WEIGHT;
+    }
 
-        return (int) $weight ?: self::DEFAULT_WEIGHT;
+    /** Convert a weight in the weight type to whole grams, rounded; no weight gives 0. */
+    public function convertToGramsOrZero(float $weight): int
+    {
+        return (int) round($this->isKiloWeightType() ? $weight * 1000 : $weight);
     }
 
     /** Convert grams to the configured weight type (grams or kilos). */
@@ -37,7 +38,7 @@ class Weight
     }
 
     /** Check whether the merchant weighs products in kilos; the setting exists at default scope only. */
-    public function isKiloWeightType(): bool
+    private function isKiloWeightType(): bool
     {
         return WeightType::KILO === $this->config->getScopedConfig(
             Config::XML_PATH_WEIGHT_TYPE,
@@ -87,7 +88,7 @@ class Weight
     }
 
     /**
-     * Get the parcel weight for this package type, the one weight every check and the export read:
+     * Get the parcel weight for this package type, the one weight every check and both exports read:
      * the items in grams plus the empty package.
      *
      * @param float $weight the items, in the weight type; no weight gives self::DEFAULT_WEIGHT
@@ -97,9 +98,13 @@ class Weight
         return $this->convertToGrams($weight) + $this->getEmptyPackageWeightInGrams($packageType);
     }
 
-    /** Get the parcel weight of the quote's items for this package type; see getParcelWeightInGrams(). */
-    public function getQuoteWeightInGrams(Quote $quote, int $packageType): int
+    /**
+     * Get the parcel weight of these cart items for this package type; see getParcelWeightInGrams().
+     *
+     * @param \Magento\Quote\Model\Quote\Item[] $items
+     */
+    public function getItemsParcelWeightInGrams(array $items, int $packageType): int
     {
-        return $this->getParcelWeightInGrams($this->getItemsWeight($quote->getAllItems()), $packageType);
+        return $this->getParcelWeightInGrams($this->getItemsWeight($items), $packageType);
     }
 }

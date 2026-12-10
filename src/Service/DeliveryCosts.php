@@ -97,7 +97,7 @@ class DeliveryCosts
         $carrierName = $carrierName ?? $defaultOptions->getCarrierName();
         $packageType = PackageType::NAMES_IDS_MAP[$packageTypeName] ?? $defaultOptions->getPackageType();
         $countryCode = $countryCode ?? $quote->getShippingAddress()->getCountryId() ?? CountryCodes::CC_NL;
-        $weight      = $this->weight->getQuoteWeightInGrams($quote, $packageType);
+        $weight      = $this->weight->getItemsParcelWeightInGrams($quote->getAllItems(), $packageType);
 
         return $this->calculate(
             [

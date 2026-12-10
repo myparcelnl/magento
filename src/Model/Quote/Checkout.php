@@ -147,7 +147,7 @@ class Checkout
             'proxyCapabilities'                 => $this->storeManager->getStore()->getBaseUrl() . 'myparcel/proxy/core/shipments/capabilities',
             'showDeliveryDate'                  => $deliveryDaysWindow > 0,
             'deliveryDaysWindow'                => $deliveryDaysWindow,
-            'dropOffDelay'                      => $this->getDropOffDelay(Config::XML_PATH_GENERAL, 'date_settings/dropoff_delay'),
+            'dropOffDelay'                      => $this->getDropOffDelay(),
             'pickupLocationsDefaultView'        => $this->config->getConfigValue(Config::XML_PATH_GENERAL . 'shipping_methods/pickup_locations_view'),
             'allowPickupLocationsViewSelection' => $this->config->getBoolConfig(Config::XML_PATH_GENERAL, 'shipping_methods/pickup_locations_view_change_allowed'),
             'showPriceSurcharge'                => $this->config->getConfigValue(Config::XML_PATH_GENERAL . 'shipping_methods/delivery_options_prices') === PriceDeliveryOptionsView::SURCHARGE,
@@ -231,7 +231,8 @@ class Checkout
             $addBasePrice        = ($showTotalPrice) ? $basePrice : 0;
             // only PostNL has the Monday settings, and capabilities do not report Monday delivery
             $mondayFee           = $this->tax->shippingPrice($this->config->getFloatConfig($carrierPath, 'delivery/monday_fee'), $quote) + $addBasePrice;
-            $isAgeCheckActive    = $canHaveAgeCheck && $this->isAgeCheckActive($carrierName);
+            $forcedOptions       = $this->cartRules->getForcedOptions($items, $carrierName, $this->storeId);
+            $isAgeCheckActive    = $canHaveAgeCheck && in_array(ShipmentOption::AGE_CHECK, $forcedOptions, true);
 
             $optionPrices = [];
             foreach (ShipmentOption::feePaths() as $option => $feePath) {
@@ -258,12 +259,7 @@ class Checkout
             $allowEveningDelivery  = ! $isAgeCheckActive && $canHaveDeliveryType[DeliveryType::EVENING_NAME] && $this->config->getBoolConfig($carrierPath, 'evening/active');
             $allowExpressDelivery  = $canHaveExpress && $this->config->getBoolConfig($carrierPath, 'express/active');
             // one package type serves the whole checkout, so check that this carrier can carry the forced options on it
-            $canCarryForced        = $this->canCarry(
-                $capabilities,
-                $carrierName,
-                $packageType,
-                $this->cartRules->getForcedOptions($items, $carrierName, $this->storeId)
-            );
+            $canCarryForced        = $this->canCarry($capabilities, $carrierName, $packageType, $forcedOptions);
             $allowDeliveryOptions  = $canCarryForced
                                      && ! $hidesForProduct
                                      && ($allowPickup || $allowStandardDelivery || $allowMorningDelivery || $allowEveningDelivery);
@@ -544,13 +540,6 @@ class Checkout
         return true;
     }
 
-    public function isAgeCheckActive(string $carrierName): bool
-    {
-        $products = $this->quote->getAllItems();
-
-        return $this->cartRules->forcesAgeCheck($products, $carrierName, $this->storeId);
-    }
-
     private function isExcludeParcelLockersActive(string $carrierName): bool
     {
         $products = $this->quote->getAllItems();
@@ -558,17 +547,11 @@ class Checkout
         return $this->cartRules->excludesParcelLockers($products, $carrierName, $this->storeId);
     }
 
-    /**
-     * @param string $carrierPath
-     * @param string $key
-     *
-     * @return int
-     */
-    public function getDropOffDelay(string $carrierPath, string $key): int
+    private function getDropOffDelay(): int
     {
         $products     = $this->quote->getAllItems();
-        $productDelay = (int) $this->cartRules->getDropOffDelay($products);
-        $configDelay  = $this->config->getIntegerConfig($carrierPath, $key);
+        $productDelay = $this->cartRules->getDropOffDelay($products);
+        $configDelay  = $this->config->getIntegerConfig(Config::XML_PATH_GENERAL, 'date_settings/dropoff_delay');
 
         return max($productDelay, $configDelay);
     }

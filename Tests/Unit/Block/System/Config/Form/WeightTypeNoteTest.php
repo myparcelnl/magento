@@ -86,11 +86,11 @@ function dynamicSettingsCreating(callable $createBlock): DynamicSettings
 it('renders the note of the note model, and hands it the field', function () {
     $field = ['id' => 'weight_indication', 'note_model' => WeightTypeNote::class];
 
-    $note = Mockery::mock(NoteProviderInterface::class);
+    $note = Mockery::mock(Magento\Framework\DataObject::class . ', ' . NoteProviderInterface::class);
     $note->shouldReceive('setData')->once()->with('field', $field);
     $note->shouldReceive('getNote')->andReturn('the computed note');
 
-    $settings = dynamicSettingsCreating(static fn(string $class) => WeightTypeNote::class === $class ? $note : null);
+    $settings = dynamicSettingsCreating(static fn(string $class) => WeightTypeNote::class === $class ? $note : new Magento\Framework\DataObject());
 
     expect($settings->getNoteFor($field))->toBe('the computed note');
 });

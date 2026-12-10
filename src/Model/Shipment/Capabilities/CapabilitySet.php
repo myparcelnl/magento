@@ -194,12 +194,8 @@ class CapabilitySet
         $max = null;
 
         foreach ($this->matching($carrier, $packageType) as $result) {
-            $collo    = $result->getCollo();
-            $colloMax = null === $collo ? null : $collo->getMax();
-
-            if (null !== $colloMax) {
-                $max = null === $max ? $colloMax : max($max, $colloMax);
-            }
+            $collo = $result->getCollo();
+            $max   = self::pickHigher($max, null === $collo ? null : $collo->getMax());
         }
 
         return $max;
@@ -225,19 +221,23 @@ class CapabilitySet
                 continue;
             }
 
-            $resultMin = self::convertValueToGrams($weight->getMin());
-            $resultMax = self::convertValueToGrams($weight->getMax());
-
-            if (null !== $resultMin) {
-                $min = null === $min ? $resultMin : min($min, $resultMin);
-            }
-
-            if (null !== $resultMax) {
-                $max = null === $max ? $resultMax : max($max, $resultMax);
-            }
+            $min = self::pickLower($min, self::convertValueToGrams($weight->getMin()));
+            $max = self::pickHigher($max, self::convertValueToGrams($weight->getMax()));
         }
 
         return new WeightRange($min, $max);
+    }
+
+    /** Pick the higher of two bounds; a null bound was not reported and loses. */
+    private static function pickHigher(?int $bound, ?int $other): ?int
+    {
+        return null === $bound || null === $other ? $bound ?? $other : max($bound, $other);
+    }
+
+    /** Pick the lower of two bounds; a null bound was not reported and loses. */
+    private static function pickLower(?int $bound, ?int $other): ?int
+    {
+        return null === $bound || null === $other ? $bound ?? $other : min($bound, $other);
     }
 
     /**

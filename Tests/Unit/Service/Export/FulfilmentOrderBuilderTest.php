@@ -131,3 +131,21 @@ it('weighs the rows a label ships, as the customs declaration does', function ()
 
     expect($order->getWeight())->toBe(200);
 });
+
+it('adds the empty package weight to the order weight, as the shipment export does', function () {
+    $builder = createFulfilmentOrderBuilder(
+        'test-api-key',
+        null,
+        ['print/weight_indication' => 'gram', 'empty_package_weight/package' => '50', 'empty_package_weight/mailbox' => '20']
+    );
+
+    $order = $builder->build(
+        createFulfilmentMagentoOrder(
+            ['carrier' => CarrierPostNL::NAME, 'deliveryType' => 'standard', 'packageType' => 'mailbox'],
+            ['getItems' => [createOrderItem(['item_id' => 1, 'weight' => 200.0])]]
+        ),
+        []
+    );
+
+    expect($order->getWeight())->toBe(220);
+});

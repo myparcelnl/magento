@@ -36,7 +36,7 @@ it('reads the age check from price of the store it is asked about', function () 
         1 => [CART_RULES_AGE_CHECK_PATH => '1', CART_RULES_AGE_CHECK_FROM_PRICE_PATH => '50'],
         2 => [CART_RULES_AGE_CHECK_PATH => '1', CART_RULES_AGE_CHECK_FROM_PRICE_PATH => '0'],
     ]);
-    $cart  = [quoteItemFor()->setData('quote', new DataObject(['grand_total' => 40.0]))];
+    $cart  = [quoteItemFor()->setData('quote', new DataObject(['grand_total' => '40.0000']))];
 
     expect($rules->forcesAgeCheck($cart, Carrier::POSTNL, 2))->toBeTrue()
         ->and($rules->forcesAgeCheck($cart, Carrier::POSTNL, 1))->toBeFalse();

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
 use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
+use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
 use MyParcelNL\Magento\Model\Source\WeightType;
 use MyParcelNL\Magento\Service\AccountSettings\PostnlMailboxInternational;
 use MyParcelNL\Magento\Service\Config;
@@ -184,7 +185,7 @@ function packageTypeCases(): array
             'expected' => PackageType::PACKAGE_NAME,
         ]),
 
-        'a kilo unit reads the configured mailbox weight as kilos' => $case([
+        'a kilo weight type reads the configured mailbox weight as kilos' => $case([
             'items'      => [$item(1.0, 1.2, ['fit_in_mailbox' => '1'])],
             'groups'     => ['mailbox' => ['active' => '1', 'weight' => '1.5']],
             'weightType' => WeightType::KILO,
@@ -192,7 +193,7 @@ function packageTypeCases(): array
             'expected'   => PackageType::MAILBOX_NAME,
         ]),
 
-        'a kilo unit reads a decimal comma in the configured weight' => $case([
+        'a kilo weight type reads a decimal comma in the configured weight' => $case([
             'items'      => [$item(1.0, 1.2, ['fit_in_mailbox' => '1'])],
             'groups'     => ['mailbox' => ['active' => '1', 'weight' => '1,5']],
             'weightType' => WeightType::KILO,
@@ -200,7 +201,7 @@ function packageTypeCases(): array
             'expected'   => PackageType::MAILBOX_NAME,
         ]),
 
-        'a kilo unit refuses a cart above the configured kilos' => $case([
+        'a kilo weight type refuses a cart above the configured kilos' => $case([
             'items'      => [$item(1.0, 2.5, ['fit_in_mailbox' => '1'])],
             'groups'     => ['mailbox' => ['active' => '1', 'weight' => '2']],
             'weightType' => WeightType::KILO,
@@ -208,7 +209,7 @@ function packageTypeCases(): array
             'expected'   => PackageType::PACKAGE_NAME,
         ]),
 
-        'a kilo unit with no configured weight reads the capability maximum in kilos' => $case([
+        'a kilo weight type with no configured weight reads the capability maximum in kilos' => $case([
             'items'      => [$item(1.0, 1.9, ['fit_in_mailbox' => '1'])],
             'groups'     => ['mailbox' => ['active' => '1', 'weight' => '']],
             'weightType' => WeightType::KILO,
@@ -216,7 +217,7 @@ function packageTypeCases(): array
             'expected'   => PackageType::MAILBOX_NAME,
         ]),
 
-        'a kilo unit with no configured weight refuses a cart above the capability maximum' => $case([
+        'a kilo weight type with no configured weight refuses a cart above the capability maximum' => $case([
             'items'      => [$item(1.0, 2.1, ['fit_in_mailbox' => '1'])],
             'groups'     => ['mailbox' => ['active' => '1', 'weight' => '']],
             'weightType' => WeightType::KILO,
@@ -224,14 +225,14 @@ function packageTypeCases(): array
             'expected'   => PackageType::PACKAGE_NAME,
         ]),
 
-        'a gram unit with no configured weight falls back to the capability maximum' => $case([
+        'a gram weight type with no configured weight falls back to the capability maximum' => $case([
             'items'    => [$item(1.0, 1500.0, ['fit_in_mailbox' => '1'])],
             'groups'   => ['mailbox' => ['active' => '1', 'weight' => '']],
             'allowed'  => $mailboxOnly,
             'expected' => PackageType::MAILBOX_NAME,
         ]),
 
-        'a gram unit with no configured weight refuses a cart above the capability maximum' => $case([
+        'a gram weight type with no configured weight refuses a cart above the capability maximum' => $case([
             'items'    => [$item(1.0, 2001.0, ['fit_in_mailbox' => '1'])],
             'groups'   => ['mailbox' => ['active' => '1', 'weight' => '']],
             'allowed'  => $mailboxOnly,
@@ -323,7 +324,7 @@ function packageTypeCases(): array
             'expected'   => PackageType::PACKAGE_NAME,
         ]),
 
-        'a kilo unit reads the capability minimum in kilos' => $case([
+        'a kilo weight type reads the capability minimum in kilos' => $case([
             'items'      => [$item(1.0, 0.05, ['fit_in_mailbox' => '1'])],
             'groups'     => ['mailbox' => ['active' => '1', 'weight' => '']],
             'weightType' => WeightType::KILO,
@@ -332,7 +333,7 @@ function packageTypeCases(): array
             'expected'   => PackageType::PACKAGE_NAME,
         ]),
 
-        'a kilo unit accepts a cart above the capability minimum in kilos' => $case([
+        'a kilo weight type accepts a cart above the capability minimum in kilos' => $case([
             'items'      => [$item(1.0, 0.15, ['fit_in_mailbox' => '1'])],
             'groups'     => ['mailbox' => ['active' => '1', 'weight' => '']],
             'weightType' => WeightType::KILO,
@@ -491,13 +492,13 @@ function packageTypeCases(): array
             'expected' => PackageType::PACKAGE_NAME,
         ]),
 
-        'a kilo unit reads the digital stamp maximum in kilos' => $case([
+        'a kilo weight type reads the digital stamp maximum in kilos' => $case([
             'items'      => [$item(1.0, 2.0, ['digital_stamp' => '1', 'fit_in_mailbox' => '-1'])],
             'weightType' => WeightType::KILO,
             'expected'   => PackageType::DIGITAL_STAMP_NAME,
         ]),
 
-        'a kilo unit refuses a digital stamp cart above the maximum in kilos' => $case([
+        'a kilo weight type refuses a digital stamp cart above the maximum in kilos' => $case([
             'items'      => [$item(1.0, 2.1, ['digital_stamp' => '1', 'fit_in_mailbox' => '-1'])],
             'weightType' => WeightType::KILO,
             'expected'   => PackageType::PACKAGE_NAME,
@@ -542,17 +543,20 @@ function packageTypeDataset(): array
 }
 
 /**
- * A case's allowed package types, as PackageTypeResolver::getCandidates() takes them.
+ * A case's allowed package types, as PackageTypeResolver::getCandidates() takes them. A case keys
+ * its package types by name.
  *
  * @return array<string, bool>
  */
 function packageTypeAllowed(array $case): array
 {
-    return [
-        PackageType::DIGITAL_STAMP_NAME => $case['allowed']['digital_stamp'],
-        PackageType::MAILBOX_NAME       => $case['allowed']['mailbox'],
-        PackageType::PACKAGE_SMALL_NAME => $case['allowed']['package_small'],
-    ];
+    $allowed = [];
+
+    foreach (PackageTypeCandidates::ALL as $packageType) {
+        $allowed[$packageType] = $case['allowed'][$packageType];
+    }
+
+    return $allowed;
 }
 
 /**
@@ -564,8 +568,8 @@ function packageTypeWeightRanges(array $case): array
 {
     $ranges = [];
 
-    foreach (['digital_stamp' => PackageType::DIGITAL_STAMP_NAME, 'mailbox' => PackageType::MAILBOX_NAME, 'package_small' => PackageType::PACKAGE_SMALL_NAME] as $key => $packageType) {
-        $ranges[$packageType] = new WeightRange($case['minWeights'][$key], $case['maxWeights'][$key]);
+    foreach (PackageTypeCandidates::ALL as $packageType) {
+        $ranges[$packageType] = new WeightRange($case['minWeights'][$packageType], $case['maxWeights'][$packageType]);
     }
 
     return $ranges;

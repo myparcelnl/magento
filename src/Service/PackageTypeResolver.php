@@ -64,8 +64,8 @@ class PackageTypeResolver
     }
 
     /**
-     * Get the package type the cart ships as. Pass candidates from getCandidates(): this method does
-     * not read the digital stamp and package small toggles again.
+     * Get the package type the cart ships as. Pass candidates from getCandidates(): this method reads
+     * no package type toggle and trusts the candidates for all of them.
      *
      * @param \Magento\Quote\Model\Quote\Item[] $items
      * @param array<string,WeightRange>         $weightRanges package type name => capability range;
@@ -121,7 +121,7 @@ class PackageTypeResolver
             }
 
             // Without a maximum the weight takes no share of the mailbox.
-            if (0 === $mailboxQty && 0.0 !== $itemWeight && is_finite($mailboxRoom)) {
+            if (0 === $mailboxQty && $itemWeight > 0.0 && is_finite($mailboxRoom)) {
                 $mailboxQty = (int) ($mailboxRoom / $itemWeight);
             }
 
@@ -136,8 +136,8 @@ class PackageTypeResolver
             && CountryCodes::CC_NL === $country
             && $this->isWithinBounds(
                 $this->weight->getParcelWeightInGrams($weight, PackageType::DIGITAL_STAMP),
-                $digitalStampRange->getMaxGrams(),
-                $digitalStampRange
+                $digitalStampRange->getMinGrams(),
+                $digitalStampRange->getMaxGrams()
             )
         ) {
             return PackageType::DIGITAL_STAMP_NAME;
@@ -147,8 +147,8 @@ class PackageTypeResolver
             && $candidates->has(PackageType::MAILBOX_NAME)
             && $this->isWithinBounds(
                 $this->weight->getParcelWeightInGrams($weight, PackageType::MAILBOX),
-                $mailboxMaxGrams,
-                $mailboxRange
+                $mailboxRange->getMinGrams(),
+                $mailboxMaxGrams
             )
             && $percentage <= 100
         ) {
@@ -158,8 +158,8 @@ class PackageTypeResolver
         if ($candidates->has(PackageType::PACKAGE_SMALL_NAME)
             && $this->isWithinBounds(
                 $this->weight->getParcelWeightInGrams($weight, PackageType::PACKAGE_SMALL),
-                $this->getMaxGrams("{$carrierPath}package_small", $packageSmallRange->getMaxGrams(), $storeId),
-                $packageSmallRange
+                $packageSmallRange->getMinGrams(),
+                $this->getMaxGrams("{$carrierPath}package_small", $packageSmallRange->getMaxGrams(), $storeId)
             )
         ) {
             return PackageType::PACKAGE_SMALL_NAME;
@@ -180,21 +180,20 @@ class PackageTypeResolver
 
         return $this->areAllOn($carrierPath, ['mailbox/active'], $storeId)
             && $this->isWithinBounds(
-                $this->weight->getParcelWeightInGrams($this->weight->getItemsWeight($items), PackageType::MAILBOX),
-                $this->getMaxGrams("{$carrierPath}mailbox", $range->getMaxGrams(), $storeId),
-                $range
+                $this->weight->getItemsParcelWeightInGrams($items, PackageType::MAILBOX),
+                $range->getMinGrams(),
+                $this->getMaxGrams("{$carrierPath}mailbox", $range->getMaxGrams(), $storeId)
             );
     }
 
     /**
      * Check a shipment weight from Weight::getParcelWeightInGrams(), the one weight every check reads.
      *
+     * @param ?int $minGrams null sets no minimum
      * @param ?int $maxGrams null sets no maximum
      */
-    private function isWithinBounds(int $grams, ?int $maxGrams, WeightRange $range): bool
+    private function isWithinBounds(int $grams, ?int $minGrams, ?int $maxGrams): bool
     {
-        $minGrams = $range->getMinGrams();
-
         return (null === $maxGrams || $grams <= $maxGrams) && (null === $minGrams || $grams >= $minGrams);
     }
 
@@ -216,9 +215,9 @@ class PackageTypeResolver
      */
     private function getMaxGrams(string $groupPath, ?int $capabilityMaxGrams, ?int $storeId): ?int
     {
-        $settings   = (array) $this->config->getConfigValue($groupPath, $storeId);
-        $configured = abs((float) str_replace(',', '.', (string) ($settings['weight'] ?? '')));
-        $grams      = $this->weight->isKiloWeightType() ? (int) round($configured * 1000) : (int) $configured;
+        $setting    = (string) $this->config->getConfigValue("{$groupPath}/weight", $storeId);
+        $configured = abs((float) str_replace(',', '.', $setting));
+        $grams      = $this->weight->convertToGramsOrZero($configured);
 
         if ($grams <= 0) {
             return $capabilityMaxGrams;

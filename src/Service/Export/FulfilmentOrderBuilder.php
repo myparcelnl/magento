@@ -79,7 +79,7 @@ class FulfilmentOrderBuilder
             ->setOrderDate($this->localCreatedAtDate($magentoOrder))
             ->setExternalIdentifier((string) $magentoOrder->getIncrementId())
             ->setOrderLines($this->orderLines($magentoOrder))
-            ->setWeight($this->totalWeightInGrams($magentoOrder));
+            ->setWeight($this->totalWeightInGrams($magentoOrder, $shipmentOptions->packageType()));
 
         if ($deliveryOptions->isPickup()) {
             $order->setPickupLocation($this->pickupLocation($deliveryOptions));
@@ -136,8 +136,7 @@ class FulfilmentOrderBuilder
                 'sku'                 => $item->getSku(),
                 'height'              => $size('getHeight'),
                 'length'              => $size('getLength'),
-                // Not convertToGrams() alone: it gives a weightless row the default weight.
-                'weight'              => $weight > 0.0 ? $this->weight->convertToGrams($weight) : 0,
+                'weight'              => max(0, $this->weight->convertToGramsOrZero($weight)),
                 'width'               => $size('getWidth'),
                 'description'         => $item->getDescription(),
             ],
@@ -238,8 +237,8 @@ class FulfilmentOrderBuilder
         return $datetime->format('Y-m-d H:i:s');
     }
 
-    /** @return int weight in grams, of the same rows the customs declaration counts */
-    private function totalWeightInGrams(Order $magentoOrder): int
+    /** Get the parcel weight in grams, of the same rows the customs declaration counts. */
+    private function totalWeightInGrams(Order $magentoOrder, int $packageType): int
     {
         $totalWeight = 0.0;
 
@@ -252,6 +251,6 @@ class FulfilmentOrderBuilder
             $totalWeight += (float) $item->getWeight() * (float) $item->getQtyOrdered();
         }
 
-        return $this->weight->convertToGrams($totalWeight);
+        return $this->weight->getParcelWeightInGrams($totalWeight, $packageType);
     }
 }

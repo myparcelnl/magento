@@ -29,7 +29,8 @@ it('asks once for two stores that share one api key', function () {
 });
 
 it('never asks capabilities without a country', function () {
-    $capabilitiesSetup = makeCapabilitiesProvider();
+    // A queued answer, so a request would succeed and show in the history instead of failing open.
+    $capabilitiesSetup = makeCapabilitiesProvider([new GuzzleHttp\Psr7\Response(200, [], capabilitiesBody([capabilityResult()]))]);
     $lookup            = capabilitiesLookupOver($capabilitiesSetup['provider']);
 
     expect($lookup->forRequest(1, '')->isPermissive())->toBeTrue()
