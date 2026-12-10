@@ -5,9 +5,9 @@ declare(strict_types=1);
 use MyParcelNL\Magento\Service\ShipmentOptionsResolver;
 
 it('reads only a stored 1 as on', function ($active, bool $expected) {
-    $defaultOptions = null === $active ? [] : ['age_check_active' => $active, 'age_check_from_price' => ''];
+    $defaultOptions = null === $active ? [] : ['signature_active' => $active, 'signature_from_price' => ''];
 
-    expect(ShipmentOptionsResolver::isDefaultOptionOn($defaultOptions, 'age_check', 10.0))->toBe($expected);
+    expect(ShipmentOptionsResolver::isDefaultOptionOn($defaultOptions, 'signature', 10.0))->toBe($expected);
 })->with([
     'yes'                  => ['1', true],
     'yes from config.php'  => [1, true],
@@ -18,9 +18,9 @@ it('reads only a stored 1 as on', function ($active, bool $expected) {
 ]);
 
 it('switches the option on from its price', function (string $fromPrice, float $orderAmount, bool $expected) {
-    $defaultOptions = ['age_check_active' => '1', 'age_check_from_price' => $fromPrice];
+    $defaultOptions = ['signature_active' => '1', 'signature_from_price' => $fromPrice];
 
-    expect(ShipmentOptionsResolver::isDefaultOptionOn($defaultOptions, 'age_check', $orderAmount))->toBe($expected);
+    expect(ShipmentOptionsResolver::isDefaultOptionOn($defaultOptions, 'signature', $orderAmount))->toBe($expected);
 })->with([
     'no price set'       => ['', 0.0, true],
     'below the price'    => ['50', 49.99, false],
