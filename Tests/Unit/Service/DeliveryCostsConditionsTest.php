@@ -171,6 +171,17 @@ it('never lets an unfinished minimum order amount match', function ($value) {
         ->and(matrixPriceFor($deliveryCosts, 500.0))->toBe(6.95);
 })->with(['an empty value' => [''], 'a non-numeric value' => ['abc']]);
 
+it('never lets an unfinished country part of match', function ($value) {
+    // the admin UI resets the value to empty on a type change and saves it like that
+    $deliveryCosts = deliveryCostsWithMatrix([
+        ['name' => 'Base', 'price' => 6.95, 'conditions' => [['type' => 'country', 'value' => 'NL']]],
+        ['name' => 'Unfinished zone', 'price' => 99.0, 'conditions' => [['type' => 'country_part_of', 'value' => $value]]],
+    ]);
+
+    expect(matrixPriceFor($deliveryCosts, 10.0))->toBe(6.95)
+        ->and(matrixPriceFor($deliveryCosts, 10.0, 'standard', 'BE'))->toBe(9.99);
+})->with(['an empty value' => [''], 'no value' => [null], 'a number' => [0]]);
+
 it('lets an explicit zero minimum match, as a merchant typed it on purpose', function () {
     $deliveryCosts = deliveryCostsWithMatrix([
         ['name' => 'Base', 'price' => 6.95, 'conditions' => [['type' => 'country', 'value' => 'NL']]],
