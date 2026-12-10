@@ -8,6 +8,27 @@ use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\UserAgent;
 
 /**
+ * A Config whose getConfigValue(), getGeneralConfig() and getScopedConfig() answer from one lookup by
+ * full path. getScopedConfig() passes a null store id for the default scope.
+ *
+ * @param callable(string, ?int): mixed $lookup full config path and store id => value
+ * @return Config|Mockery\MockInterface
+ */
+function configAnswering(callable $lookup): Config
+{
+    $config = Mockery::mock(Config::class);
+    $config->shouldReceive('getConfigValue')
+           ->andReturnUsing(static fn(string $path, ?int $storeId = null) => $lookup($path, $storeId));
+    $config->shouldReceive('getGeneralConfig')
+           ->andReturnUsing(static fn(string $code = '', ?int $storeId = null) => $lookup(Config::XML_PATH_GENERAL . $code, $storeId));
+    $config->shouldReceive('getBoolConfig')->passthru();
+    $config->shouldReceive('getScopedConfig')
+           ->andReturnUsing(static fn(string $path, string $scopeName = 'default', $scopeId = null) => $lookup($path, 'default' === $scopeName ? null : (int) $scopeId));
+
+    return $config;
+}
+
+/**
  * Mock Config by what a scope resolves to, not where the row lives. Anything unlisted is not configured.
  *
  * @param array $values         paths every store resolves to
@@ -46,8 +67,10 @@ function createConfig(
             return $carrierValues[$carrier][$code] ?? [];
         });
     $config->shouldReceive('getScopedConfig')
-        ->andReturnUsing(function (string $path, string $scopeName = 'default', $scopeId = null) use ($scopedValues) {
-            return $scopedValues[$scopeName][(int) $scopeId][$path] ?? null;
+        ->andReturnUsing(function (string $path, string $scopeName = 'default', $scopeId = null) use ($config, $scopedValues) {
+            // The default scope falls back to $values; $perStoreValues never reach it.
+            return $scopedValues[$scopeName][(int) $scopeId][$path]
+                ?? ('default' === $scopeName ? $config->getConfigValue($path) : null);
         });
     $config->shouldReceive('getExportChunkSize')->passthru();
 

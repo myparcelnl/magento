@@ -135,12 +135,13 @@ class ShipmentOption
     }
 
     /**
-     * Options that rule out a package type when the merchant has forced them on. Which types can carry
-     * one is the capabilities answer, per carrier. Priority delivery is not here: it is a mailbox option.
+     * Options a cart can force on, by a product value or else the carrier's default option. The
+     * checkout drops a package type that cannot carry one. Priority delivery is not here: it is a
+     * mailbox option.
      *
      * @var string[]
      */
-    public const LIMIT_PACKAGE_TYPE = [self::AGE_CHECK];
+    public const FORCED_OPTIONS = [self::AGE_CHECK];
 
     /**
      * Options the API accepts on some delivery types only. The module does not ask capabilities per

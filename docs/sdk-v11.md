@@ -89,7 +89,7 @@ All deliberate. A reader who finds them should treat them as decisions, not omis
    `CapabilitiesOptionCalculator` forces any option the narrowed response omits to `DISABLED`, so a
    mailbox order simply loses its age check. For 18+ goods that is a compliance failure, so the
    module keeps the option and rules the package type out at checkout instead
-   (`Checkout::checkPackageType()`, `ShipmentOption::LIMIT_PACKAGE_TYPE`).
+   (`Checkout::checkPackageType()`, `ShipmentOption::FORCED_OPTIONS`).
 
 ## Vocabulary per boundary
 
@@ -195,6 +195,10 @@ The module stores what the merchant types, up to 18 characters, and sends digits
   recipient" shipment, large format outside the EU, age check outside NL, and priority delivery and
   receipt code outside NL or for a carrier other than PostNL. The export sends an option that is
   chosen or on by default, and the API refuses one that the shipment cannot have.
+- The weight type (`print/weight_indication`) per website and per store view. Product weight is
+  global, so the setting exists at default scope only. The upgrade promotes the weight type every
+  store view reads; when they disagree it keeps the default and logs each row it removes. A wrong
+  weight type reads every weight 1000 times too high or too low.
 
 **Corrected**
 
@@ -222,6 +226,18 @@ The module stores what the merchant types, up to 18 characters, and sends digits
 - The checkout offers pickup for every package type the account's capabilities allow. It offered
   pickup for package type `package` only.
 - Euro-to-cent conversion rounds instead of truncating.
+- A mailbox abroad also needs the mailbox switched on. A mailbox switched off kept its international
+  toggle, and the checkout still offered a mailbox abroad.
+- The minimum and maximum weight of a mailbox, digital stamp and package small come from the
+  account's capabilities. The mailbox and package small weight settings can make the maximum lower,
+  not higher. An empty setting means the carrier's maximum, or no maximum when capabilities give
+  none. The mailbox weight has no 2000 gram default any more.
+- Every weight check reads the parcel weight (`Weight::getParcelWeightInGrams()`): the items plus
+  the empty package weight of that package type, and 1000 grams for a cart without weight. The
+  checkout, the shipping price and the export thus read one weight. The mailbox and package small
+  weight settings now limit the parcel, not the items alone.
+- The checkout decides a forced age check as the export does: a product's own value first, the
+  carrier default only when no product has one.
 
 **New**
 

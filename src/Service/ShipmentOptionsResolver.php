@@ -202,40 +202,41 @@ class ShipmentOptionsResolver
     }
 
     /**
-     * Get what the products say about the age check, or null when they say nothing. Read by
-     * DefaultOptions::hasOptionSet() before the checkout's choice and the carrier setting.
+     * Get what the products say about a forced option, or null when they say nothing. The export
+     * (DefaultOptions) and the checkout (CartShippingRules) both ask this before the carrier default.
      *
      * Null is "no opinion", so the carrier default decides; an order without items must answer null.
      * An explicit non-'1' value is an opinion, and beats the carrier default.
      *
-     * @param iterable $products quote or order items
+     * @param array $products quote or order items
      */
-    public static function getAgeCheckFromProduct($products, ProductAttributes $attributes): ?bool
+    public static function getOptionFromProducts(array $products, ProductAttributes $attributes, string $option): ?bool
     {
-        $productIds = [];
-
-        foreach ($products as $product) {
-            $productIds[] = (int) $product['product_id'];
+        if (! in_array($option, ShipmentOption::FORCED_OPTIONS, true)) {
+            return null;
         }
 
-        $ageChecks   = $attributes->getColumn($productIds, ShipmentOption::AGE_CHECK);
-        $hasAgeCheck = null;
+        // A product with no value is absent from the map: no opinion.
+        $values = $attributes->getColumnForItems($products, $option);
 
-        foreach ($productIds as $productId) {
-            $productAgeCheck = $ageChecks[$productId] ?? null;
-
-            if ('1' === $productAgeCheck) {
-                return true;
-            }
-
-            // A product with no value is absent from the map, which is the same "no opinion" the
-            // per-product read expressed as null.
-            if (null !== $productAgeCheck) {
-                $hasAgeCheck = false;
-            }
+        if (in_array('1', $values, true)) {
+            return true;
         }
 
-        return $hasAgeCheck;
+        return $values ? false : null;
+    }
+
+    /**
+     * Check whether a carrier's default option is on for an order of this amount. The export and the
+     * checkout both ask this.
+     *
+     * @param mixed $active    the `<option>_active` setting
+     * @param mixed $fromPrice the `<option>_from_price` setting; empty is 0
+     */
+    public static function isDefaultOptionOn($active, $fromPrice, float $orderAmount): bool
+    {
+        // Compare with '1': large_format_active can store 'price', which casts to true.
+        return '1' === (string) $active && (float) $fromPrice <= $orderAmount;
     }
 
     public function getLabelDescription(): string

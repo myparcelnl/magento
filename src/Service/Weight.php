@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace MyParcelNL\Magento\Service;
 
+use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Quote\Model\Quote;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
+use MyParcelNL\Magento\Model\Source\WeightType;
 
 class Weight
 {
@@ -18,22 +20,52 @@ class Weight
         $this->config = $config;
     }
 
-    /**
-     * Returns weight in grams based on configured weight indication, defaults to self::DEFAULT_WEIGHT
-     *
-     * @param null|float $weight
-     *
-     * @return int
-     */
+    /** Convert a weight in the weight type to grams; no weight gives self::DEFAULT_WEIGHT. */
     public function convertToGrams(?float $weight): int
     {
-        $weightType = $this->config->getGeneralConfig('print/weight_indication');
-
-        if ('kilo' === $weightType) {
+        if ($this->isKiloWeightType()) {
             return (int) ($weight * 1000) ?: self::DEFAULT_WEIGHT;
         }
 
         return (int) $weight ?: self::DEFAULT_WEIGHT;
+    }
+
+    /** Convert grams to the configured weight type (grams or kilos). */
+    public function convertFromGrams(int $grams): float
+    {
+        return $this->isKiloWeightType() ? $grams / 1000.0 : (float) $grams;
+    }
+
+    /** Check whether the merchant weighs products in kilos; the setting exists at default scope only. */
+    public function isKiloWeightType(): bool
+    {
+        return WeightType::KILO === $this->config->getScopedConfig(
+            Config::XML_PATH_WEIGHT_TYPE,
+            ScopeConfigInterface::SCOPE_TYPE_DEFAULT
+        );
+    }
+
+    /**
+     * Get the weight of the items in the configured weight type (grams or kilos). Skips items with qty < 1 or no weight.
+     *
+     * @param \Magento\Quote\Model\Quote\Item[] $items
+     */
+    public function getItemsWeight(array $items): float
+    {
+        $weight = 0.0;
+
+        foreach ($items as $item) {
+            $itemQty    = (float) $item->getQty();
+            $itemWeight = (float) $item->getWeight();
+
+            if ($itemQty < 1 || $itemWeight <= 0) {
+                continue;
+            }
+
+            $weight += $itemWeight * $itemQty;
+        }
+
+        return $weight;
     }
 
     /**
@@ -55,26 +87,19 @@ class Weight
     }
 
     /**
-     * Returns weight of products in Quote in grams, skips products with quantity < 1 or weight <= 0
+     * Get the parcel weight for this package type, the one weight every check and the export read:
+     * the items in grams plus the empty package.
      *
-     * @param Quote $quote
-     * @return int
+     * @param float $weight the items, in the weight type; no weight gives self::DEFAULT_WEIGHT
      */
-    public function getQuoteWeightInGrams(Quote $quote): int
+    public function getParcelWeightInGrams(float $weight, int $packageType): int
     {
-        $products = $quote->getAllItems();
-        $weight   = 0;
+        return $this->convertToGrams($weight) + $this->getEmptyPackageWeightInGrams($packageType);
+    }
 
-        foreach ($products as $product) {
-            $productQty    = (float) $product->getQty();
-            $productWeight = (float) $product->getWeight();
-            if ($productQty < 1 || $productWeight <= 0) {
-                continue;
-            }
-
-            $weight += $productWeight * $productQty;
-        }
-
-        return $this->convertToGrams($weight);
+    /** Get the parcel weight of the quote's items for this package type; see getParcelWeightInGrams(). */
+    public function getQuoteWeightInGrams(Quote $quote, int $packageType): int
+    {
+        return $this->getParcelWeightInGrams($this->getItemsWeight($quote->getAllItems()), $packageType);
     }
 }

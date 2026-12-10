@@ -1,0 +1,139 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MyParcelNL\Magento\Service;
+
+use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
+use Throwable;
+
+/**
+ * Tells what a cart's items and the carrier's settings say about how it may ship: forced options,
+ * delivery options, drop-off delay.
+ *
+ * With no active carrier, checkout passes the default carrier, so the carrier can be one that is switched off.
+ * Holds no state of its own.
+ */
+class CartShippingRules
+{
+    private Config            $config;
+    private ProductAttributes $attributes;
+
+    public function __construct(Config $config, ProductAttributes $attributes)
+    {
+        $this->config     = $config;
+        $this->attributes = $attributes;
+    }
+
+    /**
+     * Get the forced options this cart carries whatever the shopper picks.
+     *
+     * @param  \Magento\Quote\Model\Quote\Item[] $items
+     * @return string[]
+     */
+    public function getForcedOptions(array $items, string $carrierName, ?int $storeId = null): array
+    {
+        return array_values(array_filter(
+            ShipmentOption::FORCED_OPTIONS,
+            fn(string $option): bool => $this->isOptionForcedOn($items, $carrierName, $option, $storeId)
+        ));
+    }
+
+    /**
+     * Check whether a product or the carrier's default option forces the age check on.
+     *
+     * @param \Magento\Quote\Model\Quote\Item[] $items
+     */
+    public function forcesAgeCheck(array $items, string $carrierName, ?int $storeId = null): bool
+    {
+        return $this->isOptionForcedOn($items, $carrierName, ShipmentOption::AGE_CHECK, $storeId);
+    }
+
+    /**
+     * Check whether parcel lockers are excluded: by the general setting, a product, or a forced age
+     * check. An error answers "do not exclude", so a failed read never hides pickup locations.
+     *
+     * @param \Magento\Quote\Model\Quote\Item[] $items
+     */
+    public function excludesParcelLockers(array $items, string $carrierName, ?int $storeId = null): bool
+    {
+        try {
+            if ($this->config->getBoolConfig(Config::XML_PATH_GENERAL, 'shipping_methods/exclude_parcel_lockers', $storeId)
+                || $this->hasAnyItemWith($items, 'exclude_parcel_lockers')
+            ) {
+                return true;
+            }
+
+            return $this->forcesAgeCheck($items, $carrierName, $storeId);
+        } catch (Throwable $exception) {
+            return false;
+        }
+    }
+
+    /**
+     * Check whether the carrier's mailbox setting or a product allows priority delivery.
+     *
+     * @param \Magento\Quote\Model\Quote\Item[] $items
+     */
+    public function allowsPriorityDelivery(array $items, string $carrierName, ?int $storeId = null): bool
+    {
+        if ($this->config->getBoolConfig(Config::CARRIERS_XML_PATH_MAP[$carrierName], 'mailbox/priority_delivery_active', $storeId)) {
+            return true;
+        }
+
+        return $this->hasAnyItemWith($items, 'priority_delivery');
+    }
+
+    /**
+     * Check whether any item in this cart forbids the delivery options widget.
+     *
+     * @param \Magento\Quote\Model\Quote\Item[] $items
+     */
+    public function hidesDeliveryOptions(array $items): bool
+    {
+        return $this->hasAnyItemWith($items, 'disable_checkout');
+    }
+
+    /**
+     * Get the longest drop-off delay any item asks for, or null when none does.
+     *
+     * @param \Magento\Quote\Model\Quote\Item[] $items
+     */
+    public function getDropOffDelay(array $items): ?int
+    {
+        $delays  = array_map('intval', $this->attributes->getColumnForItems($items, 'dropoff_delay'));
+        $highest = $delays ? max($delays) : 0;
+
+        return $highest > 0 ? $highest : null;
+    }
+
+    /** @param \Magento\Quote\Model\Quote\Item[] $items */
+    private function hasAnyItemWith(array $items, string $column): bool
+    {
+        return (bool) array_filter($this->attributes->getColumnForItems($items, $column));
+    }
+
+    /**
+     * Check whether the products, else the carrier's default option, force the option on, as the
+     * export does in DefaultOptions::hasOptionSet().
+     *
+     * @param \Magento\Quote\Model\Quote\Item[] $items
+     */
+    private function isOptionForcedOn(array $items, string $carrierName, string $option, ?int $storeId): bool
+    {
+        $fromProducts = ShipmentOptionsResolver::getOptionFromProducts($items, $this->attributes, $option);
+
+        if (null !== $fromProducts) {
+            return $fromProducts;
+        }
+
+        $defaultOption = Config::CARRIERS_XML_PATH_MAP[$carrierName] . 'default_options/' . $option;
+        $quote         = $items ? reset($items)->getQuote() : null;
+
+        return ShipmentOptionsResolver::isDefaultOptionOn(
+            $this->config->getConfigValue($defaultOption . '_active', $storeId),
+            $this->config->getConfigValue($defaultOption . '_from_price', $storeId),
+            $quote ? (float) $quote->getGrandTotal() : 0.0
+        );
+    }
+}

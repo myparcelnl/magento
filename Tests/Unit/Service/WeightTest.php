@@ -3,18 +3,10 @@
 declare(strict_types=1);
 
 use Magento\Quote\Model\Quote;
-use Magento\Quote\Model\Quote\Item as QuoteItem;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
+use MyParcelNL\Magento\Model\Source\WeightType;
+use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Weight;
-
-function createQuoteItem(float $weight, float $qty): QuoteItem
-{
-    $item = Mockery::mock(QuoteItem::class);
-    $item->shouldReceive('getWeight')->andReturn($weight);
-    $item->shouldReceive('getQty')->andReturn($qty);
-
-    return $item;
-}
 
 // convertToGrams
 
@@ -23,6 +15,25 @@ it('converts kilograms to grams', function () {
     $weight = new Weight($config);
 
     expect($weight->convertToGrams(2.5))->toBe(2500);
+});
+
+it('converts grams to the weight type of the merchant', function (string $weightType, float $expected) {
+    $weight = new Weight(createConfig(['print/weight_indication' => $weightType]));
+
+    expect($weight->convertFromGrams(2000))->toBe($expected);
+})->with([
+    'kilo' => [WeightType::KILO, 2.0],
+    'gram' => [WeightType::GRAM, 2000.0],
+]);
+
+it('reads the weight type at default scope and ignores a store row', function () {
+    $config = Mockery::mock(Config::class);
+    $config->shouldReceive('getConfigValue')->andReturn(WeightType::KILO);
+    $config->shouldReceive('getScopedConfig')
+           ->with(Config::XML_PATH_WEIGHT_TYPE, 'default')
+           ->andReturn(WeightType::GRAM);
+
+    expect((new Weight($config))->convertToGrams(2.0))->toBe(2);
 });
 
 it('returns weight as-is when unit is grams', function () {
@@ -77,11 +88,11 @@ it('calculates total weight from multiple products in grams', function () {
 
     $quote = Mockery::mock(Quote::class);
     $quote->shouldReceive('getAllItems')->andReturn([
-        createQuoteItem(300.0, 2),
-        createQuoteItem(150.0, 1),
+        quoteItemFor(1, 2.0, 300.0),
+        quoteItemFor(1, 1.0, 150.0),
     ]);
 
-    expect($weight->getQuoteWeightInGrams($quote))->toBe(750);
+    expect($weight->getQuoteWeightInGrams($quote, PackageType::PACKAGE))->toBe(750);
 });
 
 it('calculates total weight from products in kilo mode', function () {
@@ -90,10 +101,10 @@ it('calculates total weight from products in kilo mode', function () {
 
     $quote = Mockery::mock(Quote::class);
     $quote->shouldReceive('getAllItems')->andReturn([
-        createQuoteItem(1.5, 2),
+        quoteItemFor(1, 2.0, 1.5),
     ]);
 
-    expect($weight->getQuoteWeightInGrams($quote))->toBe(3000);
+    expect($weight->getQuoteWeightInGrams($quote, PackageType::PACKAGE))->toBe(3000);
 });
 
 it('skips products with zero weight', function () {
@@ -102,11 +113,11 @@ it('skips products with zero weight', function () {
 
     $quote = Mockery::mock(Quote::class);
     $quote->shouldReceive('getAllItems')->andReturn([
-        createQuoteItem(0.0, 5),
-        createQuoteItem(200.0, 1),
+        quoteItemFor(1, 5.0, 0.0),
+        quoteItemFor(1, 1.0, 200.0),
     ]);
 
-    expect($weight->getQuoteWeightInGrams($quote))->toBe(200);
+    expect($weight->getQuoteWeightInGrams($quote, PackageType::PACKAGE))->toBe(200);
 });
 
 it('skips products with qty less than 1', function () {
@@ -115,11 +126,22 @@ it('skips products with qty less than 1', function () {
 
     $quote = Mockery::mock(Quote::class);
     $quote->shouldReceive('getAllItems')->andReturn([
-        createQuoteItem(500.0, 0.5),
-        createQuoteItem(200.0, 2),
+        quoteItemFor(1, 0.5, 500.0),
+        quoteItemFor(1, 2.0, 200.0),
     ]);
 
-    expect($weight->getQuoteWeightInGrams($quote))->toBe(400);
+    expect($weight->getQuoteWeightInGrams($quote, PackageType::PACKAGE))->toBe(400);
+});
+
+it('adds the empty package weight of the package type it is asked about', function () {
+    $config = createConfig(['print/weight_indication' => 'gram', 'empty_package_weight/mailbox' => '20']);
+    $weight = new Weight($config);
+
+    $quote = Mockery::mock(Quote::class);
+    $quote->shouldReceive('getAllItems')->andReturn([quoteItemFor(1, 1.0, 300.0)]);
+
+    expect($weight->getQuoteWeightInGrams($quote, PackageType::MAILBOX))->toBe(320)
+        ->and($weight->getQuoteWeightInGrams($quote, PackageType::PACKAGE))->toBe(300);
 });
 
 it('returns DEFAULT_WEIGHT for empty quote', function () {
@@ -129,7 +151,7 @@ it('returns DEFAULT_WEIGHT for empty quote', function () {
     $quote = Mockery::mock(Quote::class);
     $quote->shouldReceive('getAllItems')->andReturn([]);
 
-    expect($weight->getQuoteWeightInGrams($quote))->toBe(Weight::DEFAULT_WEIGHT);
+    expect($weight->getQuoteWeightInGrams($quote, PackageType::PACKAGE))->toBe(Weight::DEFAULT_WEIGHT);
 });
 
 /** Pallet and envelope have no empty_package_weight setting, so the answer must stay 0. */
@@ -140,4 +162,13 @@ it('returns 0 for package types that have no empty weight configured', function 
     expect($weight->getEmptyPackageWeightInGrams(PackageType::PALLET))->toBe(0)
         ->and($weight->getEmptyPackageWeightInGrams(PackageType::ENVELOPE))->toBe(0)
         ->and($weight->getEmptyPackageWeightInGrams(PackageType::PACKAGE))->toBe(200);
+});
+
+it('sums the items weight in the merchant unit without reading any setting', function () {
+    $config = Mockery::mock(Config::class);
+    $config->shouldNotReceive('getConfigValue', 'getGeneralConfig');
+
+    $items = [quoteItemFor(1, 2.0, 1.5), quoteItemFor(1, 0.5, 99.0), quoteItemFor(1, 1.0, 0.0)];
+
+    expect((new Weight($config))->getItemsWeight($items))->toBe(3.0);
 });
