@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MyParcelNL\Magento\Service;
 
 use Magento\Catalog\Model\ResourceModel\Product\Collection as ProductCollection;
+use Magento\Framework\DataObject;
 use Magento\Framework\ObjectManagerInterface;
 
 /**
@@ -66,12 +67,12 @@ class ProductAttributes
     /**
      * Get one column for the products of a list of quote or order items.
      *
-     * @param  array $items quote or order items
+     * @param  DataObject[] $items quote or order items
      * @return array<int,string> product id => value
      */
     public function getColumnForItems(array $items, string $column): array
     {
-        return $this->getColumn(array_map(static fn($item): int => (int) $item->getProductId(), $items), $column);
+        return $this->getColumn(array_map(static fn(DataObject $item): int => (int) $item->getProductId(), $items), $column);
     }
 
     /**

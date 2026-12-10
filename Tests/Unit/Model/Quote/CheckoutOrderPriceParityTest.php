@@ -64,7 +64,7 @@ function parityTax(): Tax
 function parityDeliveryCosts(Config $config, float $orderAmount): DeliveryCosts
 {
     $weight = Mockery::mock(Weight::class);
-    $weight->shouldReceive('getQuoteWeightInGrams')->andReturn(1000);
+    $weight->shouldReceive('getItemsParcelWeightInGrams')->andReturn(1000);
 
     $amount = Mockery::mock(OrderAmount::class);
     $amount->shouldReceive('get')->andReturn($orderAmount);
@@ -167,4 +167,19 @@ it('surcharge view shows the difference with standard delivery', function () {
     expect($widget['priceStandardDelivery'])->toBe(0.0)
         ->and($widget['pricePickup'])->toBe(-1.0)          // free pickup against the 1.00 standard tier
         ->and($widget['priceMorningDelivery'])->toBe(5.95); // the 1.00 tier names standard only, so morning takes the 6.95 base
+});
+
+it('weighs the cart for the package type it prices', function () {
+    $config = parityConfig(true);
+    parityObjectManager($config);
+
+    $weight = Mockery::mock(Weight::class);
+    $weight->shouldReceive('getItemsParcelWeightInGrams')->once()->with([], PackageType::MAILBOX)->andReturn(1000);
+    $amount = Mockery::mock(OrderAmount::class);
+    $amount->shouldReceive('get')->andReturn(10.0);
+
+    $price = (new DeliveryCosts($weight, $config, parityTax(), $amount))
+        ->getBasePrice(parityQuote(), 'postnl', PackageType::MAILBOX_NAME, 'NL', 'standard', 10.0);
+
+    expect($price)->toBe(6.95);
 });

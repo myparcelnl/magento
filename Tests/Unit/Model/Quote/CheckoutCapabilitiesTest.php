@@ -121,7 +121,7 @@ it('hands the resolver the weight range of each allowed package type, from the a
             capabilityResult(['packageTypes' => ['MAILBOX']] + $maxWeight(2000)),
         ]),
         PackageType::PACKAGE_SMALL_NAME => CapabilitySet::fromApiResults([
-            capabilityResult(['packageTypes' => ['SMALL_PACKAGE']]),
+            capabilityResult(['packageTypes' => ['SMALL_PACKAGE']] + $maxWeight(1000)),
         ]),
     ]);
 
@@ -135,7 +135,7 @@ it('hands the resolver the weight range of each allowed package type, from the a
     expect($bounds)->toBe([
         PackageType::DIGITAL_STAMP_NAME => [null, null],
         PackageType::MAILBOX_NAME       => [0, 2000],
-        PackageType::PACKAGE_SMALL_NAME => [null, null],
+        PackageType::PACKAGE_SMALL_NAME => [0, 1000],
     ]);
 });
 
@@ -160,8 +160,8 @@ it('rules out a package type that cannot carry an option the order forces on', f
     // agnostic answer still lists mailbox. Only the narrowed one knows.
     $checkoutSetup = createCheckoutWith(
         [
-            ''        => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['PACKAGE', 'MAILBOX']])]),
-            'mailbox'    => CapabilitySet::fromApiResults([
+            ''                        => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['PACKAGE', 'MAILBOX']])]),
+            PackageType::MAILBOX_NAME => CapabilitySet::fromApiResults([
                 capabilityResult(['packageTypes' => ['MAILBOX'], 'options' => ['requiresSignature' => []]]),
             ]),
         ],
@@ -177,8 +177,8 @@ it('rules out a package type that cannot carry an option the order forces on', f
 it('keeps a package type that can carry the forced option', function () {
     $checkoutSetup = createCheckoutWith(
         [
-            ''        => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['PACKAGE', 'MAILBOX']])]),
-            'mailbox'    => CapabilitySet::fromApiResults([
+            ''                        => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['PACKAGE', 'MAILBOX']])]),
+            PackageType::MAILBOX_NAME => CapabilitySet::fromApiResults([
                 capabilityResult(['packageTypes' => ['MAILBOX'], 'options' => ['requiresAgeVerification' => []]]),
             ]),
         ],
@@ -195,11 +195,11 @@ it('answers the forced-option question per carrier', function () {
     // DPD may offer an age check on a mailbox where PostNL does not, so the same 18+ order gets a
     // different answer per carrier. One narrowed set, two carriers, two outcomes.
     $capabilities = [
-        ''        => CapabilitySet::fromApiResults([
+        ''                        => CapabilitySet::fromApiResults([
             capabilityResult(['packageTypes' => ['PACKAGE', 'MAILBOX']]),
             capabilityResult(['carrier' => 'DPD', 'packageTypes' => ['PACKAGE', 'MAILBOX']]),
         ]),
-        'mailbox' => CapabilitySet::fromApiResults([
+        PackageType::MAILBOX_NAME => CapabilitySet::fromApiResults([
             capabilityResult(['packageTypes' => ['MAILBOX'], 'options' => ['requiresSignature' => []]]),
             capabilityResult([
                 'carrier'      => 'DPD',
@@ -277,7 +277,7 @@ it('does not offer a carrier that cannot carry a forced option on the resolved p
     // One package type serves the whole checkout, so DPD allowing an age check on a mailbox can
     // still land mailbox in front of a PostNL customer. PostNL is dropped instead of failing later.
     $capabilities = [
-        'mailbox' => CapabilitySet::fromApiResults([
+        PackageType::MAILBOX_NAME => CapabilitySet::fromApiResults([
             capabilityResult(['packageTypes' => ['MAILBOX'], 'options' => ['requiresSignature' => []]]),
             capabilityResult([
                 'carrier'      => 'DPD',

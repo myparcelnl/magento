@@ -89,7 +89,9 @@ it('lets a product that says no beat the carrier default', function () {
 
 /** The checkout must force the age check exactly when the export adds it, from price included. */
 it('gives the checkout the same age check answer as the export', function (string $product, string $active, string $fromPrice, float $grandTotal, bool $expected) {
-    $item = quoteItemFor(7)->setData('quote', new DataObject(['grand_total' => $grandTotal]));
+    // Magento gives the grand total as a decimal string, as the database stores it.
+    $storedTotal = sprintf('%.4F', $grandTotal);
+    $item        = quoteItemFor(7)->setData('quote', new DataObject(['grand_total' => $storedTotal]));
 
     $checkout = createCartShippingRules(
         [CART_RULES_AGE_CHECK_PATH => $active, CART_RULES_AGE_CHECK_FROM_PRICE_PATH => $fromPrice],
@@ -99,7 +101,7 @@ it('gives the checkout the same age check answer as the export', function (strin
     mockAttributeValueLookup($product, [Config::class => createConfig([], [
         Carrier::POSTNL => ['default_options' => ['age_check_active' => $active, 'age_check_from_price' => $fromPrice]],
     ])]);
-    $order  = createOrder(['getItems' => [createOrderItem(['product_id' => '7'])], 'getGrandTotal' => $grandTotal]);
+    $order  = createOrder(['getItems' => [createOrderItem(['product_id' => '7'])], 'getGrandTotal' => $storedTotal]);
     $export = (new DefaultOptions($order))->hasOptionSet(ShipmentOption::AGE_CHECK, Carrier::POSTNL);
 
     expect($checkout)->toBe($expected)
