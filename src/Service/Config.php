@@ -115,31 +115,6 @@ class Config extends AbstractHelper
         return $this->scopeConfig->getValue($path, $scopeName, $scopeId);
     }
 
-    /**
-     * Get every (scope, scopeId) a config value can be stored at, except the admin store.
-     *
-     * Skips a website that has no stores. Throws what the store manager throws: the caller decides
-     * whether an incomplete list is better than none.
-     *
-     * @return array<int, array{0: string, 1: int}>
-     */
-    public function getScopeCoordinates(): array
-    {
-        $coordinates = [[ScopeConfigInterface::SCOPE_TYPE_DEFAULT, 0]];
-        $websiteIds  = [];
-
-        foreach ($this->storeManager->getStores(false) as $store) {
-            $coordinates[]                            = [ScopeInterface::SCOPE_STORES, (int) $store->getId()];
-            $websiteIds[(int) $store->getWebsiteId()] = true;
-        }
-
-        foreach (array_keys($websiteIds) as $websiteId) {
-            $coordinates[] = [ScopeInterface::SCOPE_WEBSITES, $websiteId];
-        }
-
-        return $coordinates;
-    }
-
     /** Check whether the setting below $path is stored as '1'. */
     public function getBoolConfig(string $path, string $key, ?int $storeId = null): bool
     {
