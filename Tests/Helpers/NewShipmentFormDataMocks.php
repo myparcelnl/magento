@@ -14,8 +14,10 @@ use MyParcelNL\Magento\Service\Weight;
  *
  * @param CapabilitySet|array<string,CapabilitySet> $capabilities
  * @param int                                       $orderWeightGrams what the weight service converts the order weight to
+ * @param string[]                                  $contracted v2 carrier names in the order store's
+ *                                                              stored contract; none reads permissive
  */
-function createFormDataWith($capabilities, array $orderOverrides = [], int $orderWeightGrams = 0): FormData
+function createFormDataWith($capabilities, array $orderOverrides = [], int $orderWeightGrams = 0, array $contracted = []): FormData
 {
     $order = createOrder(array_merge([
         'getShippingAddress' => createAddress(['getCountryId' => 'NL']),
@@ -37,7 +39,8 @@ function createFormDataWith($capabilities, array $orderOverrides = [], int $orde
         ),
         new DigitalStampWeight(),
         $weight,
-        $defaults
+        $defaults,
+        storedContractFor((int) $order->getStoreId(), $contracted)
     );
 }
 

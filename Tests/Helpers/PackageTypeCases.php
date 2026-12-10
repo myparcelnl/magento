@@ -3,10 +3,8 @@
 declare(strict_types=1);
 
 use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
-use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Source\WeightType;
-use MyParcelNL\Magento\Service\AccountSettings\PostnlMailboxInternational;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\PackageTypeResolver;
 use MyParcelNL\Magento\Service\Weight;
@@ -27,7 +25,6 @@ use MyParcelNL\Magento\Service\Weight;
  *   maxWeights   - the capability weight maximum in grams per package type; null sets no limit.
  *   minWeights   - the capability weight minimum in grams per package type; null sets no limit.
  *   emptyWeights - the empty package weight in grams per package type, which the export adds.
- *   account      - the account's general settings, for postnl mailbox international.
  *   expected     - the package type the resolver must answer.
  *
  * @return array<string, array<string, mixed>>
@@ -46,14 +43,13 @@ function packageTypeCases(): array
         return array_replace([
             'items'        => [],
             'country'      => 'NL',
-            'carrier'      => Carrier::POSTNL,
+            'carrier'      => 'postnl',
             'groups'       => $allActive,
             'weightType'   => WeightType::GRAM,
             'allowed'      => $all,
             'maxWeights'   => ['digital_stamp' => 2000, 'mailbox' => 2000, 'package_small' => 2000],
             'minWeights'   => ['digital_stamp' => null, 'mailbox' => null, 'package_small' => null],
             'emptyWeights' => [],
-            'account'      => ['postnl_mailbox_international' => false],
             'expected'     => PackageType::PACKAGE_NAME,
         ], $overrides);
     };
@@ -341,31 +337,20 @@ function packageTypeCases(): array
             'expected'   => PackageType::MAILBOX_NAME,
         ]),
 
-        'postnl abroad may use a mailbox when the account allows it' => $case([
+        'a carrier abroad uses a mailbox when capabilities allow it and the international toggle is on' => $case([
             'items'    => [$item(1.0, 1.0, ['fit_in_mailbox' => '1'])],
             'country'  => 'DE',
+            'carrier'  => 'dpd',
             'groups'   => ['mailbox' => ['active' => '1', 'international_active' => '1', 'weight' => '2000']],
             'allowed'  => $mailboxOnly,
-            'account'  => ['postnl_mailbox_international' => true],
             'expected' => PackageType::MAILBOX_NAME,
         ]),
 
-        'postnl abroad may not use a mailbox when the account forbids it' => $case([
+        'a carrier abroad gets no mailbox when capabilities do not allow it' => $case([
             'items'    => [$item(1.0, 1.0, ['fit_in_mailbox' => '1'])],
             'country'  => 'DE',
             'groups'   => ['mailbox' => ['active' => '1', 'international_active' => '1', 'weight' => '2000']],
-            'allowed'  => $mailboxOnly,
-            'account'  => ['postnl_mailbox_international' => false],
-            'expected' => PackageType::PACKAGE_NAME,
-        ]),
-
-        'another carrier abroad never gets a mailbox' => $case([
-            'items'    => [$item(1.0, 1.0, ['fit_in_mailbox' => '1'])],
-            'country'  => 'DE',
-            'carrier'  => Carrier::DPD,
-            'groups'   => ['mailbox' => ['active' => '1', 'international_active' => '1', 'weight' => '2000']],
-            'allowed'  => $mailboxOnly,
-            'account'  => ['postnl_mailbox_international' => true],
+            'allowed'  => $none,
             'expected' => PackageType::PACKAGE_NAME,
         ]),
 
@@ -374,7 +359,6 @@ function packageTypeCases(): array
             'country'  => 'DE',
             'groups'   => ['mailbox' => ['active' => '0', 'international_active' => '1', 'weight' => '2000']],
             'allowed'  => $mailboxOnly,
-            'account'  => ['postnl_mailbox_international' => true],
             'expected' => PackageType::PACKAGE_NAME,
         ]),
 
@@ -383,7 +367,6 @@ function packageTypeCases(): array
             'country'  => 'DE',
             'groups'   => ['mailbox' => ['active' => '1', 'international_active' => '0', 'weight' => '2000']],
             'allowed'  => $mailboxOnly,
-            'account'  => ['postnl_mailbox_international' => true],
             'expected' => PackageType::PACKAGE_NAME,
         ]),
 
@@ -574,7 +557,7 @@ function packageTypeWeightRanges(array $case): array
 /** The carrier's config path for a case's carrier name. */
 function packageTypeCarrierPath(string $carrier): string
 {
-    return Config::CARRIERS_XML_PATH_MAP[$carrier];
+    return Config::getCarrierPath($carrier);
 }
 
 /**
@@ -643,14 +626,8 @@ function packageTypeQuoteItems(array $items, int $firstId = 1): array
 }
 
 /**
- * Create a resolver over this config and these product rows.
- *
- * @param callable(?int): bool $isMailboxInternational answers PostnlMailboxInternational::isEnabled() per store id
- */
-function createPackageTypeResolver(Config $config, array $rows, callable $isMailboxInternational): PackageTypeResolver
+/** Create a resolver over this config and these product rows. */
+function createPackageTypeResolver(Config $config, array $rows): PackageTypeResolver
 {
-    $postnl = Mockery::mock(PostnlMailboxInternational::class);
-    $postnl->shouldReceive('isEnabled')->andReturnUsing($isMailboxInternational);
-
-    return new PackageTypeResolver($config, productAttributesFor($rows), new Weight($config), $postnl);
+    return new PackageTypeResolver($config, productAttributesFor($rows), new Weight($config));
 }

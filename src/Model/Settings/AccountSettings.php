@@ -15,12 +15,16 @@ use MyParcelNL\Sdk\Model\BaseModel;
 /**
  * The account and its general settings, from a stored account settings row.
  *
- * getAccount() answers null for a row it cannot use: the order grid reads it while it renders, and the
- * SDK's Account throws on a missing key.
+ * getGeneralSettings() returns the stored array. The importer stores the SDK's GeneralSettings, so
+ * the row holds only the keys that model knows. getAccount() answers null for a row it cannot use,
+ * because the order grid reads it and a throw there is a 500.
  */
 class AccountSettings extends BaseModel
 {
     protected Account $account;
+
+    /** @var array<string, mixed> */
+    private array $generalSettings = [];
 
     /**
      * @var string $apiKey the api key (shop identifier) to get the account settings for
@@ -55,7 +59,16 @@ class AccountSettings extends BaseModel
             return;
         }
 
-        $this->account = $account;
+        $this->account         = $account;
+        $this->generalSettings = is_array($decoded['account']['general_settings'] ?? null)
+            ? $decoded['account']['general_settings']
+            : [];
+    }
+
+    /** @return array<string, mixed> the stored `account.general_settings`, empty for an unusable row */
+    public function getGeneralSettings(): array
+    {
+        return $this->generalSettings;
     }
 
     /**

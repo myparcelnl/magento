@@ -66,6 +66,7 @@ function importerFor(
 
     return new Importer(
         $configWriter ?? Mockery::spy(WriterInterface::class),
+        mockScopeConfig($rowsByPath),
         new Fingerprint(),
         $logger ?? Mockery::spy(LoggerInterface::class),
         $client ?? Mockery::spy(Client::class),
@@ -90,6 +91,37 @@ function importedRow(array $rowsByPath, ?Client $client = null, ?LoggerInterface
     importerFor($rowsByPath, $client, $logger, $writer)->importFor('live-key');
 
     return json_decode($saved[settingsPathFor('live-key')], true);
+}
+
+/**
+ * The stored row of $apiKey naming these carriers and nothing else about them, keyed by path. An
+ * empty list is no row at all, which reads permissive: "could not find out", not "no carriers".
+ *
+ * @param  string[] $v2Names
+ * @return array<string, string>
+ */
+function contractRowsFor(array $v2Names, string $apiKey = 'live-key'): array
+{
+    if ([] === $v2Names) {
+        return [];
+    }
+
+    return [settingsPathFor($apiKey) => accountSettingsRow(array_map(static function (string $v2Name): array {
+        return contractDefinitionItem(['carrier' => $v2Name]);
+    }, $v2Names))];
+}
+
+/**
+ * A ContractDefinitions whose stored contract for one store names these carriers.
+ *
+ * @param string[] $v2Names
+ */
+function storedContractFor(int $storeId, array $v2Names, string $apiKey = 'live-key'): ContractDefinitions
+{
+    return contractDefinitionsFor(
+        contractRowsFor($v2Names, $apiKey),
+        ['stores' => [$storeId => [Config::XML_PATH_API_KEY => $apiKey]]]
+    );
 }
 
 /**

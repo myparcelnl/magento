@@ -8,13 +8,16 @@ use Magento\Checkout\Model\Session;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Quote\Model\Quote;
+use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use MyParcelNL\Magento\Model\Carrier\Carrier;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
+use MyParcelNL\Magento\Model\Shipment\Carrier as ShipmentCarrier;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
 use MyParcelNL\Magento\Model\Source\PriceDeliveryOptionsView;
+use MyParcelNL\Magento\Service\AccountSettings\ContractDefinitions;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 use MyParcelNL\Magento\Service\CartShippingRules;
 use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
@@ -42,6 +45,7 @@ class Checkout
     private Quote                   $quote;
     private StoreManagerInterface   $storeManager;
     private CapabilitiesLookup      $capabilityLookup;
+    private ContractDefinitions     $contractDefinitions;
 
     /** The quote's store, for the reads of the cart rules, the package type resolver and capabilities. */
     private int $storeId;
@@ -56,6 +60,7 @@ class Checkout
         CartShippingRules       $cartRules,
         StoreManagerInterface   $storeManager,
         CapabilitiesLookup      $capabilityLookup,
+        ContractDefinitions     $contractDefinitions,
         Session                 $checkoutSession
     )
     {
@@ -65,6 +70,7 @@ class Checkout
         $this->cartRules           = $cartRules;
         $this->storeManager        = $storeManager;
         $this->capabilityLookup    = $capabilityLookup;
+        $this->contractDefinitions = $contractDefinitions;
         $this->quote               = $checkoutSession->getQuote();
         // A quote without a store id resolves as store 0, which is not the same as null.
         $this->storeId             = (int) $this->quote->getStoreId();
@@ -124,7 +130,7 @@ class Checkout
     private function getGeneralData(): array
     {
         $activeCarriers = $this->getActiveCarriers();
-        $carrierName    = $activeCarriers[0] ?? $this->config->getDefaultCarrierName($this->quote->getShippingAddress(), $this->storeId);
+        $carrierName    = $activeCarriers[0] ?? null;
         $deliveryDaysWindow = $this->config->getIntegerConfig(Config::XML_PATH_GENERAL, 'date_settings/deliverydays_window');
 
         return [
@@ -178,9 +184,11 @@ class Checkout
     }
 
     /**
-     * Get the array of enabled carriers by checking if they have either delivery or pickup enabled.
+     * The exportable carriers in this store's contract with delivery or pickup switched on. None when
+     * the contract could not be read: a checkout without carriers is the failure we accept, and the
+     * settings form says why.
      *
-     * @return array
+     * @return string[]
      */
     public function getActiveCarriers(): array
     {
@@ -188,8 +196,12 @@ class Checkout
             return $this->activeCarriers;
         }
 
+        $contracted = $this->contractDefinitions->forScope(ScopeInterface::SCOPE_STORES, $this->storeId)->carriers();
+
         $carriers = [];
-        foreach (Config::CARRIERS_XML_PATH_MAP as $carrier => $path) {
+        foreach (array_filter($contracted, [ShipmentCarrier::class, 'isExportable']) as $carrier) {
+            $path = Config::getCarrierPath($carrier);
+
             if ($this->config->getBoolConfig($path, 'delivery/active') ||
                 $this->config->getBoolConfig($path, 'pickup/active')
             ) {
@@ -217,7 +229,6 @@ class Checkout
             'deliveryPickupTitle'   => $this->config->getGeneralConfig('delivery_titles/pickup_title') ?: __('Pickup locations'),
 
             'priorityDeliveryTitle' => $this->config->getGeneralConfig('delivery_titles/priority_delivery_title') ?: __('Priority delivery'),
-            'mondayDeliveryTitle'   => $this->config->getGeneralConfig('delivery_titles/monday_delivery_title') ?: __('Monday delivery'),
             'saturdayDeliveryTitle' => $this->config->getGeneralConfig('delivery_titles/saturday_title') ?: __('Saturday delivery'),
 
             'signatureTitle'     => $this->config->getGeneralConfig('delivery_titles/signature_title') ?: __('Signature'),
@@ -332,7 +343,8 @@ class Checkout
         return $this->getCapabilities($country, $packageType)->hasEveryOption($carrierName, $packageType, $forcedOptions);
     }
 
-    private function isExcludeParcelLockersActive(string $carrierName): bool
+    /** With no active carrier there is no carrier age check to ask, only the general and product rules. */
+    private function isExcludeParcelLockersActive(?string $carrierName): bool
     {
         $products = $this->quote->getAllItems();
 

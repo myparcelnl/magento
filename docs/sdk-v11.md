@@ -20,12 +20,12 @@ clients, no new carriers or options. The pin is now `11.0.0-beta.36`, and the vo
 delivery types and option names are gone. Beta.36 adds `Services\Mapping\ApiMapperService`, which
 maps these names to ids and to v2 names; INT-1563 replaces the module maps with it.
 
-**Carriers are the exception.** `MyParcelNL\Sdk\Model\Carrier\` survived beta.22, so
-`Model\Shipment\Carrier` takes each name from the SDK class that owns it
-(`CarrierPostNL::NAME`) and its label from `CarrierFactory`, rather than repeating either. What
-stays the module's own is *which* carriers it supports (the ones in `Config::CARRIERS_XML_PATH_MAP`,
-a subset of the SDK's), `V2_NAMES_MAP` until INT-1563, and that DPD is the one carrier with BE as local country. An account's real set comes from
-capabilities, never from either list.
+**Carriers are the exception.** The module keeps no carrier list. A module name derives from the
+carrier's v2 name, `Carrier::toV2Name()` and `Carrier::idFor()` read the way back from
+`ApiMapperService::forCarrier()`, and the label comes from the SDK's `CarrierFactory`. A carrier the
+SDK knows is exportable, and an account's real set comes from capabilities. What stays the module's
+own is `LOCAL_COUNTRY_MAP`, the one carrier whose local country is not NL, until the local country
+comes from the account.
 
 These features went with the deleted stack and are module code now:
 
@@ -112,13 +112,13 @@ boundary the one it expects.
 | Versioned REST v1 endpoint | Order API enum name | `Model\Rest\Transformer\PackageTypeTransformer` |
 | `core_config_data`, the order's delivery-options JSON, the checkout widget | **module snake_case** | Persisted data; cannot change without a migration |
 
-One map per kind, on the facade that owns the names. `Carrier::V2_NAMES_MAP` is keyed by the SDK's
-own carrier names; the map itself is the module's. `Carrier::V2_NAMES_MAP`,
-`PackageType::V2_NAMES_MAP` and `DeliveryType::V2_NAMES_MAP` each have a `toV2*()` and a
-`fromV2*()`. Shipment option names come from the SDK's `ShipmentOptionMapper`.
-**`PackageType::fromV2Name()` and `DeliveryType::fromV2Name()` return null for a value the module
-does not know, and the caller leaves it out** rather than substituting one. `Carrier` and
-`ShipmentOption` derive a name for every value (INT-1289). `CapabilitySet::unknownValues()` reports
+One map per kind, on the facade that owns the names: `PackageType::V2_NAMES_MAP` and
+`DeliveryType::V2_NAMES_MAP`. `Carrier` has no map and reads the SDK's carrier table instead, and
+shipment option names come from the SDK's `ShipmentOptionMapper`. Each has a `toV2*()` and a
+`fromV2*()`. **`PackageType::fromV2Name()` and `DeliveryType::fromV2Name()` return null for a value
+the module does not know, and the caller leaves it out** rather than substituting one.
+`Carrier::fromV2Name()` and `ShipmentOption` derive a name for every value; `Carrier::toV2Name()` and
+`Carrier::idFor()` return null for a carrier the SDK does not know. `CapabilitySet::unknownValues()` reports
 a carrier, package type or delivery type that the SDK's generated enums do not know, as a sign that
 the SDK needs an update.
 
@@ -129,8 +129,8 @@ writes in a request.
 **The REST transformers keep their own maps.** `Model\Rest\Transformer\{Carrier,PackageType,
 DeliveryType}Transformer` bind to **Order API** enums while capabilities is **Core API**. The strings
 match today, but they are two generated contracts that can diverge. There is also a live difference:
-`CarrierTransformer::LEGACY_NAME_MAP` maps `ups` but not `upsstandard`, the name
-`Config::CARRIERS_XML_PATH_MAP` uses, so sharing the map would change a shipped versioned response.
+`CarrierTransformer::LEGACY_NAME_MAP` maps `ups` but not `upsstandard`, the name the settings
+paths use, so sharing the map would change a shipped versioned response.
 Merging them needs a test for that difference first.
 
 ## Money scales
@@ -201,6 +201,8 @@ The module stores what the merchant types, up to 18 characters, and sends digits
   #731. INT-1464 can bring it back.
 - The New Shipment form's digital stamp weights 100 and 350 gram. The form now offers the weights of
   the setting: 20, 50, 200 and 2000 gram.
+- PostNL Monday delivery and the GLS Saturday fields. Saturday delivery is the `saturday_delivery`
+  option.
 - A carrier outside the account's contract leaves the checkout, also when its switch is on.
 - The rules that removed an option by destination or carrier: signature on a Belgian "only
   recipient" shipment, large format outside the EU, age check outside NL, and priority delivery and

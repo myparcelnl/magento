@@ -32,7 +32,8 @@ class ShippingMethodDetails
 
     public function getAmount(Quote $quote, DeliveryOptions $deliveryOptions): float
     {
-        $configPath      = Config::CARRIERS_XML_PATH_MAP[$deliveryOptions->getCarrier()] ?? '';
+        $carrier         = $deliveryOptions->getCarrier();
+        $configPath      = null === $carrier ? '' : Config::getCarrierPath($carrier);
         $shipmentOptions = $deliveryOptions->getShipmentOptions();
         $deliveryType    = $deliveryOptions->getDeliveryType();
 

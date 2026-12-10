@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Magento\Store\Model\ScopeInterface;
+use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Setup\Migrations\RemovePickupMailboxRows;
 use MyParcelNL\Magento\Setup\Migrations\RenameUpsSettingsPath;
 use MyParcelNL\Magento\Tests\Helpers\MyParcelTokenLifecycleHarness;
@@ -81,4 +82,9 @@ it('leaves no old ups pickup mailbox row when the removal runs after the rename'
     (new RemovePickupMailboxRows($harness->collectionFactory(), $harness->writer()))->run();
 
     expect($harness->rows)->toBe([]);
+});
+
+it('gives the old prefix for UPS only, which older upgrade steps read before the rename', function () {
+    expect(RenameUpsSettingsPath::getPrefixBeforeRename('upsstandard'))->toBe(RenameUpsSettingsPath::OLD_PREFIX)
+        ->and(RenameUpsSettingsPath::getPrefixBeforeRename('postnl'))->toBe(Config::getCarrierPath('postnl'));
 });

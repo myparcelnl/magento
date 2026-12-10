@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use MyParcelNL\Magento\Service\NewShipment\FormData;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
-use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
@@ -56,9 +55,9 @@ it('withholds the receipt code option when the delivery type is unrecognised', f
     // beating the capability answer rather than agreeing with it.
     $formData = createNewShipmentBlockFor('teleport');
 
-    expect($formData->hasShipmentOption(Carrier::POSTNL, PackageType::PACKAGE_NAME, ShipmentOption::RECEIPT_CODE))
+    expect($formData->hasShipmentOption('postnl', PackageType::PACKAGE_NAME, ShipmentOption::RECEIPT_CODE))
         ->toBeFalse()
-        ->and($formData->hasShipmentOption(Carrier::POSTNL, PackageType::PACKAGE_NAME, ShipmentOption::SIGNATURE))
+        ->and($formData->hasShipmentOption('postnl', PackageType::PACKAGE_NAME, ShipmentOption::SIGNATURE))
         ->toBeTrue();
 });
 

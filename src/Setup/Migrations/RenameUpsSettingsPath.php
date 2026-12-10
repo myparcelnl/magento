@@ -6,6 +6,7 @@ namespace MyParcelNL\Magento\Setup\Migrations;
 
 use Magento\Config\Model\ResourceModel\Config\Data\CollectionFactory;
 use Magento\Framework\App\Config\Storage\WriterInterface;
+use MyParcelNL\Magento\Service\Config;
 
 /**
  * Moves the stored UPS settings from `myparcelnl_magento_ups_settings/` to the carrier's own name.
@@ -25,6 +26,14 @@ class RenameUpsSettingsPath
     {
         $this->collectionFactory = $collectionFactory;
         $this->configWriter      = $configWriter;
+    }
+
+    /** Get the settings prefix a carrier's rows have before this migration runs. */
+    public static function getPrefixBeforeRename(string $carrierName): string
+    {
+        $prefix = Config::getCarrierPath($carrierName);
+
+        return self::NEW_PREFIX === $prefix ? self::OLD_PREFIX : $prefix;
     }
 
     /** Move the rows in every scope. */

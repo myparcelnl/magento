@@ -7,8 +7,6 @@ namespace MyParcelNL\Magento\Service;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
-use MyParcelNL\Magento\Service\AccountSettings\PostnlMailboxInternational;
-use MyParcelNL\Sdk\Model\Carrier\CarrierPostNL;
 use MyParcelNL\Sdk\Services\CountryCodes;
 
 /**
@@ -17,22 +15,19 @@ use MyParcelNL\Sdk\Services\CountryCodes;
  */
 class PackageTypeResolver
 {
-    private Config                     $config;
-    private ProductAttributes          $attributes;
-    private Weight                     $weight;
-    private PostnlMailboxInternational $postnlMailboxInternational;
+    private Config            $config;
+    private ProductAttributes $attributes;
+    private Weight            $weight;
 
     public function __construct(
-        Config                     $config,
-        ProductAttributes          $attributes,
-        Weight                     $weight,
-        PostnlMailboxInternational $postnlMailboxInternational
+        Config            $config,
+        ProductAttributes $attributes,
+        Weight            $weight
     )
     {
-        $this->config                     = $config;
-        $this->attributes                 = $attributes;
-        $this->weight                     = $weight;
-        $this->postnlMailboxInternational = $postnlMailboxInternational;
+        $this->config     = $config;
+        $this->attributes = $attributes;
+        $this->weight     = $weight;
     }
 
     /**
@@ -44,7 +39,7 @@ class PackageTypeResolver
      */
     public function getCandidates(array $allowed, string $carrierName, string $country, ?int $storeId): PackageTypeCandidates
     {
-        $carrierPath = Config::CARRIERS_XML_PATH_MAP[$carrierName];
+        $carrierPath = Config::getCarrierPath($carrierName);
         $candidates  = PackageTypeCandidates::createEmpty();
 
         foreach (PackageTypeCandidates::ALL as $packageTypeName) {
@@ -80,7 +75,7 @@ class PackageTypeResolver
         ?int                  $storeId
     ): string
     {
-        $carrierPath       = Config::CARRIERS_XML_PATH_MAP[$carrierName];
+        $carrierPath       = Config::getCarrierPath($carrierName);
         $digitalStampRange = $weightRanges[PackageType::DIGITAL_STAMP_NAME] ?? WeightRange::unbounded();
         $mailboxRange      = $weightRanges[PackageType::MAILBOX_NAME] ?? WeightRange::unbounded();
         $packageSmallRange = $weightRanges[PackageType::PACKAGE_SMALL_NAME] ?? WeightRange::unbounded();
@@ -143,8 +138,7 @@ class PackageTypeResolver
             return PackageType::DIGITAL_STAMP_NAME;
         }
 
-        if ($this->isMailboxAllowedTo($country, $carrierName, $storeId)
-            && $candidates->has(PackageType::MAILBOX_NAME)
+        if ($candidates->has(PackageType::MAILBOX_NAME)
             && $this->isWithinBounds(
                 $this->weight->getParcelWeightInGrams($weight, PackageType::MAILBOX),
                 $mailboxMaxGrams,
@@ -176,7 +170,7 @@ class PackageTypeResolver
      */
     public function fitsMailboxWeight(array $items, string $carrierName, WeightRange $range, ?int $storeId): bool
     {
-        $carrierPath = Config::CARRIERS_XML_PATH_MAP[$carrierName];
+        $carrierPath = Config::getCarrierPath($carrierName);
 
         return $this->areAllOn($carrierPath, ['mailbox/active'], $storeId)
             && $this->isWithinBounds(
@@ -225,15 +219,5 @@ class PackageTypeResolver
         }
 
         return null === $capabilityMaxGrams ? $grams : min($grams, $capabilityMaxGrams);
-    }
-
-    /** Abroad, the account setting decides, not capabilities: only a PostNL account has that setting. */
-    private function isMailboxAllowedTo(string $country, string $carrierName, ?int $storeId): bool
-    {
-        if (CountryCodes::CC_NL === $country) {
-            return true;
-        }
-
-        return CarrierPostNL::NAME === $carrierName && $this->postnlMailboxInternational->isEnabled($storeId);
     }
 }
