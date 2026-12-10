@@ -11,10 +11,10 @@ use MyParcelNL\Magento\Service\TrackTrace\FulfilmentOrders;
 use MyParcelNL\Magento\Service\TrackTrace\PpsBarcodeUpdate;
 use MyParcelNL\Magento\Service\TrackTrace\StatusOrderSelection;
 use MyParcelNL\Sdk\Collection\Fulfilment\OrderCollection;
-use MyParcelNL\Sdk\Model\Fulfilment\Order as FulfilmentOrder;
+use MyParcelNL\Sdk\Model\Fulfilment\Order as SdkOrderV1;
 
 /**
- * Pins the grouping of PPS orders per API key, the isolation between accounts, and that no store is
+ * Pins the grouping of Order v1 orders per API key, the isolation between accounts, and that no store is
  * matched against another store's response.
  */
 
@@ -52,7 +52,7 @@ function runPpsBarcodeUpdate(
     $calls = new class {
         /** @var string[] in call order */
         public array $queriedKeys  = [];
-        public array $fulfilment   = [];
+        public array $orderV1ShipmentsByIncrementId = [];
         public array $options      = [];
         public array $orderRow     = [];
         public array $orderFilters = [];
@@ -149,9 +149,9 @@ function runPpsBarcodeUpdate(
             return $orderCollection;
         }
     );
-    $orderCollection->shouldReceive('setFulfilmentTrackData')
-        ->andReturnUsing(static function (array $fulfilment) use ($orderCollection, $calls) {
-            $calls->fulfilment = $fulfilment;
+    $orderCollection->shouldReceive('setOrderV1TrackData')
+        ->andReturnUsing(static function (array $orderV1ShipmentsByIncrementId) use ($orderCollection, $calls) {
+            $calls->orderV1ShipmentsByIncrementId = $orderV1ShipmentsByIncrementId;
 
             return $orderCollection;
         });
@@ -221,14 +221,14 @@ it('matches each account response only against that account\'s own orders', func
 });
 
 it('hands the barcode and the MyParcel shipment id to the collection', function () {
-    // A PPS track has no myparcel_consignment_id, so updateMagentoTrack() cannot refresh it. Both
-    // facts have to travel from the fulfilment response or the track keeps its placeholder.
+    // An Order v1 track has no myparcel_shipment_id, so updateMagentoTrack() cannot refresh it. Both
+    // facts have to travel from the Order v1 response or the track keeps its placeholder.
     [$calls] = runPpsBarcodeUpdate(
         [['increment_id' => '100000001', 'entity_id' => 1, 'store_id' => 1]],
         ['KEY_A' => new OrderCollection([shippedApiOrder('100000001', '3SMYPA123', 4242)])]
     );
 
-    expect($calls->fulfilment)->toBe(['100000001' => [['barcode' => '3SMYPA123', 'shipmentId' => 4242]]]);
+    expect($calls->orderV1ShipmentsByIncrementId)->toBe(['100000001' => [['barcode' => '3SMYPA123', 'shipmentId' => 4242]]]);
 });
 
 it('still carries the barcode when the response names no shipment id', function () {
@@ -238,7 +238,7 @@ it('still carries the barcode when the response names no shipment id', function 
         ['KEY_A' => new OrderCollection([shippedApiOrder('100000001', '3SMYPA123')])]
     );
 
-    expect($calls->fulfilment)->toBe(['100000001' => [['barcode' => '3SMYPA123', 'shipmentId' => null]]]);
+    expect($calls->orderV1ShipmentsByIncrementId)->toBe(['100000001' => [['barcode' => '3SMYPA123', 'shipmentId' => null]]]);
 });
 
 it('leaves an order the backoffice has not shipped yet completely alone', function () {
@@ -248,7 +248,7 @@ it('leaves an order the backoffice has not shipped yet completely alone', functi
         ['KEY_A' => new OrderCollection([conceptApiOrder('100000001')])]
     );
 
-    expect($calls->fulfilment)->toBe([]);
+    expect($calls->orderV1ShipmentsByIncrementId)->toBe([]);
     $orderCollection->shouldNotHaveReceived('setNewMagentoShipment');
 });
 
@@ -299,12 +299,12 @@ it('tells the collection not to add a second track to a shipment that has one', 
 });
 
 /*
- * A fulfilment order can hold several shipments, all created in one run: separate shipments side by
+ * An Order v1 order can hold several shipments, all created in one run: separate shipments side by
  * side are one order_shipments entry each. A multicollo is one entry instead, and its colli are
  * expanded from the shipment API by updateMagentoTrack(), so they are tested there.
  */
 
-it('carries every shipped shipment of one fulfilment order', function () {
+it('carries every shipped shipment of one Order v1 order', function () {
     [$calls] = runPpsBarcodeUpdate(
         [['increment_id' => '100000001', 'entity_id' => 1, 'store_id' => 1]],
         ['KEY_A' => new OrderCollection([
@@ -315,7 +315,7 @@ it('carries every shipped shipment of one fulfilment order', function () {
         ])]
     );
 
-    expect($calls->fulfilment)->toBe(['100000001' => [
+    expect($calls->orderV1ShipmentsByIncrementId)->toBe(['100000001' => [
         ['barcode' => '3SA', 'shipmentId' => 1],
         ['barcode' => '3SB', 'shipmentId' => 2],
     ]]);
@@ -333,7 +333,7 @@ it('leaves a concept behind while carrying its shipped siblings', function () {
     );
 
     // The first order_shipments entry is a concept; the shipped one after it still counts.
-    expect($calls->fulfilment)->toBe(['100000001' => [['barcode' => '3SB', 'shipmentId' => 2]]]);
+    expect($calls->orderV1ShipmentsByIncrementId)->toBe(['100000001' => [['barcode' => '3SB', 'shipmentId' => 2]]]);
 });
 
 it('ignores a cancelled shipment among the shipped ones', function () {
@@ -347,7 +347,7 @@ it('ignores a cancelled shipment among the shipped ones', function () {
         ])]
     );
 
-    expect($calls->fulfilment)->toBe(['100000001' => [['barcode' => '3SA', 'shipmentId' => 1]]]);
+    expect($calls->orderV1ShipmentsByIncrementId)->toBe(['100000001' => [['barcode' => '3SA', 'shipmentId' => 1]]]);
 });
 
 it('reads an empty barcode as no barcode yet, as a missing one', function () {
@@ -362,7 +362,7 @@ it('reads an empty barcode as no barcode yet, as a missing one', function () {
         ])]
     );
 
-    expect($calls->fulfilment)->toBe(['100000001' => [
+    expect($calls->orderV1ShipmentsByIncrementId)->toBe(['100000001' => [
         ['barcode' => TrackNumber::PRINTED, 'shipmentId' => 1],
         ['barcode' => TrackNumber::PRINTED, 'shipmentId' => 2],
     ]]);

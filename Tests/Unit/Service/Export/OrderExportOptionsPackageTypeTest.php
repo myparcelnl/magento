@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
-use MyParcelNL\Magento\Service\Export\OrderShipmentOptions;
+use MyParcelNL\Magento\Service\Export\OrderExportOptions;
 
 /** Precedence only: what the order stored, then package. */
 function packageTypeOf(array $stored, int $fallbackType = PackageType::PACKAGE): int
@@ -12,7 +12,7 @@ function packageTypeOf(array $stored, int $fallbackType = PackageType::PACKAGE):
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getPackageType')->andReturn($fallbackType);
 
-    return createOrderShipmentOptions([], $stored, $defaultOptions)->packageType();
+    return createOrderExportOptions([], $stored, $defaultOptions)->packageTypeToShip();
 }
 
 it('takes the package type the order stored', function () {
@@ -54,7 +54,7 @@ it('reads an empty delivery options column as no choice, rather than failing to 
         ->andReturn(new Magento\Framework\Serialize\Serializer\Json());
     $objectManager->shouldReceive('get')->with(\MyParcelNL\Magento\Service\Dating::class)->andReturn(datingOn(date('Y-m-d')));
 
-    $options = new OrderShipmentOptions($objectManager, createOrder(['deliveryOptions' => '']), $defaultOptions);
+    $options = new OrderExportOptions($objectManager, createOrder(['deliveryOptions' => '']), $defaultOptions);
 
-    expect($options->deliveryOptions()->getCarrier())->toBe('postnl');
+    expect($options->deliveryOptionsToShip()->getCarrier())->toBe('postnl');
 });

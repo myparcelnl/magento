@@ -11,7 +11,7 @@ it('sends the delivery date with a package small', function () {
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::PACKAGE_SMALL);
 
-    $subject = createOrderShipmentOptions(
+    $subject = createOrderExportOptions(
         [],
         ['deliveryType' => 'standard', 'date' => '2099-08-20'],
         $defaultOptions,
@@ -19,7 +19,7 @@ it('sends the delivery date with a package small', function () {
         'DE'
     );
 
-    expect($subject->shipmentOptions()->getDeliveryDate())->toBe('2099-08-20 00:00:00');
+    expect($subject->sdkShipmentOptions()->getDeliveryDate())->toBe('2099-08-20 00:00:00');
 });
 
 /** The API refuses a delivery date for DPD and bpost, and together with collect. */
@@ -29,11 +29,11 @@ function deliveryDateSentFor(string $carrier, array $chosen = []): ?string
     $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::PACKAGE);
     $defaultOptions->shouldReceive('getCarrierName')->andReturn($carrier);
 
-    return createOrderShipmentOptions(
+    return createOrderExportOptions(
         $chosen,
         ['carrier' => $carrier, 'deliveryType' => 'standard', 'date' => '2099-08-20'],
         $defaultOptions
-    )->shipmentOptions()->getDeliveryDate();
+    )->sdkShipmentOptions()->getDeliveryDate();
 }
 
 it('sends no delivery date for a carrier that refuses one', function (string $carrier) {
@@ -49,7 +49,7 @@ it('sends no delivery date when none is stored', function () {
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::PACKAGE);
 
-    $subject = createOrderShipmentOptions([], ['deliveryType' => 'standard', 'date' => ''], $defaultOptions);
+    $subject = createOrderExportOptions([], ['deliveryType' => 'standard', 'date' => ''], $defaultOptions);
 
-    expect($subject->shipmentOptions()->getDeliveryDate())->toBeNull();
+    expect($subject->sdkShipmentOptions()->getDeliveryDate())->toBeNull();
 });

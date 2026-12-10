@@ -14,7 +14,7 @@ use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
 use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
 use MyParcelNL\Magento\Service\LogContext;
-use MyParcelNL\Sdk\Model\Fulfilment\Order as FulfilmentOrder;
+use MyParcelNL\Sdk\Model\Fulfilment\Order as SdkOrderV1;
 use Throwable;
 
 /**
@@ -70,7 +70,7 @@ class PpsBarcodeUpdate
                 $apiOrders = $this->fulfilmentOrders->query($apiKey);
             } catch (Throwable $e) {
                 // One unreachable account must not cost the other accounts their update.
-                Logger::warning('PPS: could not poll one account', LogContext::of($e));
+                Logger::warning('Order v1: could not poll one account', LogContext::of($e));
                 continue;
             }
 
@@ -109,7 +109,7 @@ class PpsBarcodeUpdate
 
         // Every run logs this; the notices below log only a change.
         Logger::debug(sprintf(
-            'PPS: %d order(s) awaiting a barcode over %d account(s); the API returned %d, of which '
+            'Order v1: %d order(s) awaiting a barcode over %d account(s); the API returned %d, of which '
             . '%d matched and %d shipped, carrying %d shipment(s)',
             $tally['awaiting'],
             $tally['accounts'],
@@ -137,7 +137,7 @@ class PpsBarcodeUpdate
             return;
         }
 
-        Logger::notice(sprintf('PPS: update orders %s', implode(', ', $orderIncrementIds)));
+        Logger::notice(sprintf('Order v1: update orders %s', implode(', ', $orderIncrementIds)));
         $this->orderSelection->loadRecentOrders($collection, array_values($entityIdByIncrementId));
 
         // Do not call setNewMyParcelTracks(): it builds a v11 Shipment per track for a create this
@@ -146,14 +146,14 @@ class PpsBarcodeUpdate
         $collection->setOption('create_track_if_one_already_exist', false)
                    ->setNewMagentoShipment(false)
                    ->setMagentoTrack()
-                   ->setFulfilmentTrackData($fulfilment)
+                   ->setOrderV1TrackData($fulfilment)
                    ->updateMagentoTrack();
 
         $tally['order_row'] = $this->writeBarcodeWhereNoTrack($fulfilment, $entityIdByIncrementId);
 
         if ($tally['order_row'] || $tally['without_id']) {
             Logger::notice(sprintf(
-                'PPS: %d order(s) got their barcode on the order row, as no MyParcel track carries a real barcode; '
+                'Order v1: %d order(s) got their barcode on the order row, as no MyParcel track carries a real barcode; '
                 . '%d shipment(s) came back with no id, so they get no status',
                 $tally['order_row'],
                 $tally['without_id']
@@ -162,15 +162,15 @@ class PpsBarcodeUpdate
     }
 
     /**
-     * Every shipped shipment of one fulfilment order, in the order the API listed them.
+     * Get every shipped shipment of one Order v1 order, in the order the API listed them.
      *
      * order_shipments passes through the SDK as a raw array with no model behind it, so each key is
-     * read defensively. The shipped check is per entry: a fulfilment order can hold a concept or a
+     * read defensively. The shipped check is per entry: an Order v1 order can hold a concept or a
      * cancelled shipment beside shipped ones, in any position.
      *
      * @return array<int,array{barcode: string, shipmentId: int|null}>
      */
-    private function getShippedShipments(FulfilmentOrder $apiOrder): array
+    private function getShippedShipments(SdkOrderV1 $apiOrder): array
     {
         $shipments = [];
         $seenIds   = [];

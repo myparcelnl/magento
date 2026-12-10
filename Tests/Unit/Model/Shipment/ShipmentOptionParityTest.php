@@ -23,8 +23,8 @@ function sdkOptionsFor(array $chosen, ?array $storedDeliveryOptions = null, ?Cap
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::PACKAGE);
 
-    return createOrderShipmentOptions($chosen, $storedDeliveryOptions, $defaultOptions, [], 'NL', $capabilities)
-        ->shipmentOptions();
+    return createOrderExportOptions($chosen, $storedDeliveryOptions, $defaultOptions, [], 'NL', $capabilities)
+        ->sdkShipmentOptions();
 }
 
 /** PostNL capabilities that also offer $v2Option, an option the module has no rule for. */

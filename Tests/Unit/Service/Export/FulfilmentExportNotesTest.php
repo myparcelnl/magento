@@ -9,7 +9,7 @@ use MyParcelNL\Magento\Service\Export\ExportErrorRecorder;
 use MyParcelNL\Magento\Service\Export\FulfilmentExport;
 
 /**
- * The status-history comments a PPS export sends as order notes.
+ * The status-history comments an Order v1 export sends as order notes.
  *
  * One status-history query per chunk, not one per order.
  */

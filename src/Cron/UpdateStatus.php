@@ -50,8 +50,8 @@ class UpdateStatus
         // One collection for both passes: the option the PPS pass sets must hold for the poll too.
         $collection = $this->orderCollectionFactory->create();
 
-        // Not gated on the account's current mode: the PPS pass selects only orders a PPS export
-        // marked, so an account that moved off order v1 still gets its in-flight orders. PPS only
+        // Not gated on the account's current mode: the Order v1 pass selects only orders an Order v1 export
+        // marked, so an account that moved off order v1 still gets its in-flight orders. Order v1 only
         // acquires barcodes, and the poll below carries a shipment on from there, for either mode.
         $this->ppsBarcodeUpdate->update($collection);
 

@@ -35,7 +35,7 @@ it('does not blank a stored link on an empty string', function () {
 });
 
 it('leaves a track the response said nothing about untouched', function () {
-    // This is the shape a PPS track has before its shipment id is stored: nothing to refresh by.
+    // This is the shape an Order v1 track has before its shipment id is stored: nothing to refresh by.
     [$collection, $saved] = collectionRefreshing(0, []);
 
     $collection->updateMagentoTrack();
@@ -46,7 +46,7 @@ it('leaves a track the response said nothing about untouched', function () {
 });
 
 it('reads the tracks once per pass, and hands every caller the same objects', function () {
-    // updateMagentoTrack() reads the shipment id that setFulfilmentTrackData() wrote back off these
+    // updateMagentoTrack() reads the shipment id that setOrderV1TrackData() wrote back off these
     // objects, so fresh instances lose it unless every writer saves first.
     $track      = recordingTrack([], ['getParentId' => 7, 'getData' => 0]);
     $shipment   = createShipment(['getId' => 7, 'getEntityId' => 7]);
@@ -62,7 +62,7 @@ it('reads the tracks once per pass, and hands every caller the same objects', fu
     );
 
     $collection->getExportedShipmentIds();
-    $collection->getMyparcelConsignmentIdsByApiKey();
+    $collection->getMyParcelShipmentIdsByApiKey();
 
     expect($reads)->toBe(1)
         ->and($loads)->toBe(1);
