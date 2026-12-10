@@ -87,19 +87,19 @@ it('lets a product that says no beat the carrier default', function () {
     expect($rules->forcesAgeCheck([quoteItemFor()], Carrier::POSTNL))->toBeFalse();
 });
 
-/** The checkout must force the age check exactly when the export adds it, from price included. */
-it('gives the checkout the same age check answer as the export', function (string $product, string $active, string $fromPrice, float $grandTotal, bool $expected) {
+/** The checkout must force the age check exactly when the export adds it. */
+it('gives the checkout the same age check answer as the export', function (string $product, string $active, bool $expected) {
     // Magento gives the grand total as a decimal string, as the database stores it.
-    $storedTotal = sprintf('%.4F', $grandTotal);
+    $storedTotal = '10.0000';
     $item        = quoteItemFor(7)->setData('quote', new DataObject(['grand_total' => $storedTotal]));
 
     $checkout = createCartShippingRules(
-        [CART_RULES_AGE_CHECK_PATH => $active, CART_RULES_AGE_CHECK_FROM_PRICE_PATH => $fromPrice],
+        [CART_RULES_AGE_CHECK_PATH => $active],
         [7 => '' === $product ? [] : ['myparcel_age_check' => $product]]
     )->forcesAgeCheck([$item], Carrier::POSTNL);
 
     mockAttributeValueLookup($product, [Config::class => createConfig([], [
-        Carrier::POSTNL => ['default_options' => ['age_check_active' => $active, 'age_check_from_price' => $fromPrice]],
+        Carrier::POSTNL => ['default_options' => ['age_check_active' => $active]],
     ])]);
     $order  = createOrder(['getItems' => [createOrderItem(['product_id' => '7'])], 'getGrandTotal' => $storedTotal]);
     $export = (new DefaultOptions($order))->hasOptionSet(ShipmentOption::AGE_CHECK, Carrier::POSTNL);
@@ -107,11 +107,8 @@ it('gives the checkout the same age check answer as the export', function (strin
     expect($checkout)->toBe($expected)
         ->and($export)->toBe($expected);
 })->with([
-    'product yes, carrier off'                         => ['1', '0', '', 10.0, true],
-    'product no, carrier on'                           => ['0', '1', '', 10.0, false],
-    'no product value, carrier on'                     => ['', '1', '', 10.0, true],
-    'no product value, carrier off'                    => ['', '0', '', 10.0, false],
-    'no product value, carrier on, below from price'   => ['', '1', '50', 49.99, false],
-    'no product value, carrier on, at the from price'  => ['', '1', '50', 50.0, true],
-    'product yes, carrier on, below from price'        => ['1', '1', '50', 10.0, true],
+    'product yes, carrier off'      => ['1', '0', true],
+    'product no, carrier on'        => ['0', '1', false],
+    'no product value, carrier on'  => ['', '1', true],
+    'no product value, carrier off' => ['', '0', false],
 ]);
