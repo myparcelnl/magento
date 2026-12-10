@@ -106,10 +106,8 @@ class CreateAndPrintMyParcelTrack extends Action
         }
 
         $this->orderCollection->setOptionsFromParameters()
-                              ->setNewMagentoShipment()
+                              ->setNewMagentoShipment(true, true)
         ;
-
-        $this->orderCollection->reload();
 
         if (! $this->orderCollection->hasShipment()) {
             $this->messageManager->addErrorMessage(__(MagentoCollection::ERROR_ORDER_HAS_NO_SHIPMENT));
