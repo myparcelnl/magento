@@ -6,23 +6,26 @@ use Magento\Catalog\Model\ResourceModel\Product\Collection as ProductCollection;
 use Magento\Framework\App\ObjectManager;
 use Magento\Framework\Message\ManagerInterface;
 use Magento\Framework\ObjectManagerInterface;
-use Psr\Log\LoggerInterface;
 use Magento\Framework\Serialize\Serializer\Json as JsonSerializer;
-use MyParcelNL\Magento\Service\Export\CustomsDeclarationBuilder;
-use MyParcelNL\Magento\Service\Export\OrderShipmentOptions;
-use MyParcelNL\Magento\Service\Export\FulfilmentRecipients;
-use MyParcelNL\Magento\Service\Export\RecipientFields;
-use MyParcelNL\Magento\Service\Export\ShipmentBuilder;
-use MyParcelNL\Magento\Service\Export\ShipmentValidator;
-use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
+use MyParcelNL\Magento\Model\Settings\Proposition;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesProvider;
 use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Magento\Service\Export\CustomsDeclarationBuilder;
+use MyParcelNL\Magento\Service\Export\FulfilmentRecipients;
+use MyParcelNL\Magento\Service\Export\OrderShipmentOptions;
+use MyParcelNL\Magento\Service\Export\RecipientFields;
+use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
+use MyParcelNL\Magento\Service\Export\ShipmentBuilder;
+use MyParcelNL\Magento\Service\Export\ShipmentValidator;
 use MyParcelNL\Magento\Service\ProductAttributes;
 use MyParcelNL\Magento\Service\Weight;
+use MyParcelNL\Sdk\Services\CountryCodes;
 use MyParcelNL\Sdk\Services\CountryService;
+use Psr\Log\LoggerInterface;
 
 /**
  * An OrderShipmentOptions for an order to $countryId with $stored as its delivery options column,
@@ -74,6 +77,25 @@ function createExportConfig(?string $apiKey, ?int $apiKeyStoreId = null, array $
         : createConfig($extraValues, [], [$apiKeyStoreId => ['api/key' => $apiKey]]);
 }
 
+/** A StoredAccount whose every store and key has the listed proposition at home in $countryCode. */
+function storedAccountAt(string $countryCode): StoredAccount
+{
+    $proposition = null;
+
+    foreach (Proposition::ids() as $id) {
+        if ($countryCode === Proposition::forId($id)->getCountryCode()) {
+            $proposition = Proposition::forId($id);
+        }
+    }
+
+    return Mockery::mock(StoredAccount::class, [
+        'propositionForStore'  => $proposition,
+        'propositionForApiKey' => $proposition,
+        'homeCountryForStore'  => $countryCode,
+        'homeCountryForApiKey' => $countryCode,
+    ]);
+}
+
 /**
  * The object manager both export builders resolve their collaborators through, and the static
  * singleton their DefaultOptions reaches for. Returned so a caller can add its own expectations.
@@ -87,6 +109,8 @@ function mockExportObjectManager(Config $config): ObjectManagerInterface
     $objectManager->shouldReceive('get')->with(ShipmentApiProvider::class)
         ->andReturn(createShipmentApiProvider($config));
     $objectManager->shouldReceive('get')->with(ShipmentValidator::class)->andReturn(new ShipmentValidator());
+    $storedAccount = storedAccountAt(CountryCodes::CC_NL);
+    $objectManager->shouldReceive('get')->with(StoredAccount::class)->andReturn($storedAccount);
     $objectManager->shouldReceive('get')->with(RecipientFields::class)->andReturn(new RecipientFields());
     $objectManager->shouldReceive('get')->with(FulfilmentRecipients::class)
         ->andReturn(new FulfilmentRecipients(new RecipientFields()));
@@ -101,7 +125,7 @@ function mockExportObjectManager(Config $config): ObjectManagerInterface
     // DefaultOptions, constructed for real inside the builders, reaches for the static
     // ObjectManager singleton rather than the instance injected above: for Config, and for the
     // product age check attribute, which answers "no opinion" here.
-    mockAttributeValueLookup('', [Config::class => $config]);
+    mockAttributeValueLookup('', [Config::class => $config, StoredAccount::class => $storedAccount]);
 
     return $objectManager;
 }

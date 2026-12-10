@@ -13,13 +13,10 @@ use Throwable;
  * Carrier names and labels.
  *
  * The lowercase names are ours and are config path segments. Each one derives from the carrier's
- * Core API v2 name, and the SDK's carrier table answers the way back. Only LOCAL_COUNTRY_MAP names a carrier.
+ * Core API v2 name, and the SDK's carrier table answers the way back, so no carrier is listed here.
  */
 class Carrier
 {
-    /** The carriers whose local country is not NL. @TODO INT-1289: read the local country from the account. */
-    private const LOCAL_COUNTRY_MAP = ['dpd' => CountryCodes::CC_BE];
-
     /** @var array<string, string>|null module name => v2 name, for every carrier the SDK knows */
     private static ?array $v2Names = null;
 
@@ -61,12 +58,6 @@ class Carrier
     public static function isExportable(string $name): bool
     {
         return null !== self::idFor($name);
-    }
-
-    /** Get the carrier's local country: BE for DPD, NL for every other carrier. */
-    public static function localCountryCodeFor(?string $name): string
-    {
-        return self::LOCAL_COUNTRY_MAP[$name] ?? CountryCodes::CC_NL;
     }
 
     /** The carrier's label, from the SDK. Its own name back for one the SDK does not know. */

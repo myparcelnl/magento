@@ -6,6 +6,7 @@ use Magento\Checkout\Model\Session;
 use Magento\Quote\Model\Quote;
 use Magento\Store\Model\StoreManagerInterface;
 use MyParcelNL\Magento\Model\Quote\Checkout;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 use MyParcelNL\Magento\Service\CartShippingRules;
 use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
@@ -36,6 +37,7 @@ function activeCarriersFor(array $contracted, array $switchedOn): array
         Mockery::mock(StoreManagerInterface::class),
         Mockery::mock(CapabilitiesLookup::class),
         storedContractFor(1, $contracted),
+        Mockery::mock(StoredAccount::class),
         $session
     );
 

@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Message\ManagerInterface;
 use MyParcelNL\Magento\Cron\UpdateStatus;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
-use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\Export\NewShipmentExport;
 use MyParcelNL\Magento\Service\Export\ShipmentBuilderFactory;
 use MyParcelNL\Magento\Service\Export\ShipmentExportService;
@@ -19,15 +20,17 @@ use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
  */
 
 /**
- * The service in PPS mode, with the grid writes recorded. No mock but the grid columns answers,
- * so a label build in PPS mode fails the test.
+ * The service for an account with order v1, with the grid writes recorded. No mock but the grid
+ * columns answers, so a label build for a PPS export fails the test.
  *
  * @param array<string,string> $columns what the tracks add up to
  */
-function ppsShipmentExport(array &$written, array $columns = ['track_status' => '', 'track_number' => '']): NewShipmentExport
-{
-    $config = Mockery::mock(Config::class);
-    $config->shouldReceive('getExportMode')->andReturn(Config::EXPORT_MODE_PPS);
+function ppsShipmentExport(
+    array          &$written,
+    array          $columns = ['track_status' => '', 'track_number' => ''],
+    ?StoredAccount $storedAccount = null
+): NewShipmentExport {
+    $storedAccount ??= Mockery::mock(StoredAccount::class, ['hasOrderV1ForExport' => true]);
 
     $gridColumns = Mockery::mock(OrderGridColumns::class);
     $gridColumns->shouldReceive('columnsForTracks')->andReturn($columns);
@@ -38,7 +41,7 @@ function ppsShipmentExport(array &$written, array $columns = ['track_status' => 
     });
 
     return new NewShipmentExport(
-        $config,
+        $storedAccount,
         $gridColumns,
         Mockery::mock(ShipmentTracks::class),
         Mockery::mock(ShipmentExportService::class),
@@ -150,4 +153,16 @@ it('exports a PPS order without building a label shipment and marks it exported'
 it('leaves the grid alone when the PPS export did not confirm the order', function () {
     expect(ppsExportGridWrites(null, null))->toBe([])
         ->and(ppsExportGridWrites('uuid-1', 'uuid-1'))->toBe([]);
+});
+
+it('refuses the export with the import error, before it reads the options, when the account has no stored features', function () {
+    stubAccountSettingsReader([
+        settingsPathFor('old-row-key') => accountSettingsRow([], ['account' => ['id' => 6, 'proposition_id' => 1]]),
+    ]);
+    $written = [];
+    $export  = ppsShipmentExport($written, [], storedAccountForStores([4 => 'old-row-key']));
+
+    // Unstubbed: reading the options, the first step of an export, fails this test.
+    expect(fn() => $export->export(createShipment(['getStoreId' => 4]), Mockery::mock(MagentoOrderCollection::class)))
+        ->toThrow(LocalizedException::class, StoredAccount::ERROR_FEATURES_UNKNOWN);
 });

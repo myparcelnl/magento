@@ -6,6 +6,7 @@ namespace MyParcelNL\Magento\Service\AccountSettings;
 
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\Config\Storage\WriterInterface;
+use MyParcelNL\Magento\Model\Settings\AccountSettings;
 use MyParcelNL\Magento\Service\Capabilities\Client;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Hash\Fingerprint;
@@ -17,11 +18,9 @@ use Throwable;
 /**
  * Fetches a MyParcel account's settings and caches them under the api key's fingerprint.
  *
- * Two sources, one row: the account and its shop come from AccountLookup, the
- * contract definitions from the capabilities client in a single unfiltered call.
- *
- * Throws whatever the SDK throws: an invalid key must surface, but must not abort a config save, so the
- * observer catches it.
+ * One row from three sources: AccountLookup, one unfiltered contract definitions call
+ * and whoami. Throws what the SDK throws: an invalid key must surface, so the observer catches it
+ * to keep a config save from failing.
  */
 class Importer
 {
@@ -32,6 +31,7 @@ class Importer
     private Client               $client;
     private AccountLookup        $accountLookup;
     private ContractDefinitions  $contractDefinitions;
+    private AccountFeatures      $accountFeatures;
 
     public function __construct(
         WriterInterface      $configWriter,
@@ -40,7 +40,8 @@ class Importer
         LoggerInterface      $logger,
         Client               $client,
         AccountLookup        $accountLookup,
-        ContractDefinitions  $contractDefinitions
+        ContractDefinitions  $contractDefinitions,
+        AccountFeatures      $accountFeatures
     ) {
         $this->configWriter        = $configWriter;
         $this->scopeConfig         = $scopeConfig;
@@ -49,16 +50,18 @@ class Importer
         $this->client              = $client;
         $this->accountLookup       = $accountLookup;
         $this->contractDefinitions = $contractDefinitions;
+        $this->accountFeatures     = $accountFeatures;
     }
 
     /**
-     * Check whether this account's settings are stored, so a caller can heal a missing row without an
-     * API call on every save. A row without contract definitions, or with an empty list, counts as
-     * missing: rows stored before 6.0.0 have none, and an account that answered none is asked again.
+     * Check whether this account's settings are cached in full. A row without features, or without a
+     * non-empty list of contract definitions, counts as missing, because the export reads both.
      */
     public function hasSettingsFor(string $apiKey): bool
     {
-        return null !== $this->contractDefinitions->storedItems($apiKey);
+        $stored = $this->scopeConfig->getValue(Config::XML_PATH_ACCOUNT_SETTINGS . $this->fingerprint->of($apiKey));
+
+        return null !== self::featuresOf($stored) && null !== $this->contractDefinitions->storedItems($apiKey);
     }
 
     /**
@@ -76,7 +79,9 @@ class Importer
         $fingerprint = $this->fingerprint->of($apiKey);
         $path        = Config::XML_PATH_ACCOUNT_SETTINGS . $fingerprint;
         $before      = $this->scopeConfig->getValue($path);
-        $row         = (string) json_encode($this->createArray($this->fetchConfigurations($apiKey)));
+        $row         = (string) json_encode(
+            $this->createArray($this->fetchConfigurations($apiKey), self::featuresOf($before))
+        );
 
         $this->configWriter->save($path, $row);
 
@@ -110,6 +115,7 @@ class Importer
                 'shop'                 => $shop,
                 'account'              => $account,
                 'contract_definitions' => $this->fetchContractDefinitions($apiKey),
+                'features'             => $this->fetchFeatures($apiKey),
             ]
         );
     }
@@ -149,27 +155,70 @@ class Importer
     }
 
     /**
+     * Fetch the account features, or null when whoami fails.
+     * On null, createArray() keeps the stored features, so a transient failure does not change the export.
+     *
+     * @return string[]|null
+     */
+    private function fetchFeatures(string $apiKey): ?array
+    {
+        try {
+            return $this->accountFeatures->forApiKey($apiKey);
+        } catch (Throwable $e) {
+            $this->logger->warning(
+                'The account features could not be fetched. The stored features stay until the next import; an account without any cannot export until then.',
+                LogContext::of($e)
+            );
+
+            return null;
+        }
+    }
+
+    /**
+     * @param mixed $storedRow the raw config value
+     *
+     * @return string[]|null
+     */
+    private static function featuresOf($storedRow): ?array
+    {
+        $decoded = is_string($storedRow) ? json_decode($storedRow, true) : null;
+
+        return is_array($decoded) ? AccountSettings::featuresIn($decoded) : null;
+    }
+
+    /**
      * @param \MyParcelNL\Sdk\Support\Collection $settings
+     * @param string[]|null                      $storedFeatures of the replaced row, kept when whoami failed
      *
      * @return array
      */
-    private function createArray(Collection $settings): array
+    private function createArray(Collection $settings, ?array $storedFeatures = null): array
     {
         /** @var \MyParcelNL\Sdk\Model\Account\Shop $shop */
         $shop = $settings->get('shop');
         /** @var \MyParcelNL\Sdk\Model\Account\Account $account */
         $account = $settings->get('account');
 
-        return [
-            'shop'                 => [
+        $row = [
+            'shop'    => [
                 'id'   => $shop->getId(),
                 'name' => $shop->getName(),
             ],
-            'account'              => $account->toArray(),
-        ] + (null === $settings->get('contract_definitions') ? [] : [
-            // Stored verbatim: a generated model is an allow-list and would drop the insurance
-            // bounds the settings screen reads. Left out when unknown, so hasSettingsFor() asks again.
-            'contract_definitions' => $settings->get('contract_definitions'),
-        ]);
+            'account' => $account->toArray(),
+        ];
+
+        // Stored verbatim: a generated model is an allow-list and would drop the insurance bounds
+        // the settings screen reads. Left out when unknown, so hasSettingsFor() asks again.
+        if (null !== $settings->get('contract_definitions')) {
+            $row['contract_definitions'] = $settings->get('contract_definitions');
+        }
+
+        $features = $settings->get('features') ?? $storedFeatures;
+
+        if (null !== $features) {
+            $row['features'] = $features;
+        }
+
+        return $row;
     }
 }

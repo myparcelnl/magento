@@ -7,7 +7,7 @@ namespace MyParcelNL\Magento\Service;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
-use MyParcelNL\Sdk\Services\CountryCodes;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 
 /**
  * Resolves the package type one cart ships as with one carrier. Holds no state of its own, so one
@@ -18,16 +18,19 @@ class PackageTypeResolver
     private Config            $config;
     private ProductAttributes $attributes;
     private Weight            $weight;
+    private StoredAccount     $storedAccount;
 
     public function __construct(
         Config            $config,
         ProductAttributes $attributes,
-        Weight            $weight
+        Weight            $weight,
+        StoredAccount     $storedAccount
     )
     {
-        $this->config     = $config;
-        $this->attributes = $attributes;
-        $this->weight     = $weight;
+        $this->config        = $config;
+        $this->attributes    = $attributes;
+        $this->weight        = $weight;
+        $this->storedAccount = $storedAccount;
     }
 
     /**
@@ -41,12 +44,13 @@ class PackageTypeResolver
     {
         $carrierPath = Config::getCarrierPath($carrierName);
         $candidates  = PackageTypeCandidates::createEmpty();
+        $homeCountry = $this->storedAccount->homeCountryForStore($storeId);
 
         foreach (PackageTypeCandidates::ALL as $packageTypeName) {
             // Each package type has a config group of the same name.
             $keys = ["{$packageTypeName}/active"];
 
-            if (PackageType::MAILBOX_NAME === $packageTypeName && CountryCodes::CC_NL !== $country) {
+            if (PackageType::MAILBOX_NAME === $packageTypeName && $homeCountry !== $country) {
                 $keys[] = 'mailbox/international_active';
             }
 
@@ -125,10 +129,8 @@ class PackageTypeResolver
             }
         }
 
-        // @TODO: let capabilities decide where a digital stamp may go, as they do for the other types.
         if ($digitalStamp
             && $candidates->has(PackageType::DIGITAL_STAMP_NAME)
-            && CountryCodes::CC_NL === $country
             && $this->isWithinBounds(
                 $this->weight->getParcelWeightInGrams($weight, PackageType::DIGITAL_STAMP),
                 $digitalStampRange->getMaxGrams(),

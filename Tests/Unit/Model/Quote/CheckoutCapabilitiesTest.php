@@ -7,6 +7,7 @@ use Magento\Quote\Model\Quote;
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use MyParcelNL\Magento\Model\Quote\Checkout;
+use MyParcelNL\Magento\Model\Settings\Proposition;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
@@ -14,6 +15,7 @@ use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Model\Source\WeightType;
 use MyParcelNL\Magento\Service\AccountSettings\ContractDefinitions;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 use MyParcelNL\Magento\Service\CartShippingRules;
 use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
@@ -76,7 +78,7 @@ function checkoutCollaborators(array $capabilities, string $country = 'NL', arra
 
 /**
  * @param array<string, object> $overrides collaborators by the keys of checkoutCollaborators(), or
- *                                         carrierSettings, storeManager, contractDefinitions
+ *                                         carrierSettings, storeManager, contractDefinitions, storedAccount
  * @return array{checkout: Checkout, cartRules: CartShippingRules, calls: object}
  */
 function createCheckoutWith(array $capabilities, string $country = 'NL', array $forced = [], array $overrides = []): array
@@ -94,6 +96,7 @@ function createCheckoutWith(array $capabilities, string $country = 'NL', array $
         $collaborators['storeManager'] ?? Mockery::mock(StoreManagerInterface::class),
         $collaborators['capabilityLookup'],
         $collaborators['contractDefinitions'] ?? contractFor($capabilities),
+        $collaborators['storedAccount'] ?? Mockery::mock(StoredAccount::class, ['propositionForStore' => null]),
         $session
     );
 
@@ -503,4 +506,23 @@ it('ships a cart abroad as a mailbox only when the capabilities of that country 
 })->with([
     'capabilities offer a mailbox' => [['PACKAGE', 'MAILBOX'], PackageType::MAILBOX_NAME],
     'capabilities offer no mailbox' => [['PACKAGE'], PackageType::PACKAGE_NAME],
+]);
+
+it('gives the widget the proposition of the store its account, or the default one', function (?int $id, string $name) {
+    $storedAccount = Mockery::mock(StoredAccount::class);
+    $storedAccount->shouldReceive('propositionForStore')->with(1)->andReturn(Proposition::forId($id));
+
+    $checkoutSetup = createCheckoutWith(
+        ['' => CapabilitySet::permissive()],
+        'NL',
+        [],
+        widgetCollaborators() + ['storedAccount' => $storedAccount]
+    );
+    $checkoutSetup['cartRules']->shouldReceive('getDropOffDelay')->andReturn(null)->byDefault();
+    $checkoutSetup['cartRules']->shouldReceive('excludesParcelLockers')->andReturn(false);
+
+    expect(widgetConfigOf($checkoutSetup['checkout'])['platform'])->toBe($name);
+})->with([
+    'listed'   => [3, 'belgie'],
+    'unlisted' => [99, 'myparcel'],
 ]);

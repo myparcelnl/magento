@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use MyParcelNL\Magento\Service\AccountSettings\AccountFeatures;
 use MyParcelNL\Magento\Service\Capabilities\Client;
 use Psr\Log\LoggerInterface;
 
@@ -28,18 +29,20 @@ function importerClientRefusing(): Client
     return $client;
 }
 
-it('reports settings present when a row with contract definitions exists for the key', function () {
-    expect(importerFor(contractRow())->hasSettingsFor('live-key'))->toBeTrue();
+it('reports settings present when a row with features and contract definitions exists for the key', function () {
+    $row = accountSettingsRow([contractDefinitionItem()], ['features' => []]);
+
+    expect(importerFor([settingsPathFor('live-key') => $row])->hasSettingsFor('live-key'))->toBeTrue();
 });
 
 it('treats a row with an empty list as absent, as the screens read it as unknown', function () {
-    $importer = importerFor([settingsPathFor('live-key') => '{"shop":1,"contract_definitions":[]}']);
+    $importer = importerFor([settingsPathFor('live-key') => '{"shop":1,"features":[],"contract_definitions":[]}']);
 
     expect($importer->hasSettingsFor('live-key'))->toBeFalse();
 });
 
 it('treats a row without contract definitions as absent, so the next save imports it again', function () {
-    $importer = importerFor([settingsPathFor('live-key') => '{"shop":1}']);
+    $importer = importerFor([settingsPathFor('live-key') => '{"shop":1,"features":[]}']);
 
     expect($importer->hasSettingsFor('live-key'))->toBeFalse();
 });
@@ -48,9 +51,15 @@ it('reports settings absent when no row exists at all', function () {
     expect(importerFor([])->hasSettingsFor('live-key'))->toBeFalse();
 });
 
+it('reports settings absent for a row stored before features were imported, so the next save completes it', function () {
+    $importer = importerFor([settingsPathFor('live-key') => '{"shop":1}']);
+
+    expect($importer->hasSettingsFor('live-key'))->toBeFalse();
+});
+
 it('does not mistake another key\'s row for its own', function () {
     // A usable row: an empty list reads as absent under any key, so it would hide a wrong lookup.
-    $importer = importerFor([settingsPathFor('other-key') => accountSettingsRow([contractDefinitionItem()])]);
+    $importer = importerFor([settingsPathFor('other-key') => accountSettingsRow([contractDefinitionItem()], ['features' => []])]);
 
     expect($importer->hasSettingsFor('live-key'))->toBeFalse();
 });
@@ -128,11 +137,47 @@ it('keeps insurance bounds verbatim on the way into storage', function () {
     expect($definitions[0]['options']['insurance']['max']['amount'])->toBe(500000);
 });
 
-it('stores shop, account and contract definitions and nothing else', function () {
+/** AccountFeatures that answers $features, or fails as whoami does when null. */
+function accountFeaturesAnswering(?array $features): AccountFeatures
+{
+    $accountFeatures = Mockery::mock(AccountFeatures::class);
+    $answer          = $accountFeatures->shouldReceive('forApiKey')->with('live-key');
+    null === $features ? $answer->andThrow(new RuntimeException('iam unavailable')) : $answer->andReturn($features);
+
+    return $accountFeatures;
+}
+
+it('stores no features rather than failing the import when whoami fails', function () {
+    $stored = importedRow(
+        [],
+        importerClientAnswering([contractDefinitionItem()]),
+        importerLoggerExpectingWarning(fn ($context) => [] !== $context),
+        accountFeaturesAnswering(null)
+    );
+
+    expect($stored)->not->toHaveKey('features')
+        ->and($stored['account']['id'])->toBe(7);
+});
+
+it('stores shop, account, contract definitions and features and nothing else', function () {
     $stored = importedRow([], importerClientAnswering([contractDefinitionItem()]));
 
-    expect(array_keys($stored))->toBe(['shop', 'account', 'contract_definitions'])
+    expect(array_keys($stored))->toBe(['shop', 'account', 'contract_definitions', 'features'])
         ->and($stored['shop'])->toBe(['id' => 42, 'name' => 'Test Shop'])
         ->and($stored['account']['id'])->toBe(7)
         ->and($stored['contract_definitions'][0]['carrier'])->toBe('POSTNL');
 });
+
+it('stores what whoami answered, or else the features of the row it replaces', function (
+    ?array $answered,
+    ?array $stored,
+    array  $expected
+) {
+    $rowsByPath = null === $stored ? [] : [settingsPathFor('live-key') => accountSettingsRow([], ['features' => $stored])];
+
+    expect(importedRow($rowsByPath, null, null, accountFeaturesAnswering($answered))['features'])->toBe($expected);
+})->with([
+    'answered, nothing stored' => [['ORDER_MANAGEMENT'], null, ['ORDER_MANAGEMENT']],
+    'not answered, stored'     => [null, ['LEGACY_ORDER_MANAGEMENT'], ['LEGACY_ORDER_MANAGEMENT']],
+    'answered and stored'      => [['ORDER_MANAGEMENT'], ['LEGACY_ORDER_MANAGEMENT'], ['ORDER_MANAGEMENT']],
+]);
