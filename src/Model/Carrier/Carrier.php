@@ -31,6 +31,7 @@ use Magento\Quote\Model\Quote\Address\RateResult\MethodFactory;
 use Magento\Shipping\Model\Carrier\AbstractCarrier;
 use Magento\Shipping\Model\Carrier\CarrierInterface;
 use Magento\Shipping\Model\Rate\ResultFactory;
+use MyParcelNL\Magento\Model\Quote\Checkout;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\NeedsQuoteProps;
 use MyParcelNL\Magento\Service\ShippingMethodDetails;
@@ -51,6 +52,7 @@ class Carrier extends AbstractCarrier implements CarrierInterface
     private ShippingMethodDetails $methodDetails;
     private ResultFactory         $rateResultFactory;
     private MethodFactory         $rateMethodFactory;
+    private Checkout              $checkout;
 
     public function __construct(
         ScopeConfigInterface  $scopeConfig,
@@ -61,6 +63,7 @@ class Carrier extends AbstractCarrier implements CarrierInterface
         ShippingMethodDetails $methodDetails,
         ResultFactory         $rateFactory,
         MethodFactory         $rateMethodFactory,
+        Checkout              $checkout,
         array                 $data = []
     )
     {
@@ -78,6 +81,7 @@ class Carrier extends AbstractCarrier implements CarrierInterface
         $this->methodDetails     = $methodDetails;
         $this->rateResultFactory = $rateFactory;
         $this->rateMethodFactory = $rateMethodFactory;
+        $this->checkout          = $checkout;
     }
 
     public function collectRates(RateRequest $request)
@@ -90,6 +94,13 @@ class Carrier extends AbstractCarrier implements CarrierInterface
 
         if (null === $quote) {
             throw new InvalidArgumentException('No quote found in request');
+        }
+
+        // Where the delivery options are off, the merchant does not want MyParcel to ship this cart.
+        $country = (string) $request->getDestCountryId();
+
+        if ('' !== $country && ! $this->checkout->forQuote($quote)->hasCarrierToOffer($country)) {
+            return false;
         }
 
         $result = $this->rateResultFactory->create();

@@ -24,6 +24,7 @@ use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 use MyParcelNL\Magento\Service\CartShippingRules;
 use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
 use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Magento\Service\DropOffSettings;
 use MyParcelNL\Magento\Service\NeedsQuoteProps;
 use MyParcelNL\Magento\Service\PackageTypeResolver;
 use MyParcelNL\Sdk\Services\CountryCodes;
@@ -49,6 +50,8 @@ class Checkout
     private CapabilitiesLookup      $capabilityLookup;
     private ContractDefinitions     $contractDefinitions;
     private StoredAccount           $storedAccount;
+    private DropOffSettings         $dropOffSettings;
+    private Session                 $checkoutSession;
 
     /** The quote's store, for the reads of the cart rules, the package type resolver and capabilities. */
     private int $storeId;
@@ -65,6 +68,7 @@ class Checkout
         CapabilitiesLookup      $capabilityLookup,
         ContractDefinitions     $contractDefinitions,
         StoredAccount           $storedAccount,
+        DropOffSettings         $dropOffSettings,
         Session                 $checkoutSession
     )
     {
@@ -76,9 +80,33 @@ class Checkout
         $this->capabilityLookup    = $capabilityLookup;
         $this->contractDefinitions = $contractDefinitions;
         $this->storedAccount       = $storedAccount;
-        $this->quote               = $checkoutSession->getQuote();
-        // A quote without a store id resolves as store 0, which is not the same as null.
-        $this->storeId             = (int) $this->quote->getStoreId();
+        $this->dropOffSettings     = $dropOffSettings;
+        $this->checkoutSession     = $checkoutSession;
+    }
+
+    /** Get a copy that works on this quote instead of the session's, for a rate request. */
+    public function forQuote(Quote $quote): self
+    {
+        $checkout = clone $this;
+        $checkout->useQuote($quote);
+
+        return $checkout;
+    }
+
+    /** Check whether at least one carrier offers delivery options for this cart going to $country. */
+    public function hasCarrierToOffer(string $country): bool
+    {
+        $this->loadSessionQuoteIfUnset();
+
+        $packageType = $this->getPackageType($country);
+
+        foreach ($this->getActiveCarriers() as $carrierName) {
+            if ($this->carrierSettings->isCarrierOffered($this->quote, $this->storeId, $carrierName, $packageType, $country)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -92,6 +120,8 @@ class Checkout
      */
     public function getDeliveryOptions(array $forAddress = []): array
     {
+        $this->loadSessionQuoteIfUnset();
+
         $country = $forAddress['countryId'] ?? null;
 
         if ($country
@@ -136,7 +166,7 @@ class Checkout
     {
         $activeCarriers = $this->getActiveCarriers();
         $carrierName    = $activeCarriers[0] ?? null;
-        $deliveryDaysWindow = $this->config->getIntegerConfig(Config::XML_PATH_GENERAL, 'date_settings/deliverydays_window');
+        $deliveryDaysWindow = $this->dropOffSettings->deliveryDaysWindow();
 
         return [
             'platform'                          => $this->propositionName(),
@@ -144,7 +174,7 @@ class Checkout
             'proxyCapabilities'                 => $this->storeManager->getStore()->getBaseUrl() . 'myparcel/proxy/core/shipments/capabilities',
             'showDeliveryDate'                  => $deliveryDaysWindow > 0,
             'deliveryDaysWindow'                => $deliveryDaysWindow,
-            'dropOffDelay'                      => $this->getDropOffDelay(Config::XML_PATH_GENERAL, 'date_settings/dropoff_delay'),
+            'dropOffDelay'                      => $this->getDropOffDelay(),
             'pickupLocationsDefaultView'        => $this->config->getConfigValue(Config::XML_PATH_GENERAL . 'shipping_methods/pickup_locations_view'),
             'allowPickupLocationsViewSelection' => $this->config->getBoolConfig(Config::XML_PATH_GENERAL, 'shipping_methods/pickup_locations_view_change_allowed'),
             'showPriceSurcharge'                => $this->config->getConfigValue(Config::XML_PATH_GENERAL . 'shipping_methods/delivery_options_prices') === PriceDeliveryOptionsView::SURCHARGE,
@@ -188,10 +218,30 @@ class Checkout
         return $packageType;
     }
 
-    /** @see CapabilitiesLookup::forRequest() for what a null package type asks, and what it must not be used for. */
-    private function getCapabilities(string $country, ?string $packageType = null): CapabilitySet
+    /**
+     * @see CapabilitiesLookup::forRequest() for what a null package type asks, and what it must not be used for.
+     *
+     * @param string[] $forced the forced keepAtCheckout options, sent as a filter
+     */
+    private function useQuote(Quote $quote): void
     {
-        return $this->capabilityLookup->forRequest($this->storeId, $country, $packageType);
+        $this->quote          = $quote;
+        // A quote without a store id resolves as store 0, which is not the same as null.
+        $this->storeId        = (int) $quote->getStoreId();
+        $this->activeCarriers = null;
+    }
+
+    /** Use the session's quote unless forQuote() or a test gave one: a rate request may have no session. */
+    private function loadSessionQuoteIfUnset(): void
+    {
+        if (! isset($this->quote)) {
+            $this->useQuote($this->checkoutSession->getQuote());
+        }
+    }
+
+    private function getCapabilities(string $country, ?string $packageType = null, array $forced = []): CapabilitySet
+    {
+        return $this->capabilityLookup->forRequest($this->storeId, $country, $packageType, null, null, $forced);
     }
 
     /**
@@ -203,6 +253,10 @@ class Checkout
      */
     public function getActiveCarriers(): array
     {
+        if (! isset($this->storeId)) {
+            $this->loadSessionQuoteIfUnset();
+        }
+
         if (null !== $this->activeCarriers) {
             return $this->activeCarriers;
         }
@@ -305,17 +359,23 @@ class Checkout
      */
     public function checkPackageType(string $carrierName, string $country): string
     {
-        // The package-type-agnostic question: this method is what decides the package type, so
-        // there is none to narrow by yet.
-        $capabilities = $this->getCapabilities($country);
+        $this->loadSessionQuoteIfUnset();
 
-        $products     = $this->quote->getAllItems();
-        $forced       = $this->cartRules->getForcedOptions($products, $carrierName, $this->storeId);
+        $products = $this->quote->getAllItems();
+
+        // The package-type-agnostic question: this method is what decides the package type, so
+        // there is none to narrow by yet. The forced options filter it, so a package type that
+        // cannot carry them is not in the answer. A permissive answer restricts nothing.
+        $capabilities = $this->getCapabilities(
+            $country,
+            null,
+            $this->cartRules->getForcedCheckoutOptions($products, $carrierName, $this->storeId)
+        );
         $allowed      = [];
         $weightRanges = [];
 
         foreach (PackageTypeCandidates::ALL as $packageTypeName) {
-            $allowed[$packageTypeName] = $this->isPackageTypeCandidate($capabilities, $carrierName, $country, $packageTypeName, $forced);
+            $allowed[$packageTypeName] = $capabilities->hasPackageType($carrierName, $packageTypeName);
 
             // The weight range needs the answer per package type. Permissive means unreachable: do not ask again.
             $weightRanges[$packageTypeName] = $allowed[$packageTypeName] && ! $capabilities->isPermissive()
@@ -328,32 +388,6 @@ class Checkout
         return $this->packageTypeResolver->resolve($products, $carrierName, $country, $candidates, $weightRanges, $this->storeId);
     }
 
-    /**
-     * The carrier has this package type, and it can carry every option the order forces
-     * on: an 18+ order cannot go as a mailbox where the account has no age check on a mailbox.
-     *
-     * @param string[] $forcedOptions
-     */
-    private function isPackageTypeCandidate(
-        CapabilitySet $capabilities,
-        string        $carrierName,
-        string        $country,
-        string        $packageType,
-        array         $forcedOptions
-    ): bool
-    {
-        if (! $capabilities->hasPackageType($carrierName, $packageType)) {
-            return false;
-        }
-
-        // A permissive set means the service could not be reached: restrict nothing, the API decides.
-        if (! $forcedOptions || $capabilities->isPermissive()) {
-            return true;
-        }
-
-        return $this->getCapabilities($country, $packageType)->hasEveryOption($carrierName, $packageType, $forcedOptions);
-    }
-
     /** With no active carrier there is no carrier age check to ask, only the general and product rules. */
     private function isExcludeParcelLockersActive(?string $carrierName): bool
     {
@@ -362,17 +396,12 @@ class Checkout
         return $this->cartRules->excludesParcelLockers($products, $carrierName, $this->storeId);
     }
 
-    /**
-     * @param string $carrierPath
-     * @param string $key
-     *
-     * @return int
-     */
-    public function getDropOffDelay(string $carrierPath, string $key): int
+    /** The longest of the configured drop-off delay and the delay a product in the cart sets. */
+    private function getDropOffDelay(): int
     {
         $products     = $this->quote->getAllItems();
         $productDelay = (int) $this->cartRules->getDropOffDelay($products);
-        $configDelay  = $this->config->getIntegerConfig($carrierPath, $key);
+        $configDelay  = $this->dropOffSettings->dropOffDelay();
 
         return max($productDelay, $configDelay);
     }
