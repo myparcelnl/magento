@@ -44,6 +44,8 @@ define(
       localStorageKey: 'myparcel-shipping-method',
 
       isUsingMyParcelMethod: true,
+      _hasMyParcelSelection: false,
+      _shippingMethodRequestId: 0,
       deliveryOptionsAreVisible: false,
 
       throttleTimeout: 390, // throttle / debounce timeout in ms.
@@ -66,6 +68,7 @@ define(
        */
       initialize: function() {
         deliveryOptions._lastSentAddress = deliveryOptions.getAddress();
+        deliveryOptions.onShippingMethodUpdate(quote.shippingMethod());
         checkout.hideShippingMethods();
         deliveryOptions.setToRenderWhenVisible();
         deliveryOptions.addListeners();
@@ -142,7 +145,44 @@ define(
       addListeners: function() {
         checkout.configuration.subscribe(deliveryOptions.updateConfig);
         quote.shippingAddress.subscribe(_.debounce(deliveryOptions.updateAddress, deliveryOptions.throttleTimeout));
-        quote.shippingMethod.subscribe(_.debounce(deliveryOptions.onShippingMethodUpdate, deliveryOptions.throttleTimeout));
+        quote.shippingMethod.subscribe(deliveryOptions.onShippingMethodUpdate);
+
+        function onWidgetSelection(event) {
+          const {target} = event;
+
+          if (!target || !target.closest) {
+            return;
+          }
+
+          const marker = target.closest('.mp__carrier-marker');
+
+          if (!target.closest('#myparcel-delivery-options')
+            && !(marker && target.closest('[data-testid="modal"][role="dialog"]'))) {
+            return;
+          }
+
+          if (event.type === 'click' && target.closest('[data-testid="compact-back-button"]')) {
+            deliveryOptions._hasMyParcelSelection = false;
+            deliveryOptions._shippingMethodRequestId++;
+
+            return;
+          }
+
+          const isOptionChange = event.type === 'change'
+            && target.matches('input[type="radio"]:checked, input[type="checkbox"], select');
+          const isOptionClick = event.type === 'click'
+            && target.closest('.mp__carrier-marker, [data-testid^="compact-item-"], '
+              + '.mp-grid-flow-col [role="button"][tabindex="0"]');
+          const isMarkerKey = marker && event.type === 'keydown' && ['Enter', 'Space'].includes(event.key);
+
+          if (isOptionChange || isOptionClick || isMarkerKey) {
+            deliveryOptions._hasMyParcelSelection = true;
+          }
+        }
+
+        document.addEventListener('click', onWidgetSelection, true);
+        document.addEventListener('change', onWidgetSelection, true);
+        document.addEventListener('keydown', onWidgetSelection, true);
 
         /**
          * Make sure the delivery options are updated when the address is changed in the form, not only in the quote.
@@ -244,9 +284,16 @@ define(
       onUpdatedDeliveryOptions: function(event) {
         const element = document.querySelector('.checkout-shipping-method'),
           displayStyle = window.getComputedStyle(element, null).display,
-          detail = event.detail;
+          detail = event.detail || {},
+          isEmpty = Object.keys(detail).length === 0;
 
-        if ('none' === displayStyle) {
+        if ('none' === displayStyle && !isEmpty) {
+          return;
+        }
+
+        if (!isEmpty && !deliveryOptions.isUsingMyParcelMethod && !deliveryOptions._hasMyParcelSelection) {
+          deliveryOptions.triggerEvent(deliveryOptions.unselectDeliveryOptionsEvent);
+
           return;
         }
 
@@ -256,7 +303,9 @@ define(
         /**
          * If the delivery options were emptied, don't request a new shipping method.
          */
-        if (JSON.stringify(deliveryOptions.deliveryOptions) === '{}') {
+        if (isEmpty) {
+          deliveryOptions._shippingMethodRequestId++;
+
           return;
         }
 
@@ -267,6 +316,8 @@ define(
        * @param options
        */
       setShippingMethod: function(options) {
+        const requestId = ++deliveryOptions._shippingMethodRequestId;
+
         $('body').trigger('processStart');
         if (options) {
           options.packageType = checkout.bestPackageType;
@@ -274,7 +325,8 @@ define(
         checkout.convertDeliveryOptionsToShippingMethod(options, {
           onSuccess: function(response) {
             $('body').trigger('processStop');
-            if (!response.length) {
+            if (!response.length || requestId !== deliveryOptions._shippingMethodRequestId
+              || (!deliveryOptions.isUsingMyParcelMethod && !deliveryOptions._hasMyParcelSelection)) {
               return;
             }
             // select MyParcel shipping method
@@ -307,18 +359,23 @@ define(
           carrierCode = newShippingMethod.carrier_code || '',
           myparcelCarrierCode = checkout.carrierCode;
 
+        deliveryOptions.isUsingMyParcelMethod = !carrierCode || carrierCode === myparcelCarrierCode;
+        deliveryOptions._hasMyParcelSelection = false;
+
+        if (!deliveryOptions.isUsingMyParcelMethod) {
+          deliveryOptions._shippingMethodRequestId++;
+        }
+
         if (!checkout.hasDeliveryOptions() || !available) {
           return;
         }
 
         if (carrierCode !== myparcelCarrierCode) {
           deliveryOptions.triggerEvent(deliveryOptions.unselectDeliveryOptionsEvent);
-          deliveryOptions.isUsingMyParcelMethod = false;
           return;
         }
 
         deliveryOptions.shippingMethod = newShippingMethod;
-        deliveryOptions.isUsingMyParcelMethod = true;
       },
 
       updateConfig: function() {
