@@ -13,7 +13,7 @@ namespace MyParcelNL\Magento\Service;
  */
 class DigitalStampWeight
 {
-    /** The "let MyParcel decide" choice. Never selected automatically. */
+    /** The "let MyParcel calculate the weight" choice; the form selects it for a weightless order only. */
     public const NO_STANDARD_WEIGHT = 0;
 
     /**
@@ -30,9 +30,13 @@ class DigitalStampWeight
         ];
     }
 
-    /** Get the weight to send for this many grams, or null when it is heavier than any range. */
+    /** Get the weight to send for this many grams: none for 0 g, so the export calculates it; null above every range. */
     public function valueFor(int $grams): ?int
     {
+        if (0 === $grams) {
+            return self::NO_STANDARD_WEIGHT;
+        }
+
         foreach ($this->options() as $option) {
             if (null !== $option['max'] && $grams <= $option['max']) {
                 return $option['value'];

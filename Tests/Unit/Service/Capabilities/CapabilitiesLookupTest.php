@@ -37,3 +37,12 @@ it('never asks capabilities without a country', function () {
         ->and($lookup->forApiKeyRequest(CAPABILITIES_TEST_API_KEY, '', 'package')->isPermissive())->toBeTrue()
         ->and($capabilitiesSetup['history'])->toHaveCount(0);
 });
+
+it('answers permissively, without a request, for a package type the API has no name for', function () {
+    // A queued answer, so a request would succeed and show in the history.
+    $capabilitiesSetup = makeCapabilitiesProvider([new GuzzleHttp\Psr7\Response(200, [], capabilitiesBody([capabilityResult()]))]);
+    $lookup            = capabilitiesLookupOver($capabilitiesSetup['provider']);
+
+    expect($lookup->forRequest(1, 'NL', 'hovercraft')->isPermissive())->toBeTrue()
+        ->and($capabilitiesSetup['history'])->toHaveCount(0);
+});

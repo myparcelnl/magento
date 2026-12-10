@@ -13,15 +13,12 @@ use Magento\Framework\ObjectManagerInterface;
 use Magento\Sales\Model\Order;
 use Magento\Store\Model\ScopeInterface;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
-use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use MyParcelNL\Magento\Service\DeliveryCosts;
 use MyParcelNL\Magento\Service\Weight;
-use MyParcelNL\Sdk\Helper\SplitStreet;
 use MyParcelNL\Sdk\Model\Fulfilment\Order as FulfilmentOrder;
 use MyParcelNL\Sdk\Model\Fulfilment\OrderLine;
 use MyParcelNL\Sdk\Model\PickupLocation;
-use MyParcelNL\Sdk\Model\Recipient;
 use MyParcelNL\Sdk\Services\CountryService;
 use MyParcelNL\Sdk\Support\Collection;
 use RuntimeException;
@@ -31,7 +28,7 @@ use RuntimeException;
  *
  * The counterpart of ShipmentBuilder: carrier, package type and the option set come from the
  * OrderShipmentOptions both share, and what is decided here is what only a PPS order needs: the
- * two Recipients, the order lines and the order weight.
+ * order lines and the order weight. FulfilmentRecipients makes the two recipients.
  *
  * Always call setCarrierId(): AbstractOrder::getCarrier() throws when the carrier was never set.
  */
@@ -40,7 +37,7 @@ class FulfilmentOrderBuilder
     private ObjectManagerInterface $objectManager;
     private Weight                 $weight;
     private ShipmentApiProvider    $apiProvider;
-    private RecipientFields        $recipientFields;
+    private FulfilmentRecipients   $recipients;
     private CountryService         $countryService;
 
     public function __construct(ObjectManagerInterface $objectManager)
@@ -48,7 +45,7 @@ class FulfilmentOrderBuilder
         $this->objectManager   = $objectManager;
         $this->weight          = $objectManager->get(Weight::class);
         $this->apiProvider     = $objectManager->get(ShipmentApiProvider::class);
-        $this->recipientFields = $objectManager->get(RecipientFields::class);
+        $this->recipients      = $objectManager->get(FulfilmentRecipients::class);
         $this->countryService  = $objectManager->get(CountryService::class);
     }
 
@@ -67,14 +64,14 @@ class FulfilmentOrderBuilder
 
         $deliveryOptions   = $shipmentOptions->deliveryOptions();
         $shippingAddress   = $magentoOrder->getShippingAddress();
-        $shippingRecipient = $this->shippingRecipient($magentoOrder, $shipmentOptions->carrierName());
+        $shippingRecipient = $this->recipients->getShippingRecipient($magentoOrder, $shipmentOptions->carrierName());
 
         $order = (new FulfilmentOrder())
             ->setApiKey($this->apiProvider->apiKeyForStore((int) $magentoOrder->getStoreId()))
             ->setStatus((string) $magentoOrder->getStatus())
             ->setCarrierId($shipmentOptions->carrierId())
             ->setDeliveryOptions($shipmentOptions->shipmentOptions($shippingAddress))
-            ->setInvoiceAddress($this->billingRecipient($magentoOrder))
+            ->setInvoiceAddress($this->recipients->getBillingRecipient($magentoOrder))
             ->setRecipient($shippingRecipient)
             ->setOrderDate($this->localCreatedAtDate($magentoOrder))
             ->setExternalIdentifier((string) $magentoOrder->getIncrementId())
@@ -141,66 +138,6 @@ class FulfilmentOrderBuilder
                 'description'         => $item->getDescription(),
             ],
         ]);
-    }
-
-    /** @throws RuntimeException when the order has no billing address to invoice */
-    private function billingRecipient(Order $magentoOrder): Recipient
-    {
-        $billingAddress = $magentoOrder->getBillingAddress();
-
-        if (! $billingAddress) {
-            throw new RuntimeException((string) __('this order has no billing address, so it cannot be exported'));
-        }
-
-        return $this->recipientFrom($billingAddress)
-                    ->setStreet(implode(' ', $billingAddress->getStreet() ?? []));
-    }
-
-    /**
-     * Get the fields both recipients share, each from its own address. The shipping one then replaces
-     * the street.
-     *
-     * @param \Magento\Sales\Model\Order\Address $address
-     */
-    private function recipientFrom($address): Recipient
-    {
-        return (new Recipient())
-            ->setCc($address->getCountryId())
-            ->setCity($address->getCity())
-            ->setCompany($address->getCompany())
-            ->setEmail($address->getEmail())
-            ->setPerson($this->recipientFields->person($address))
-            ->setPhone($address->getTelephone())
-            ->setPostalCode($this->recipientFields->postalCode($address))
-            ->setRegion($this->recipientFields->state($address));
-    }
-
-    /**
-     * The first country SplitStreet takes is the carrier's, which picks the split rule; the second
-     * is the destination's.
-     *
-     * @throws RuntimeException when the order has no shipping address
-     */
-    private function shippingRecipient(Order $magentoOrder, ?string $carrier): Recipient
-    {
-        $shippingAddress = $magentoOrder->getShippingAddress();
-
-        if (! $shippingAddress) {
-            throw new RuntimeException((string) __('this order has no shipping address, so it cannot be exported'));
-        }
-
-        $country     = $shippingAddress->getCountryId();
-        $streetParts = SplitStreet::splitStreet(
-            implode(' ', $shippingAddress->getStreet() ?? []),
-            Carrier::localCountryCodeFor($carrier),
-            $country
-        );
-
-        return $this->recipientFrom($shippingAddress)
-                    ->setStreet($streetParts->getStreet())
-                    ->setNumber((string) $streetParts->getNumber())
-                    ->setNumberSuffix((string) $streetParts->getNumberSuffix())
-                    ->setBoxNumber((string) $streetParts->getBoxNumber());
     }
 
     /** @throws RuntimeException when the options say pickup but carry no location */

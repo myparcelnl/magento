@@ -10,32 +10,49 @@ use Psr\Log\LoggerInterface;
 use Magento\Framework\Serialize\Serializer\Json as JsonSerializer;
 use MyParcelNL\Magento\Service\Export\CustomsDeclarationBuilder;
 use MyParcelNL\Magento\Service\Export\OrderShipmentOptions;
+use MyParcelNL\Magento\Service\Export\FulfilmentRecipients;
 use MyParcelNL\Magento\Service\Export\RecipientFields;
 use MyParcelNL\Magento\Service\Export\ShipmentBuilder;
 use MyParcelNL\Magento\Service\Export\ShipmentValidator;
 use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
+use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\ProductAttributes;
 use MyParcelNL\Magento\Service\Weight;
 use MyParcelNL\Sdk\Services\CountryService;
 
 /**
- * Builds a ShipmentBuilder past its constructor, which reaches for a live
- * ObjectManager. Sets only the private properties the test names; anything
- * else stays uninitialized.
+ * An OrderShipmentOptions for an order to $countryId with $stored as its delivery options column,
+ * through its constructor. The real resolver runs over $configValues; no capabilities lookup is
+ * bound, so it falls open.
  */
-function createShipmentBuilder(array $properties = []): ShipmentBuilder
-{
-    return instanceWithProperties(ShipmentBuilder::class, $properties);
-}
+function createOrderShipmentOptions(
+    array          $options,
+    ?array         $stored,
+    DefaultOptions $defaultOptions,
+    array          $configValues = [],
+    string         $countryId = 'NL'
+): OrderShipmentOptions {
+    $defaultOptions->shouldReceive('getCarrierName')->andReturn('postnl')->byDefault();
+    $defaultOptions->shouldReceive('hasOptionSet')->andReturn(false)->byDefault();
+    $defaultOptions->shouldReceive('hasDefaultOption')->andReturn(false)->byDefault();
+    $defaultOptions->shouldReceive('getDefaultInsurance')->andReturn(0)->byDefault();
 
-/**
- * Builds an OrderShipmentOptions past its constructor. Setting `deliveryOptions` and `resolved`
- * fills the two memoised answers, so a test can name only the question it is asking.
- */
-function createOrderShipmentOptions(array $properties = []): OrderShipmentOptions
-{
-    return instanceWithProperties(OrderShipmentOptions::class, $properties);
+    $objectManager = Mockery::mock(ObjectManagerInterface::class);
+    $objectManager->shouldReceive('get')->with(JsonSerializer::class)->andReturn(new JsonSerializer());
+    $objectManager->shouldReceive('get')->with(Config::class)->andReturn(createConfig($configValues));
+
+    $order = createOrder([
+        'getShippingAddress' => createAddress(['getCountryId' => $countryId]),
+        'deliveryOptions'    => null === $stored ? '' : json_encode($stored),
+    ]);
+
+    // Without a capabilities lookup the resolver cannot find the insurance range, and logs that.
+    mockLoggerFacade()->shouldReceive('notice')->withArgs(
+        static fn(string $message): bool => false !== strpos($message, 'insurance range')
+    );
+
+    return new OrderShipmentOptions($objectManager, $order, $options, $defaultOptions);
 }
 
 /**
@@ -63,6 +80,8 @@ function mockExportObjectManager(Config $config): ObjectManagerInterface
         ->andReturn(new ShipmentApiProvider($config, createUserAgent()));
     $objectManager->shouldReceive('get')->with(ShipmentValidator::class)->andReturn(new ShipmentValidator());
     $objectManager->shouldReceive('get')->with(RecipientFields::class)->andReturn(new RecipientFields());
+    $objectManager->shouldReceive('get')->with(FulfilmentRecipients::class)
+        ->andReturn(new FulfilmentRecipients(new RecipientFields()));
     $objectManager->shouldReceive('get')->with(CountryService::class)->andReturn(new CountryService());
     // Never reached from a German address (customs is ROW-only), but the constructor fetches it.
     $objectManager->shouldReceive('get')->with(CustomsDeclarationBuilder::class)
@@ -86,6 +105,8 @@ function mockExportObjectManager(Config $config): ObjectManagerInterface
  * The address is in Germany, so age check and customs logic never activate. With $apiKeyStoreId
  * null, every store resolves to the key; pass one to make only that store resolve.
  *
+ * @param Config|null $config replaces the config made from $apiKey and $apiKeyStoreId
+ *
  * @return array{0: ShipmentBuilder, 1: \Magento\Sales\Model\Order\Shipment\Track}
  */
 function createConvertibleShipmentBuilder(
@@ -93,9 +114,10 @@ function createConvertibleShipmentBuilder(
     ?string $apiKey = 'test-api-key',
     int $orderStoreId = 1,
     ?int $apiKeyStoreId = null,
-    array $shipmentOverrides = []
+    array $shipmentOverrides = [],
+    ?Config $config = null
 ): array {
-    $objectManager = mockExportObjectManager(createExportConfig($apiKey, $apiKeyStoreId));
+    $objectManager = mockExportObjectManager($config ?? createExportConfig($apiKey, $apiKeyStoreId));
 
     $address = createAddress(['getCountryId' => 'DE', 'street' => 'Musterstrasse 1']);
     $order   = createOrder([

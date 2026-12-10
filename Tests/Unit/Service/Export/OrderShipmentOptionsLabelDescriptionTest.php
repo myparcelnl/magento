@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
-use MyParcelNL\Magento\Adapter\DeliveryOptions\ShipmentOptions as ResolvedOptions;
 use MyParcelNL\Magento\Service\Export\OrderShipmentOptions;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
@@ -18,12 +16,7 @@ function labelDescriptionFor(string $description): string
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::PACKAGE);
 
-    $subject = createOrderShipmentOptions([
-        'options'         => [],
-        'defaultOptions'  => $defaultOptions,
-        'deliveryOptions' => DeliveryOptions::fromOrderFallback([]),
-        'resolved'        => ResolvedOptions::of(['label_description' => $description]),
-    ]);
+    $subject = createOrderShipmentOptions([], null, $defaultOptions, ['print/label_description' => $description], 'DE');
 
     return (string) $subject->shipmentOptions(createAddress(['getCountryId' => 'DE']))->getLabelDescription();
 }

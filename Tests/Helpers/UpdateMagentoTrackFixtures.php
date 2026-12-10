@@ -5,50 +5,10 @@ declare(strict_types=1);
 use MyParcelNL\Magento\Model\Carrier\Carrier;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
 use MyParcelNL\Magento\Service\Export\ShipmentExportService;
+use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
 use MyParcelNL\Magento\Service\TrackTrace\TrackNumber;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\SecondaryShipmentResource;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\ShipmentDefsShipment;
-
-/**
- * A partial MagentoOrderCollection over shipments that actually iterate.
- *
- * IteratorAggregate is named explicitly: the bootstrap stubs uninstalled Magento classes as empty
- * ones, so a mock of the collection alone would iterate nothing.
- *
- * @param \Magento\Sales\Model\Order\Shipment[] $shipmentList
- *
- * @return MagentoOrderCollection|Mockery\MockInterface
- */
-function partialOrderCollection(array $shipmentList): MagentoOrderCollection
-{
-    $shipments = Mockery::mock(
-        Magento\Sales\Model\ResourceModel\Order\Shipment\Collection::class . ', IteratorAggregate'
-    );
-    $shipments->shouldReceive('getIterator')->andReturnUsing(
-        static function () use ($shipmentList) {
-            return new ArrayIterator($shipmentList);
-        }
-    );
-    $shipments->shouldReceive('getItemById')->andReturnUsing(
-        static function ($id) use ($shipmentList) {
-            foreach ($shipmentList as $shipment) {
-                if ((int) $shipment->getId() === (int) $id) {
-                    return $shipment;
-                }
-            }
-
-            return null;
-        }
-    );
-
-    $collection = Mockery::mock(MagentoOrderCollection::class)
-        ->makePartial()
-        ->shouldAllowMockingProtectedMethods();
-    $collection->shouldReceive('getShipmentsCollection')->andReturn($shipments);
-    setPrivateProperty($collection, 'trackRepository', savingTrackRepository());
-
-    return $collection;
-}
 
 /** A ShipmentExportService double answering every fetch from one map, recording what was asked for. */
 function recordingExportService(array $latest, object $saved): ShipmentExportService
@@ -66,36 +26,12 @@ function recordingExportService(array $latest, object $saved): ShipmentExportSer
 }
 
 /**
- * getMyparcelConsignmentIdsByApiKey() as the real one answers: off the tracks the caller hands in,
- * or off the collection's own rows when it hands in none.
- *
- * @param int[] $ownIds
- */
-function consignmentIdsStub(array $ownIds): Closure
-{
-    return static function (?array $tracksByShipmentId = null) use ($ownIds): array {
-        $ids = $ownIds;
-
-        if (null !== $tracksByShipmentId) {
-            $ids = [];
-
-            foreach ($tracksByShipmentId as $rows) {
-                foreach ($rows as $row) {
-                    $ids[] = (int) $row->getData('myparcel_consignment_id');
-                }
-            }
-        }
-
-        return $ids ? ['key' => array_values(array_unique($ids))] : [];
-    };
-}
-
-/**
  * A collection with one MyParcel track and a recorder of what the refresh wrote.
  *
  * @param array<int,ShipmentDefsShipment> $latest keyed by MyParcel shipment id
  *
- * @return array{0: MagentoOrderCollection, 1: object} the collection and a recorder of what was set
+ * @return array{0: MagentoOrderCollection, 1: object, 2: ShipmentTracks} the collection, a recorder of what was set,
+ *         and the ShipmentTracks mock
  */
 function collectionRefreshing(int $consignmentId, array $latest, bool $changed = true): array
 {
@@ -130,7 +66,9 @@ function collectionRefreshing(int $consignmentId, array $latest, bool $changed =
         ]
     );
 
-    return [buildRefreshCollection([$track], [$consignmentId], $latest, $saved), $saved];
+    [$collection, $shipmentTracks] = buildRefreshCollection([$track], $latest, $saved);
+
+    return [$collection, $saved, $shipmentTracks];
 }
 
 /**
@@ -143,8 +81,9 @@ function collectionRefreshing(int $consignmentId, array $latest, bool $changed =
  * @param int[]                           $consignmentIds one per existing row, in order
  * @param array<int,ShipmentDefsShipment> $latest         keyed by MyParcel shipment id
  *
- * @return array{0: MagentoOrderCollection, 1: object} the collection, and a recorder holding one
- *         entry per pre-existing row plus one per row this run created
+ * @return array{0: MagentoOrderCollection, 1: object, 2: ShipmentTracks} the collection, a recorder
+ *         holding one entry per pre-existing row plus one per row this run created, and the
+ *         ShipmentTracks mock that creates and saves the rows
  */
 function collectionRefreshingTracks(array $consignmentIds, array $latest): array
 {
@@ -177,39 +116,43 @@ function collectionRefreshingTracks(array $consignmentIds, array $latest): array
         );
     }
 
-    return [buildRefreshCollection($existing, $consignmentIds, $latest, $saved), $saved];
+    [$collection, $shipmentTracks] = buildRefreshCollection($existing, $latest, $saved);
+
+    return [$collection, $saved, $shipmentTracks];
 }
 
 /**
  * The wiring both refresh fixtures share: one Magento shipment that carries $existing, an export
  * service answering from $latest, and new tracks recorded in $saved->created.
  *
- * @param int[] $consignmentIds
+ * @return array{0: MagentoOrderCollection, 1: ShipmentTracks}
  */
-function buildRefreshCollection(array $existing, array $consignmentIds, array $latest, object $saved): MagentoOrderCollection
+function buildRefreshCollection(array $existing, array $latest, object $saved): array
 {
     $shipment = createShipment();
 
-    $collection = partialOrderCollection([$shipment]);
-    $collection->shouldReceive('tracksByShipmentId')->andReturn([(int) $shipment->getId() => $existing]);
-    $collection->shouldReceive('getMyparcelConsignmentIdsByApiKey')
-               ->andReturnUsing(consignmentIdsStub($consignmentIds));
-    $collection->shouldReceive('updateOrderGrid')->andReturnSelf();
-    $collection->shouldReceive('newMagentoTrack')->andReturnUsing(static function () use ($saved) {
-        $key = array_push($saved->created, ['number' => null, 'data' => []]) - 1;
+    $shipmentTracks = shipmentTracksWith(
+        [(int) $shipment->getId() => $existing],
+        static function () use ($saved) {
+            $key = array_push($saved->created, ['number' => null, 'data' => []]) - 1;
 
-        return recordingTrack([
-            'setTrackNumber' => static function ($number) use ($saved, $key): void {
-                $saved->created[$key]['number'] = $number;
-            },
-            'setData'        => static function ($field, $value) use ($saved, $key): void {
-                $saved->created[$key]['data'][$field] = $value;
-            },
-        ]);
-    })->byDefault();
-    setPrivateProperty($collection, 'exportService', recordingExportService($latest, $saved));
+            return recordingTrack([
+                'setTrackNumber' => static function ($number) use ($saved, $key): void {
+                    $saved->created[$key]['number'] = $number;
+                },
+                'setData'        => static function ($field, $value) use ($saved, $key): void {
+                    $saved->created[$key]['data'][$field] = $value;
+                },
+            ]);
+        }
+    );
 
-    return $collection;
+    $collection = orderCollectionOver([$shipment], [
+        ShipmentTracks::class        => $shipmentTracks,
+        ShipmentExportService::class => recordingExportService($latest, $saved),
+    ]);
+
+    return [$collection, $shipmentTracks];
 }
 
 function apiShipment(int $id, ?string $barcode, ?string $link, ?int $status = 3): ShipmentDefsShipment
@@ -259,9 +202,9 @@ function apiShipmentWithColli(int $id, string $barcode, array $colli): ShipmentD
 /**
  * @param array<int,array{number: string, carrier?: string, consignmentId?: int}> $tracks
  *
- * @return array{0: MagentoOrderCollection, 1: object} the collection, and a recorder that keeps
- *         what was written to the tracks that already existed apart from what was written to the
- *         tracks this run created
+ * @return array{0: MagentoOrderCollection, 1: object, 2: ShipmentTracks} the collection, a recorder that
+ *         keeps what was written to the tracks that already existed apart from what was written to the
+ *         tracks this run created, and the ShipmentTracks mock
  */
 function collectionWithTracks(string $incrementId, array $tracks, int $shipmentCount = 1): array
 {
@@ -322,14 +265,9 @@ function collectionWithTracks(string $incrementId, array $tracks, int $shipmentC
         }, $tracks);
     }
 
-    $collection = partialOrderCollection($shipmentList);
-    $collection->shouldReceive('getOrders')->andReturn([$order]);
-    $collection->shouldReceive('tracksByShipmentId')->andReturn($tracksById);
-    $collection->shouldReceive('newMagentoTrack')->andReturnUsing(
-        static function () use ($makeTrack) {
-            return $makeTrack(['number' => TrackNumber::EMPTY], true);
-        }
-    );
+    $shipmentTracks = shipmentTracksWith($tracksById, static function () use ($makeTrack) {
+        return $makeTrack(['number' => TrackNumber::EMPTY], true);
+    });
 
-    return [$collection, $saved];
+    return [orderCollectionOver($shipmentList, [ShipmentTracks::class => $shipmentTracks], [], [$order]), $saved, $shipmentTracks];
 }

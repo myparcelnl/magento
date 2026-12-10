@@ -101,7 +101,7 @@ class TrackActions extends Column
                     $actions['action-create_concept'] = $this->exportAction(
                         $exportLabel,
                         $entityId,
-                        ['mypa_request_type' => 'concept'],
+                        ['mypa_request_type' => Config::REQUEST_TYPE_CONCEPT],
                         false
                     );
                 } else {
@@ -117,7 +117,7 @@ class TrackActions extends Column
                     $actions['action-create_concept'] = $this->exportAction(
                         $newConceptLabel,
                         $entityId,
-                        ['mypa_request_type' => 'concept'],
+                        ['mypa_request_type' => Config::REQUEST_TYPE_CONCEPT],
                         false
                     );
 
@@ -131,7 +131,7 @@ class TrackActions extends Column
                 $actions['action-create_concept'] = $this->exportAction(
                     $alreadyExported,
                     $entityId,
-                    ['mypa_request_type' => 'concept'],
+                    ['mypa_request_type' => Config::REQUEST_TYPE_CONCEPT],
                     ! $orderManagementActivated
                 );
 

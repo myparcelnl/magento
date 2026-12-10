@@ -3,10 +3,6 @@
 declare(strict_types=1);
 
 use MyParcelNL\Magento\Service\Capabilities\Client;
-use MyParcelNL\Magento\Service\Config;
-use MyParcelNL\Sdk\Model\Account\Account;
-use MyParcelNL\Sdk\Model\Account\Shop;
-use MyParcelNL\Sdk\Support\Collection;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -65,16 +61,27 @@ it('treats an empty stored value as absent', function () {
     expect($importer->hasSettingsFor('live-key'))->toBeFalse();
 });
 
-it('asks for contract definitions exactly once, with no carrier filter', function () {
+/** A logger that allows the notice every import writes, and checks nothing else. */
+function importerLoggerExpectingWarning(?Closure $context = null): LoggerInterface
+{
     $logger = Mockery::mock(LoggerInterface::class);
+    $logger->shouldReceive('notice');
+    $logger->shouldReceive('warning')
+           ->with(Mockery::type('string'), ...($context ? [Mockery::on($context)] : []))
+           ->once();
+
+    return $logger;
+}
+
+it('asks for contract definitions exactly once, with no carrier filter', function () {
     // An answer carrying nothing leaves the admin screens unbounded, which only the log says.
-    $logger->shouldReceive('warning')->once();
+    $logger = importerLoggerExpectingWarning();
 
     $client = Mockery::mock(Client::class);
     // One call without a carrier filter: the response names each item's carrier.
     $client->shouldReceive('sendContractDefinitions')->once()->with('live-key')->andReturn([]);
 
-    invokePrivateMethod(importerFor([], $client, $logger), 'fetchContractDefinitions', ['live-key']);
+    importedRow([], $client, $logger);
 });
 
 it('keeps a mixed-carrier answer as one list, in the order it arrived', function () {
@@ -83,7 +90,7 @@ it('keeps a mixed-carrier answer as one list, in the order it arrived', function
         contractDefinitionItem(['carrier' => 'DHL_FOR_YOU']),
     ]);
 
-    $definitions = invokePrivateMethod(importerFor([], $client), 'fetchContractDefinitions', ['live-key']);
+    $definitions = importedRow([], $client)['contract_definitions'];
 
     expect($definitions)->toHaveCount(2)
         ->and(array_column($definitions, 'carrier'))->toBe(['POSTNL', 'DHL_FOR_YOU']);
@@ -91,34 +98,19 @@ it('keeps a mixed-carrier answer as one list, in the order it arrived', function
 
 it('answers unknown when the call is refused, rather than failing the import', function () {
     // One line per failure, with the exception.
-    $logger = Mockery::mock(LoggerInterface::class);
-    $logger->shouldReceive('warning')->with(Mockery::type('string'), Mockery::on(fn ($context) => [] !== $context))->once();
+    $logger = importerLoggerExpectingWarning(fn ($context) => [] !== $context);
 
-    $definitions = invokePrivateMethod(
-        importerFor([], importerClientRefusing(), $logger),
-        'fetchContractDefinitions',
-        ['live-key']
-    );
-
-    expect($definitions)->toBeNull();
+    expect(importedRow([], importerClientRefusing(), $logger))->not->toHaveKey('contract_definitions');
 });
 
 it('keeps the stored list when the call is refused', function () {
-    $definitions = invokePrivateMethod(
-        importerFor(contractRow(), importerClientRefusing()),
-        'fetchContractDefinitions',
-        ['live-key']
-    );
+    $definitions = importedRow(contractRow(), importerClientRefusing())['contract_definitions'];
 
     expect($definitions[0]['carrier'])->toBe('POSTNL');
 });
 
 it('keeps the stored list when the account answers none', function (array $answer) {
-    $definitions = invokePrivateMethod(
-        importerFor(contractRow(), importerClientAnswering($answer)),
-        'fetchContractDefinitions',
-        ['live-key']
-    );
+    $definitions = importedRow(contractRow(), importerClientAnswering($answer))['contract_definitions'];
 
     expect($definitions[0]['carrier'])->toBe('POSTNL');
 })->with([
@@ -127,38 +119,17 @@ it('keeps the stored list when the account answers none', function (array $answe
 ]);
 
 it('leaves contract definitions out when none are known, so the next save imports them again', function () {
-    $settings = new Collection([
-        'shop'                 => new Shop(['id' => 42, 'name' => 'Test Shop']),
-        'account'              => new Account(['id' => 7, 'platform_id' => 1, 'shops' => [], 'general_settings' => []]),
-        'contract_definitions' => null,
-    ]);
-
-    $row = invokePrivateMethod(importerFor([]), 'createArray', [$settings]);
-
-    expect($row)->not->toHaveKey('contract_definitions');
+    expect(importedRow([], importerClientAnswering([])))->not->toHaveKey('contract_definitions');
 });
 
 it('keeps insurance bounds verbatim on the way into storage', function () {
-    $client = importerClientAnswering([contractDefinitionItem()]);
-
-    $definitions = invokePrivateMethod(importerFor([], $client), 'fetchContractDefinitions', ['live-key']);
+    $definitions = importedRow([], importerClientAnswering([contractDefinitionItem()]))['contract_definitions'];
 
     expect($definitions[0]['options']['insurance']['max']['amount'])->toBe(500000);
 });
 
 it('stores shop, account and contract definitions and nothing else', function () {
-    $settings = new Collection([
-        'shop'                 => new Shop(['id' => 42, 'name' => 'Test Shop']),
-        'account'              => new Account([
-            'id'               => 7,
-            'platform_id'      => 1,
-            'shops'            => [['id' => 42, 'name' => 'Test Shop']],
-            'general_settings' => [],
-        ]),
-        'contract_definitions' => [contractDefinitionItem()],
-    ]);
-
-    $stored = invokePrivateMethod(importerFor([]), 'createArray', [$settings]);
+    $stored = importedRow([], importerClientAnswering([contractDefinitionItem()]));
 
     expect(array_keys($stored))->toBe(['shop', 'account', 'contract_definitions'])
         ->and($stored['shop'])->toBe(['id' => 42, 'name' => 'Test Shop'])
