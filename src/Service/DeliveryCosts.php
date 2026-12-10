@@ -287,22 +287,30 @@ class DeliveryCosts
     }
 
     /**
-     * @param string       $needle the country code (2-letter ISO)
-     * @param string|array $haystackDefinition string denoting an existing array or array of countries (2-letter ISO)
-     * @return bool whether the country is part of the haystack
+     * Whether the country is in the zone (EU, ROW), equals the country code, or is in the list. An empty or
+     * non-string value is an unfinished condition and is never met.
+     *
+     * @param string|array $haystackDefinition
      */
     public static function isCountryPartOf(string $needle, $haystackDefinition): bool
     {
-        switch ($haystackDefinition) {
-            case is_array($haystackDefinition):// TODO make country_part_of an array, possibly?
-                return in_array($needle, $haystackDefinition, true);
-            case CountryCodes::ZONE_EU:
-                return in_array($needle, CountryCodes::EU_COUNTRIES);
-            case CountryCodes::ZONE_ROW:
-                return ! in_array($needle, CountryCodes::EU_COUNTRIES);
-            default:
-                return $needle === $haystackDefinition;
+        if (is_array($haystackDefinition)) {
+            return in_array($needle, $haystackDefinition, true);
         }
+
+        if (! is_string($haystackDefinition) || '' === $haystackDefinition) {
+            return false;
+        }
+
+        if (CountryCodes::ZONE_EU === $haystackDefinition) {
+            return in_array($needle, CountryCodes::EU_COUNTRIES, true);
+        }
+
+        if (CountryCodes::ZONE_ROW === $haystackDefinition) {
+            return ! in_array($needle, CountryCodes::EU_COUNTRIES, true);
+        }
+
+        return $needle === $haystackDefinition;
     }
 
 
