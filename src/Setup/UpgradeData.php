@@ -33,10 +33,12 @@ use MyParcelNL\Magento\Setup\Migrations\ClassificationToVarchar;
 use MyParcelNL\Magento\Setup\Migrations\EnableCapabilitiesCache;
 use MyParcelNL\Magento\Setup\Migrations\FingerprintAccountSettingsPaths;
 use MyParcelNL\Magento\Setup\Migrations\RemovePickupMailboxRows;
+use MyParcelNL\Magento\Setup\Migrations\RenameUpsSettingsPath;
 use MyParcelNL\Magento\Setup\Migrations\ReplaceDisableCheckout;
 use MyParcelNL\Magento\Setup\Migrations\ReplaceDpzRange;
 use MyParcelNL\Magento\Setup\Migrations\ReplaceFitInMailbox;
 use MyParcelNL\Magento\Setup\Migrations\UnscopeWeightIndication;
+use MyParcelNL\Sdk\Model\Carrier\CarrierUPSStandard;
 
 /**
  * Upgrade Data script
@@ -121,6 +123,11 @@ class UpgradeData implements UpgradeDataInterface
     private $removePickupMailboxRows;
 
     /**
+     * @var \MyParcelNL\Magento\Setup\Migrations\RenameUpsSettingsPath
+     */
+    private $renameUpsSettingsPath;
+
+    /**
      * @param  \Magento\Catalog\Setup\CategorySetupFactory                     $categorySetupFactory
      * @param  \Magento\Eav\Setup\EavSetupFactory                              $eavSetupFactory
      * @param  \MyParcelNL\Magento\Setup\Migrations\ReplaceFitInMailbox    $replaceFitInMailbox
@@ -131,6 +138,7 @@ class UpgradeData implements UpgradeDataInterface
      * @param  \MyParcelNL\Magento\Setup\Migrations\ClassificationToVarchar $classificationToVarchar
      * @param  \MyParcelNL\Magento\Setup\Migrations\UnscopeWeightIndication $unscopeWeightIndication
      * @param  \MyParcelNL\Magento\Setup\Migrations\RemovePickupMailboxRows $removePickupMailboxRows
+     * @param  \MyParcelNL\Magento\Setup\Migrations\RenameUpsSettingsPath $renameUpsSettingsPath
      */
     public function __construct(
         \Magento\Catalog\Setup\CategorySetupFactory $categorySetupFactory,
@@ -142,7 +150,8 @@ class UpgradeData implements UpgradeDataInterface
         EnableCapabilitiesCache $enableCapabilitiesCache,
         ClassificationToVarchar $classificationToVarchar,
         UnscopeWeightIndication $unscopeWeightIndication,
-        RemovePickupMailboxRows $removePickupMailboxRows
+        RemovePickupMailboxRows $removePickupMailboxRows,
+        RenameUpsSettingsPath $renameUpsSettingsPath
     ) {
         $this->categorySetupFactory            = $categorySetupFactory;
         $this->eavSetupFactory                 = $eavSetupFactory;
@@ -154,6 +163,7 @@ class UpgradeData implements UpgradeDataInterface
         $this->classificationToVarchar         = $classificationToVarchar;
         $this->unscopeWeightIndication         = $unscopeWeightIndication;
         $this->removePickupMailboxRows         = $removePickupMailboxRows;
+        $this->renameUpsSettingsPath           = $renameUpsSettingsPath;
     }
 
     /**
@@ -798,7 +808,13 @@ class UpgradeData implements UpgradeDataInterface
                     continue;
                 }
 
-                foreach (Config::CARRIERS_XML_PATH_MAP as $carrierName => $carrierPath) {
+                // UPS rows are still under the old path here: RenameUpsSettingsPath moves them in the 6.0.0 block.
+                $carrierPaths = array_replace(
+                    Config::CARRIERS_XML_PATH_MAP,
+                    [CarrierUPSStandard::NAME => RenameUpsSettingsPath::OLD_PREFIX]
+                );
+
+                foreach ($carrierPaths as $carrierName => $carrierPath) {
                     echo "\nMigrating $carrierName for scope $scope ($scopeId)";
                     /**
                      * update the carrier specific date settings to a single setting for later
@@ -1088,6 +1104,8 @@ class UpgradeData implements UpgradeDataInterface
             $this->enableCapabilitiesCache->run();
             $this->classificationToVarchar->run($eavSetup);
             $this->unscopeWeightIndication->run();
+            // Rename first: the removal reads the carrier map, which only knows the new UPS path.
+            $this->renameUpsSettingsPath->run();
             $this->removePickupMailboxRows->run();
         }
 

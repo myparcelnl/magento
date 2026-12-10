@@ -83,7 +83,9 @@ All deliberate. A reader who finds them should treat them as decisions, not omis
    and it normalises `null` to an empty object, because `null` means "enabled, unconfigured" while
    `false` and `0` are meaningful.
 2. **`filterSupportedCapabilities()` is not ported.** A module allow-list is the mechanism by
-   which upstream additions break integrations. The generated models are the only filter.
+   which upstream additions break integrations. The generated models are the only filter, with one
+   exception: `ShipmentOption::knowsV2Name()` keeps the options of the New Shipment form on
+   insurance and the options with a row in `ShipmentOption::DEFINITIONS`.
 3. **`InsuranceTierMath` is not ported.** The API accepts any amount in range.
 4. **An option the package type cannot carry narrows the package type; the PDK drops the option.**
    `CapabilitiesOptionCalculator` forces any option the narrowed response omits to `DISABLED`, so a
@@ -106,10 +108,12 @@ boundary the one it expects.
 One map per kind, on the facade that owns the names. `Carrier::V2_NAMES_MAP` is keyed by the SDK's
 own carrier names; the map itself is the module's. `Carrier::V2_NAMES_MAP`,
 `PackageType::V2_NAMES_MAP` and `DeliveryType::V2_NAMES_MAP` each have a `toV2*()` and a
-`fromV2*()`. Shipment option names come from the SDK's `ShipmentOptionMapper`. **`fromV2*()` returns
-null for a value the module does not know, and the caller leaves it out** rather than substituting
-one. `CapabilitySet::unknownValues()` reports a carrier, package type or delivery type that the SDK's
-generated enums do not know, as a sign that the SDK needs an update.
+`fromV2*()`. Shipment option names come from the SDK's `ShipmentOptionMapper`.
+**`PackageType::fromV2Name()` and `DeliveryType::fromV2Name()` return null for a value the module
+does not know, and the caller leaves it out** rather than substituting one. `Carrier` and
+`ShipmentOption` derive a name for every value (INT-1289). `CapabilitySet::unknownValues()` reports
+a carrier, package type or delivery type that the SDK's generated enums do not know, as a sign that
+the SDK needs an update.
 
 `Tests/Unit/Model/Shipment/V2NameMapTest.php` round-trips every option entry through the SDK's own
 `mapToCoreApi()`: the key the module reads from a capabilities response must be the key the SDK

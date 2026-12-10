@@ -21,7 +21,8 @@ it('removes the dead rows for every carrier and every scope', function () {
         'myparcelnl_magento_dhlforyou_settings/',
         'myparcelnl_magento_dhleuroplus_settings/',
         'myparcelnl_magento_dhlparcelconnect_settings/',
-        'myparcelnl_magento_ups_settings/',
+        // RenameUpsSettingsPath has already moved the ups rows when this step runs.
+        'myparcelnl_magento_upsstandard_settings/',
         'myparcelnl_magento_dpd_settings/',
         'myparcelnl_magento_gls_settings/',
         'myparcelnl_magento_trunkrs_settings/',
