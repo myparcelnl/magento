@@ -16,7 +16,7 @@ use MyParcelNL\Magento\Service\CartShippingRules;
 function createScopedCartShippingRules(array $configByStore): CartShippingRules
 {
     return new CartShippingRules(
-        configAnswering(static fn(string $path, ?int $storeId) => $configByStore[$storeId ?? 0][$path] ?? null),
+        configAnswering(static fn(string $path, ?int $storeId) => readConfigTree($configByStore[$storeId ?? 0] ?? [], $path)),
         productAttributesFor([])
     );
 }

@@ -10,6 +10,7 @@ use Magento\Framework\DataObject;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\ObjectManagerInterface;
 use Magento\Framework\Serialize\Serializer\Json;
+use Magento\Framework\View\Element\BlockInterface;
 use MyParcelNL\Magento\Block\System\Config\Form\NoteProviderInterface;
 use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Service\Config;
@@ -211,7 +212,7 @@ class DynamicSettings extends Template
         return $block instanceof NoteProviderInterface ? $block->getNote() : '';
     }
 
-    /** Get the note of the field's `note_model` block, or '' when it has none or the block fails. */
+    /** Get the note of the field's `note_model` block; '' when it has none, is no note provider or fails. */
     public function getNoteFor(array $field): string
     {
         $noteModel = (string) ($field['note_model'] ?? '');
@@ -226,6 +227,8 @@ class DynamicSettings extends Template
             if ($block instanceof NoteProviderInterface) {
                 return $block->getNote();
             }
+
+            Logger::warning('MyParcel: a settings note model is no note provider', ['note_model' => $noteModel]);
         } catch (\Throwable $exception) {
             Logger::warning('MyParcel: a settings note could not be rendered', LogContext::of($exception, ['note_model' => $noteModel]));
         }
@@ -233,10 +236,14 @@ class DynamicSettings extends Template
         return '';
     }
 
-    /** Create the block of a field's frontend or note model, with the field set on it. */
+    /**
+     * Create the block of a field's frontend or note model, with the field set on it.
+     *
+     * @return DataObject&BlockInterface the layout creates an AbstractBlock, or throws
+     */
     private function createFieldBlock(string $blockClass, array $field): DataObject
     {
-        /** @var DataObject $block the layout creates an AbstractBlock, or throws */
+        /** @var DataObject&BlockInterface $block */
         $block = $this->getLayout()->createBlock($blockClass);
         $block->setData('field', $field);
 
