@@ -59,13 +59,12 @@ it('answers nothing for a carrier the account has no contract for', function () 
         ->and($set->hasOption(Carrier::DPD, null, ShipmentOption::SIGNATURE))->toBeFalse();
 });
 
-it('reports a value the SDK does not know, and offers no option the SDK or the module does not know', function () {
+it('reports a value the SDK does not know, and offers no option the SDK does not know', function () {
     $set = CapabilitySet::fromApiResults([
         capabilityResult([
             'packageTypes'  => ['PACKAGE', 'HOVERCRAFT'],
             'deliveryTypes' => ['STANDARD_DELIVERY', 'TELEPORT_DELIVERY'],
-            // saturdayDelivery is in the SDK model but not in ShipmentOption::DEFINITIONS.
-            'options'       => ['requiresSignature' => [], 'aBrandNewOption' => [], 'saturdayDelivery' => []],
+            'options'       => ['requiresSignature' => [], 'aBrandNewOption' => []],
         ]),
         capabilityResult(['carrier' => 'FUTURE_CARRIER']),
     ]);
@@ -77,6 +76,21 @@ it('reports a value the SDK does not know, and offers no option the SDK or the m
         ->and($unknown['carrier'])->toBe(['FUTURE_CARRIER'])
         ->and($set->packageTypesFor(Carrier::POSTNL))->toBe([PackageType::PACKAGE_NAME])
         ->and($set->optionsFor(Carrier::POSTNL))->toBe([ShipmentOption::SIGNATURE]);
+});
+
+it('offers only the options a shipment can take, under their shipment names', function () {
+    $set = CapabilitySet::fromApiResults([
+        capabilityResult([
+            'options' => [
+                'requiresSignature'         => [],
+                'additionalInsurance'       => [],
+                'printReturnLabelAtDropOff' => [],
+                'requiresCashOnDelivery'    => [],
+            ],
+        ]),
+    ]);
+
+    expect($set->optionsFor(Carrier::POSTNL))->toEqualCanonicalizing([ShipmentOption::SIGNATURE, 'extra_assurance']);
 });
 
 it('names a carrier it has no settings for, and still reports it', function () {

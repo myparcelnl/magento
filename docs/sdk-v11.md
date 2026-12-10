@@ -83,15 +83,22 @@ All deliberate. A reader who finds them should treat them as decisions, not omis
    and it normalises `null` to an empty object, because `null` means "enabled, unconfigured" while
    `false` and `0` are meaningful.
 2. **`filterSupportedCapabilities()` is not ported.** A module allow-list is the mechanism by
-   which upstream additions break integrations. The generated models are the only filter, with one
-   exception: `ShipmentOption::knowsV2Name()` keeps the options of the New Shipment form on
-   insurance and the options with a row in `ShipmentOption::DEFINITIONS`.
+   which upstream additions break integrations. The generated models are the only filter.
 3. **`InsuranceTierMath` is not ported.** The API accepts any amount in range.
 4. **An option the package type cannot carry narrows the package type; the PDK drops the option.**
    `CapabilitiesOptionCalculator` forces any option the narrowed response omits to `DISABLED`, so a
    mailbox order simply loses its age check. For 18+ goods that is a compliance failure, so the
    module keeps the option and rules the package type out at checkout instead
    (`Checkout::checkPackageType()`, `ShipmentOption::FORCED_OPTIONS`).
+5. **`requires` goes one level deep, and `excludes` ranks where a value came from.** The PDK
+   handles both differently. A `requires` chain contradicts itself: PostNL's receipt code requires
+   insurance, insurance requires signature and only recipient, and receipt code excludes both. So
+   `ShipmentOptionsResolver` adds each missing companion one level deep, and never one that an
+   option already on excludes. For `excludes`, the module ranks where each value came from
+   (`OptionSource`): product, then posted, then checkout, then configuration. The stronger source
+   wins, so the outcome does not depend on the order of options in the code. On an equal source
+   both options stay and the API refuses the shipment, so an 18+ order never loses its age check
+   without a message. Each change is logged with the order.
 
 ## Vocabulary per boundary
 
@@ -198,7 +205,8 @@ The module stores what the merchant types, up to 18 characters, and sends digits
 - The rules that removed an option by destination or carrier: signature on a Belgian "only
   recipient" shipment, large format outside the EU, age check outside NL, and priority delivery and
   receipt code outside NL or for a carrier other than PostNL. The export sends an option that is
-  chosen or on by default, and the API refuses one that the shipment cannot have.
+  chosen or on by default. It first settles `requires` and `excludes` from capabilities, and the API
+  refuses what the shipment still cannot have.
 - The weight type (`print/weight_indication`) per website and per store view. Product weight is
   global, so the setting exists at default scope only. The upgrade promotes the weight type every
   store view reads; when they disagree it keeps the default and logs each row it removes. A wrong
@@ -265,6 +273,14 @@ The module stores what the merchant types, up to 18 characters, and sends digits
   modal ("Signature on receipt", not "Signature").
 - The delivery costs matrix lists the carriers of the account's contract, GLS included. When the
   contract cannot be read, it lists every carrier.
+- The New Shipment form shows every option that the account's capabilities offer and a shipment can
+  take, such as no tracking, additional insurance and drop off at a postal point. Printerless return
+  (only a return shipment takes it) and cash on delivery (an amount) do not show.
+- Tracking stays on by default. No tracking is a choice on the New Shipment form, where the
+  contract offers it.
+- The export switches on an option that a chosen option requires, such as signature with PostNL
+  insurance. It switches off an option that a stronger source excludes, such as receipt code next
+  to a product's age check. Each change is logged with the order.
 
 ## Open risks
 
