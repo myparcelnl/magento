@@ -18,12 +18,12 @@ use MyParcelNL\Sdk\Model\Shipment\ShipmentOptions as SdkShipmentOptions;
  * The form renders the options capabilities offer, or the toggles when they cannot be read. The
  * tests use NL, standard delivery and a package, where no rule turns an option off.
  */
-function sdkOptionsFor(array $posted, ?array $storedDeliveryOptions = null, ?CapabilitySet $capabilities = null): SdkShipmentOptions
+function sdkOptionsFor(array $chosen, ?array $storedDeliveryOptions = null, ?CapabilitySet $capabilities = null): SdkShipmentOptions
 {
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::PACKAGE);
 
-    return createOrderShipmentOptions($posted, $storedDeliveryOptions, $defaultOptions, [], 'NL', $capabilities)
+    return createOrderShipmentOptions($chosen, $storedDeliveryOptions, $defaultOptions, [], 'NL', $capabilities)
         ->shipmentOptions();
 }
 
@@ -44,7 +44,7 @@ it('reads the option out of the posted changes', function (string $option) {
     expect(OptionChanges::fromRequest(['options' => [$option => '1']])->options()[$option] ?? null)->toBeTrue();
 })->with(ShipmentOption::having('toggle'));
 
-it('resolves the option from the posted options', function (string $option) {
+it('resolves the option the order holds', function (string $option) {
     $resolved = createShipmentOptions('NL', 'postnl', [$option => '1'])->resolve();
 
     expect($resolved->toArray()[$option] ?? null)->toBeTrue();
@@ -91,7 +91,8 @@ it('keeps an option a merchant saved that only capabilities name, and drops anyt
 });
 
 it('takes no shipment option from an export request: the order holds them', function () {
-    $options = optionsFromParams(['mypa_signature' => '1', 'mypa_label_amount' => '5', 'mypa_carrier' => 'dpd']);
+    $collection = collectionFromParams(['mypa_signature' => '1', 'mypa_label_amount' => '5', 'mypa_carrier' => 'dpd']);
 
-    expect(array_keys($options))->toBe(['create_track_if_one_already_exist', 'request_type', 'positions']);
+    expect([$collection->getOption('signature'), $collection->getOption('label_amount'), $collection->getOption('carrier')])
+        ->toBe([null, null, null]);
 });
