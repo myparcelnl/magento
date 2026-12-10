@@ -47,35 +47,9 @@ it('declares a weightless line at the default weight, never at zero grams', func
  */
 function customsItemsReading(array $classifications): CustomsItems
 {
-    $config   = createConfig(['print/weight_indication' => 'gram']);
-    $filtered = [];
-
-    $collection = Mockery::mock(ProductCollection::class);
-    $collection->shouldReceive('addIdFilter')->andReturnUsing(
-        static function (array $ids) use (&$filtered, $collection) {
-            $filtered = $ids;
-
-            return $collection;
-        }
-    );
-    $collection->shouldReceive('addAttributeToSelect')->andReturnSelf();
-    $collection->shouldReceive('getItems')->andReturnUsing(
-        static function () use (&$filtered, $classifications): array {
-            $products = [];
-
-            foreach ($filtered as $id) {
-                $product = Mockery::mock();
-                $product->shouldReceive('getId')->andReturn($id);
-                $product->shouldReceive('getData')->andReturnUsing(
-                    static fn(string $code) => 'myparcel_classification' === $code
-                        ? ($classifications[$id] ?? null)
-                        : null
-                );
-                $products[] = $product;
-            }
-
-            return $products;
-        }
+    $config     = createConfig(['print/weight_indication' => 'gram']);
+    $collection = productCollectionFor(
+        array_map(static fn(?string $code): array => ['myparcel_classification' => $code], $classifications)
     );
 
     $objectManager = Mockery::mock(ObjectManagerInterface::class);

@@ -6,11 +6,15 @@ namespace MyParcelNL\Magento\Block\Adminhtml;
 
 use Magento\Backend\Block\Template;
 use Magento\Backend\Block\Template\Context;
+use Magento\Framework\DataObject;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\ObjectManagerInterface;
 use Magento\Framework\Serialize\Serializer\Json;
+use Magento\Framework\View\Element\BlockInterface;
 use MyParcelNL\Magento\Block\System\Config\Form\NoteProviderInterface;
+use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Magento\Service\LogContext;
 use MyParcelNL\Magento\Service\Settings;
 
 /**
@@ -26,7 +30,7 @@ class DynamicSettings extends Template
 
     private ?array $currentScope = null;
 
-    /** @var array<string, \Magento\Framework\View\Element\AbstractBlock> keyed by frontend model and field path */
+    /** @var array<string, \Magento\Framework\View\Element\BlockInterface> keyed by frontend model and field path */
     private array $frontendModelBlocks = [];
 
     public function __construct(
@@ -186,18 +190,13 @@ class DynamicSettings extends Template
     public function renderFrontendModel(string $frontendModel, array $field = []): string
     {
         try {
-            $block = $this->getLayout()->createBlock($frontendModel);
-            if ($block) {
-                $block->setData('field', $field);
-                $this->frontendModelBlocks[$this->frontendModelKey($frontendModel, $field)] = $block;
+            $block = $this->createFieldBlock($frontendModel, $field);
+            $this->frontendModelBlocks[$this->frontendModelKey($frontendModel, $field)] = $block;
 
-                return $block->toHtml();
-            }
+            return $block->toHtml();
         } catch (\Throwable $e) {
             return "<div class='message message-error'>{$this->_escaper->escapeHtml($e->getMessage())}</div>";
         }
-
-        return '';
     }
 
     /**
@@ -211,6 +210,44 @@ class DynamicSettings extends Template
         $block = $this->frontendModelBlocks[$this->frontendModelKey($frontendModel, $field)] ?? null;
 
         return $block instanceof NoteProviderInterface ? $block->getNote() : '';
+    }
+
+    /** Get the note of the field's `note_model` block; '' when it has none, is no note provider or fails. */
+    public function getNoteFor(array $field): string
+    {
+        $noteModel = (string) ($field['note_model'] ?? '');
+
+        if ('' === $noteModel) {
+            return '';
+        }
+
+        try {
+            $block = $this->createFieldBlock($noteModel, $field);
+
+            if ($block instanceof NoteProviderInterface) {
+                return $block->getNote();
+            }
+
+            Logger::warning('MyParcel: a settings note model is no note provider', ['note_model' => $noteModel]);
+        } catch (\Throwable $exception) {
+            Logger::warning('MyParcel: a settings note could not be rendered', LogContext::of($exception, ['note_model' => $noteModel]));
+        }
+
+        return '';
+    }
+
+    /**
+     * Create the block of a field's frontend or note model, with the field set on it.
+     *
+     * @return DataObject&BlockInterface the layout creates an AbstractBlock, or throws
+     */
+    private function createFieldBlock(string $blockClass, array $field): DataObject
+    {
+        /** @var DataObject&BlockInterface $block */
+        $block = $this->getLayout()->createBlock($blockClass);
+        $block->setData('field', $field);
+
+        return $block;
     }
 
     private function frontendModelKey(string $frontendModel, array $field): string

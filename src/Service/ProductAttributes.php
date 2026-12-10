@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MyParcelNL\Magento\Service;
 
 use Magento\Catalog\Model\ResourceModel\Product\Collection as ProductCollection;
+use Magento\Framework\DataObject;
 use Magento\Framework\ObjectManagerInterface;
 
 /**
@@ -39,14 +40,6 @@ class ProductAttributes
         $this->objectManager = $objectManager;
     }
 
-    /** Get the value of `myparcel_<$column>` for one product, or null when it has none. */
-    public function getValue(int $productId, string $column): ?string
-    {
-        $this->preload([$productId]);
-
-        return $this->loaded[$productId][$column] ?? null;
-    }
-
     /**
      * Get one column for a batch of products. A product without a value is not in the map: do not
      * fill it with an empty string, because each caller reads a missing key as "no opinion".
@@ -72,12 +65,22 @@ class ProductAttributes
     }
 
     /**
-     * Load every attribute of the products not loaded yet, in one query. Call it with the whole batch
-     * before you read product by product.
+     * Get one column for the products of a list of quote or order items.
+     *
+     * @param  DataObject[] $items quote or order items
+     * @return array<int,string> product id => value
+     */
+    public function getColumnForItems(array $items, string $column): array
+    {
+        return $this->getColumn(array_map(static fn(DataObject $item): int => (int) $item->getProductId(), $items), $column);
+    }
+
+    /**
+     * Load every attribute of the products not loaded yet, in one query.
      *
      * @param int[] $productIds
      */
-    public function preload(array $productIds): void
+    private function preload(array $productIds): void
     {
         $missing = [];
 
