@@ -14,13 +14,13 @@
 
 namespace MyParcelNL\Magento\Observer;
 
-use Magento\Framework\App\ObjectManager;
 use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Controller\Result\RedirectFactory;
 use Magento\Framework\Event\Observer;
 use Magento\Framework\Event\ObserverInterface;
 use Magento\Framework\Message\ManagerInterface;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
+use MyParcelNL\Magento\Model\Sales\MagentoOrderCollectionFactory;
 use MyParcelNL\Magento\Service\Export\NewShipmentExport;
 
 /**
@@ -31,22 +31,26 @@ use MyParcelNL\Magento\Service\Export\NewShipmentExport;
  */
 class NewShipment implements ObserverInterface
 {
-    private ManagerInterface        $messageManager;
-    private NewShipmentExport       $newShipmentExport;
-    private ObjectManager           $objectManager;
-    private RedirectFactory         $redirectFactory;
-    private RequestInterface        $request;
-    private ?MagentoOrderCollection $orderCollection;
+    private ManagerInterface              $messageManager;
+    private NewShipmentExport             $newShipmentExport;
+    private MagentoOrderCollectionFactory $orderCollectionFactory;
+    private RedirectFactory               $redirectFactory;
+    private RequestInterface              $request;
+    private ?MagentoOrderCollection       $orderCollection = null;
 
     /** @param NewShipmentExport $newShipmentExport a Proxy in di.xml, so other shipment saves do not build it */
-    public function __construct(NewShipmentExport $newShipmentExport, ?MagentoOrderCollection $orderCollection = null)
-    {
-        $this->newShipmentExport = $newShipmentExport;
-        $this->objectManager     = ObjectManager::getInstance();
-        $this->request           = $this->objectManager->get(RequestInterface::class);
-        $this->redirectFactory   = $this->objectManager->get(RedirectFactory::class);
-        $this->messageManager    = $this->objectManager->get(ManagerInterface::class);
-        $this->orderCollection   = $orderCollection;
+    public function __construct(
+        NewShipmentExport             $newShipmentExport,
+        RequestInterface              $request,
+        RedirectFactory               $redirectFactory,
+        ManagerInterface              $messageManager,
+        MagentoOrderCollectionFactory $orderCollectionFactory
+    ) {
+        $this->newShipmentExport      = $newShipmentExport;
+        $this->request                = $request;
+        $this->redirectFactory        = $redirectFactory;
+        $this->messageManager         = $messageManager;
+        $this->orderCollectionFactory = $orderCollectionFactory;
     }
 
     /**
@@ -59,7 +63,7 @@ class NewShipment implements ObserverInterface
     private function orderCollection(): MagentoOrderCollection
     {
         if (null === $this->orderCollection) {
-            $this->orderCollection = new MagentoOrderCollection($this->objectManager, $this->request);
+            $this->orderCollection = $this->orderCollectionFactory->create(['request' => $this->request]);
         }
 
         return $this->orderCollection;
