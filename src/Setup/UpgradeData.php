@@ -30,6 +30,7 @@ use Magento\Framework\Setup\UpgradeDataInterface;
 use MyParcelNL\Magento\Model\Source\FitInMailboxOptions;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Setup\Migrations\FingerprintAccountSettingsPaths;
+use MyParcelNL\Magento\Setup\Migrations\RenamePriorityDeliveryAttribute;
 use MyParcelNL\Magento\Setup\Migrations\ReplaceDisableCheckout;
 use MyParcelNL\Magento\Setup\Migrations\ReplaceDpzRange;
 use MyParcelNL\Magento\Setup\Migrations\ReplaceFitInMailbox;
@@ -98,6 +99,8 @@ class UpgradeData implements UpgradeDataInterface
      */
     private $fingerprintAccountSettingsPaths;
 
+    private RenamePriorityDeliveryAttribute $renamePriorityDeliveryAttribute;
+
     /**
      * @param  \Magento\Catalog\Setup\CategorySetupFactory                     $categorySetupFactory
      * @param  \Magento\Eav\Setup\EavSetupFactory                              $eavSetupFactory
@@ -105,6 +108,7 @@ class UpgradeData implements UpgradeDataInterface
      * @param  \MyParcelNL\Magento\Setup\Migrations\ReplaceDisableCheckout $replaceDisableCheckout
      * @param  \MyParcelNL\Magento\Setup\Migrations\ReplaceDpzRange        $replaceDpzRange
      * @param  \MyParcelNL\Magento\Setup\Migrations\FingerprintAccountSettingsPaths $fingerprintAccountSettingsPaths
+     * @param  \MyParcelNL\Magento\Setup\Migrations\RenamePriorityDeliveryAttribute $renamePriorityDeliveryAttribute
      */
     public function __construct(
         \Magento\Catalog\Setup\CategorySetupFactory $categorySetupFactory,
@@ -112,7 +116,8 @@ class UpgradeData implements UpgradeDataInterface
         ReplaceFitInMailbox $replaceFitInMailbox,
         ReplaceDisableCheckout $replaceDisableCheckout,
         ReplaceDpzRange $replaceDpzRange,
-        FingerprintAccountSettingsPaths $fingerprintAccountSettingsPaths
+        FingerprintAccountSettingsPaths $fingerprintAccountSettingsPaths,
+        RenamePriorityDeliveryAttribute $renamePriorityDeliveryAttribute
     ) {
         $this->categorySetupFactory            = $categorySetupFactory;
         $this->eavSetupFactory                 = $eavSetupFactory;
@@ -120,6 +125,7 @@ class UpgradeData implements UpgradeDataInterface
         $this->replaceDisableCheckout          = $replaceDisableCheckout;
         $this->replaceDpzRange                 = $replaceDpzRange;
         $this->fingerprintAccountSettingsPaths = $fingerprintAccountSettingsPaths;
+        $this->renamePriorityDeliveryAttribute = $renamePriorityDeliveryAttribute;
     }
 
     /**
@@ -1061,10 +1067,10 @@ class UpgradeData implements UpgradeDataInterface
 
             $eavSetup->addAttribute(
                 Product::ENTITY,
-                'myparcel_priority_delivery',
+                RenamePriorityDeliveryAttribute::ATTRIBUTE,
                 array_merge(self::DEFAULT_ATTRIBUTES, [
-                        'note'    => 'When enabled, the 24 hour priority checkbox will be shown in the checkout when this product is in the cart, even when the general priority delivery setting is off.',
-                        'label'   => '24 hour priority',
+                        'note'    => RenamePriorityDeliveryAttribute::NOTE,
+                        'label'   => RenamePriorityDeliveryAttribute::LABEL,
                         'input'   => 'boolean',
                         'default' => 0,
                     ]
@@ -1074,6 +1080,10 @@ class UpgradeData implements UpgradeDataInterface
 
         if (version_compare($context->getVersion(), '5.9.1', '<')) {
             $this->fingerprintAccountSettingsPaths->run();
+        }
+
+        if (version_compare($context->getVersion(), '5.11.2', '<')) {
+            $this->renamePriorityDeliveryAttribute->run($eavSetup);
         }
 
         $setup->endSetup();
