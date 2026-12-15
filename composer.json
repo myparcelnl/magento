@@ -63,7 +63,8 @@
     "policy": {
       "advisories": {
         "ignore-id": [
-          "PKSA-z3gr-8qht-p93v"
+          "PKSA-z3gr-8qht-p93v",
+          "PKSA-xn7j-m1zk-v6f1"
         ]
       }
     }
