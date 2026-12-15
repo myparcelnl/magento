@@ -27,9 +27,6 @@ class DeliveryDates
     /** Days to ask for when the checkout shows no dates: morning and evening still need one. */
     private const DEFAULT_DELIVERY_DAYS_WINDOW = 7;
 
-    /** The checkout widget's cutoff time when today is no drop-off day (CUTOFF_TIME_DEFAULT). */
-    private const DEFAULT_CUTOFF_TIME = '16:00';
-
     private ShipmentApiProvider  $apiProvider;
     private DropOffSettings      $dropOffSettings;
     private ShippingAddressQuery $addressQuery;
@@ -106,8 +103,8 @@ class DeliveryDates
         return self::dated(json_decode((string) $response->getBody(), true)['data']['deliveries'] ?? []);
     }
 
-    /** As the checkout widget does: the cutoff time of today's drop-off day, else its default. */
-    private function cutoffTime(array $dropOffDays, int $weekday): string
+    /** The cutoff time of today's drop-off day; null on another day, where the API ignores it. */
+    private function cutoffTime(array $dropOffDays, int $weekday): ?string
     {
         foreach ($dropOffDays as $day) {
             if ($weekday === $day->weekday && '' !== (string) $day->cutoffTime) {
@@ -115,7 +112,7 @@ class DeliveryDates
             }
         }
 
-        return self::DEFAULT_CUTOFF_TIME;
+        return null;
     }
 
     /** @return array<int,array{date:string,deliveryType:string,start:?string,end:?string}> */
