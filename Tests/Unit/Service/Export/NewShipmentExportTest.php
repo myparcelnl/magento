@@ -117,9 +117,13 @@ it('leaves the grid alone when the PPS export did not confirm the order', functi
 /**
  * Runs a shipments-mode export with these collection options and records what reaches each seam.
  *
- * @return object{factoryArguments: array, builds: array, concepts: array, addedTracks: array, written: array, order: object}
+ * A new track has no consignment id; createConcepts() stores one per built shipment, from
+ * $run['storedIds'] by position (null: the API refused it), else 11, 12, ...
+ *
+ * @param array{storedIds?: array<int,int|null>, multiCollo?: bool, failAtCollo?: int} $run
+ * @return object{factoryArguments: array, builds: array, concepts: array, addedTracks: array, written: array, errors: array, multiColloArguments: array, order: object}
  */
-function labelExportRun(array $options, array $columns = ['track_status' => '', 'track_number' => '']): object
+function labelExportRun(array $options, array $columns = ['track_status' => '', 'track_number' => ''], array $run = []): object
 {
     $did = new class {
         public array $factoryArguments = [];
@@ -127,9 +131,12 @@ function labelExportRun(array $options, array $columns = ['track_status' => '', 
         public array $concepts = [];
         public array $addedTracks = [];
         public array $written = [];
+        public array $errors = [];
+        public array $multiColloArguments = [];
         public array $set = [];
         public $order = null;
     };
+    $consignmentIdOf = new SplObjectStorage();
 
     $config = Mockery::mock(Config::class);
     $config->shouldReceive('getExportMode')->andReturn(Config::EXPORT_MODE_SHIPMENTS);
@@ -142,7 +149,7 @@ function labelExportRun(array $options, array $columns = ['track_status' => '', 
         return true;
     });
 
-    $did->order = orderRecordingSetData($did->set);
+    $did->order = orderRecordingSetData($did->set, ['getIncrementId' => '100000007']);
     $shipment   = createShipment(['getOrder' => $did->order, 'getTracksCollection' => []]);
     $shipment->shouldReceive('addTrack')->andReturnUsing(static function ($track) use ($did, $shipment) {
         $did->addedTracks[] = $track;
@@ -152,12 +159,23 @@ function labelExportRun(array $options, array $columns = ['track_status' => '', 
 
     $shipmentTracks = Mockery::mock(ShipmentTracks::class);
     $shipmentTracks->shouldReceive('createTrack')->with($shipment)->andReturnUsing(
-        static fn() => createShipmentTrack(['consignmentId' => 11])
+        static function () use ($consignmentIdOf) {
+            $track = createShipmentTrack();
+            $track->shouldReceive('getData')
+                  ->with('myparcel_consignment_id')
+                  ->andReturnUsing(static fn() => $consignmentIdOf[$track] ?? null);
+
+            return $track;
+        }
     );
 
     $builder = Mockery::mock(ShipmentBuilder::class);
-    $builder->shouldReceive('build')->andReturnUsing(static function ($track, array $buildOptions, int $collo) use ($did) {
+    $builder->shouldReceive('build')->andReturnUsing(static function ($track, array $buildOptions, int $collo) use ($did, $run) {
         $did->builds[] = ['options' => $buildOptions, 'collo' => $collo];
+
+        if ($collo === ($run['failAtCollo'] ?? null)) {
+            throw new RuntimeException('Weight is missing');
+        }
 
         $built = Mockery::mock(BuiltShipment::class);
         $built->shouldReceive('getTrack')->andReturn($track);
@@ -173,16 +191,44 @@ function labelExportRun(array $options, array $columns = ['track_status' => '', 
     });
 
     $exportService = Mockery::mock(ShipmentExportService::class);
-    $exportService->shouldReceive('createConcepts')->andReturnUsing(static function (array $builtShipments) use ($did) {
-        $did->concepts[] = $builtShipments;
+    $exportService->shouldReceive('createConcepts')->andReturnUsing(
+        static function (array $builtShipments) use ($did, $run, $consignmentIdOf) {
+            $did->concepts[] = $builtShipments;
 
-        return new ExportReport();
-    });
+            foreach (array_values($builtShipments) as $index => $built) {
+                $consignmentIdOf[$built->getTrack()] = array_key_exists($index, $run['storedIds'] ?? [])
+                    ? $run['storedIds'][$index]
+                    : 11 + $index;
+            }
+
+            return new ExportReport();
+        }
+    );
 
     $collection = Mockery::mock(MagentoOrderCollection::class);
     $collection->shouldReceive('setOptionsFromParameters')->andReturnSelf();
     $collection->shouldReceive('getOptions')->andReturn($options);
-    $collection->shouldReceive('asMultiCollo')->andReturnNull();
+    $collection->shouldReceive('asMultiCollo')->andReturnUsing(
+        static function (BuiltShipment $first, int $amount) use ($did, $run) {
+            $did->multiColloArguments = [$first, $amount];
+
+            if (! ($run['multiCollo'] ?? false)) {
+                return null;
+            }
+
+            $multiCollo = Mockery::mock(BuiltShipment::class);
+            $multiCollo->shouldReceive('getTrack')->andReturn($first->getTrack());
+
+            return $multiCollo;
+        }
+    );
+
+    $messageManager = Mockery::mock(ManagerInterface::class);
+    $messageManager->shouldReceive('addErrorMessage')->andReturnUsing(static function ($message) use ($did, $messageManager) {
+        $did->errors[] = (string) $message;
+
+        return $messageManager;
+    });
 
     (new NewShipmentExport(
         $config,
@@ -190,7 +236,7 @@ function labelExportRun(array $options, array $columns = ['track_status' => '', 
         $shipmentTracks,
         $exportService,
         $builderFactory,
-        Mockery::mock(ManagerInterface::class)
+        $messageManager
     ))->export($shipment, $collection);
 
     return $did;
@@ -206,6 +252,34 @@ it('builds one label per collo for the order and drops a carrier that is false',
         ->and($did->concepts[0])->toHaveCount(2)
         ->and($did->addedTracks)->toHaveCount(2)
         ->and(array_column($did->written, 0))->toBe([7]);
+});
+
+it('adds a track only for the shipments the API gave a consignment id', function () {
+    $did = labelExportRun(['label_amount' => 3], ['track_status' => '', 'track_number' => ''], ['storedIds' => [11, null, 13]]);
+
+    $tracks = array_map(static fn($built) => $built->getTrack(), $did->concepts[0]);
+
+    expect($did->addedTracks)->toBe([$tracks[0], $tracks[2]]);
+});
+
+it('sends one multicollo shipment instead of a shipment per collo when the carrier takes one', function () {
+    $did = labelExportRun(['label_amount' => 3], ['track_status' => '', 'track_number' => ''], ['multiCollo' => true]);
+
+    expect(array_column($did->builds, 'collo'))->toBe([1])
+        ->and($did->multiColloArguments[1])->toBe(3)
+        ->and($did->concepts)->toHaveCount(1)
+        ->and($did->concepts[0])->toHaveCount(1)
+        ->and($did->concepts[0][0])->not->toBe($did->multiColloArguments[0])
+        ->and($did->addedTracks)->toBe([$did->multiColloArguments[0]->getTrack()]);
+});
+
+it('names the order and sends nothing when a collo cannot be built', function () {
+    $did = labelExportRun(['label_amount' => 2], ['track_status' => '', 'track_number' => ''], ['failAtCollo' => 2]);
+
+    expect($did->errors)->toBe(['100000007: Weight is missing'])
+        ->and($did->concepts)->toBe([])
+        ->and($did->addedTracks)->toBe([])
+        ->and($did->written)->toBe([]);
 });
 
 it('builds one label when the options carry no label amount', function () {
