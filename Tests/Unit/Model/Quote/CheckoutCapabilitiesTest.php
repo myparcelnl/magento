@@ -4,60 +4,85 @@ declare(strict_types=1);
 
 use Magento\Quote\Model\Quote;
 use MyParcelNL\Magento\Model\Quote\Checkout;
-use MyParcelNL\Magento\Model\Sales\Repository\PackageRepository;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
+use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
 use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
+use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
+use MyParcelNL\Magento\Service\CartShippingRules;
+use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\DeliveryCosts;
+use MyParcelNL\Magento\Service\PackageTypeResolver;
 use MyParcelNL\Magento\Service\Tax;
 
 /**
- * The constructor is skipped: it reads the checkout session. checkPackageType() needs only the
- * quote, the config, the package repository and the memoised capabilities.
+ * Create a Checkout without its constructor, which reads the checkout session.
  *
  * capabilityLookupWith() seeds the requests; see its doc block for the key format and for what an
  * unseeded request does.
  *
  * $forced is what the order carries whatever the shopper picks; an empty list is the ordinary
- * order, which never reaches a narrowed lookup.
+ * order, which asks the narrowed answer of an allowed package type only for its weight range.
  *
- * @return array{checkout: Checkout, package: PackageRepository, calls: object}
+ * The cases read the PackageTypeCandidates that checkPackageType() hands to the resolver. The
+ * resolver mock offers every package type the capabilities allow, as if every config toggle is on.
+ *
+ * @return array{checkout: Checkout, cartRules: CartShippingRules, packageTypeResolver: PackageTypeResolver, config: Config, calls: object}
  */
 function createCheckoutWith(array $capabilities, string $country = 'NL', array $forced = []): array
 {
     $calls = new class {
-        public array $activated = [];
+        public ?PackageTypeCandidates $candidates = null;
+        public ?array $weightRanges = null;
     };
 
-    $package = Mockery::mock(PackageRepository::class);
-    foreach (['setMailboxSettings', 'setDigitalStampSettings', 'setPackageSmallSettings', 'setCurrentCountry'] as $noop) {
-        $package->shouldReceive($noop)->byDefault();
-    }
-    foreach (['setMailboxActive', 'setDigitalStampActive', 'setPackageSmallActive'] as $setter) {
-        $package->shouldReceive($setter)->andReturnUsing(
-            static function ($on) use ($calls, $setter) {
-                $calls->activated[$setter] = (bool) $on;
-            }
-        )->byDefault();
-    }
-    $package->shouldReceive('selectPackageType')->andReturn(PackageType::PACKAGE_NAME)->byDefault();
-    $package->shouldReceive('forcedLimitingOptions')->andReturn($forced)->byDefault();
+    $packageTypeResolver = packageTypeResolverMock();
+    $packageTypeResolver->shouldReceive('resolve')->andReturnUsing(
+        static function (array $items, string $carrierName, string $country, PackageTypeCandidates $candidates, array $weightRanges) use ($calls): string {
+            $calls->candidates = $candidates;
+            $calls->weightRanges = $weightRanges;
+
+            return PackageType::PACKAGE_NAME;
+        }
+    )->byDefault();
+
+    $cartRules = cartShippingRulesMock($forced);
 
     $config = createPermissiveConfig();
 
+    // checkPackageType() asks each allowed package type for its weight range; a test that seeds
+    // no answer for one gets the agnostic answer, which carries no weight range. Never for a permissive
+    // answer: those tests prove that no narrowed question is asked.
+    if (isset($capabilities['']) && ! $capabilities['']->isPermissive()) {
+        $capabilities += array_fill_keys(PackageTypeCandidates::ALL, $capabilities['']);
+    }
+
     $quote = Mockery::mock(Quote::class);
     $quote->shouldReceive('getAllItems')->andReturn([])->byDefault();
-    $quote->shouldReceive('getStoreId')->andReturn(1)->byDefault();
 
     $checkout = checkoutWith([
-        'package'          => $package,
-        'config'           => $config,
-        'quote'            => $quote,
-        'capabilityLookup' => capabilityLookupWith($capabilities, $country),
+        'packageTypeResolver' => $packageTypeResolver,
+        'cartRules'           => $cartRules,
+        'config'              => $config,
+        'quote'               => $quote,
+        'storeId'             => 1,
+        'capabilityLookup'    => capabilityLookupWith($capabilities, $country),
     ]);
 
-    return ['checkout' => $checkout, 'package' => $package, 'calls' => $calls];
+    return [
+        'checkout'            => $checkout,
+        'cartRules'           => $cartRules,
+        'packageTypeResolver' => $packageTypeResolver,
+        'config'              => $config,
+        'calls'               => $calls,
+    ];
+}
+
+/** Whether the candidates the resolver was handed include one package type. */
+function candidateWasOffered(object $calls, string $packageTypeName): bool
+{
+    return null !== $calls->candidates && $calls->candidates->has($packageTypeName);
 }
 
 it('turns off a package type the account does not have, whatever configuration says', function () {
@@ -66,30 +91,52 @@ it('turns off a package type the account does not have, whatever configuration s
         capabilityResult(['packageTypes' => ['PACKAGE', 'MAILBOX']]),
     ]);
 
-    $c = createCheckoutWith(['' => $mailboxOnly]);
-    $c['checkout']->checkPackageType(Carrier::POSTNL, 'NL');
+    $checkoutSetup = createCheckoutWith(['' => $mailboxOnly]);
+    $checkoutSetup['checkout']->checkPackageType(Carrier::POSTNL, 'NL');
 
-    expect($c['calls']->activated['setMailboxActive'])->toBeTrue()
-        ->and($c['calls']->activated['setDigitalStampActive'])->toBeFalse()
-        ->and($c['calls']->activated['setPackageSmallActive'])->toBeFalse();
+    expect(candidateWasOffered($checkoutSetup['calls'], PackageType::MAILBOX_NAME))->toBeTrue()
+        ->and(candidateWasOffered($checkoutSetup['calls'], PackageType::DIGITAL_STAMP_NAME))->toBeFalse()
+        ->and(candidateWasOffered($checkoutSetup['calls'], PackageType::PACKAGE_SMALL_NAME))->toBeFalse();
 });
 
 it('leaves the decision to configuration when capabilities could not be reached', function () {
-    $c = createCheckoutWith(['' => CapabilitySet::permissive()]);
-    $c['checkout']->checkPackageType(Carrier::POSTNL, 'NL');
+    $checkoutSetup = createCheckoutWith(['' => CapabilitySet::permissive()]);
+    $checkoutSetup['checkout']->checkPackageType(Carrier::POSTNL, 'NL');
 
-    expect($c['calls']->activated['setMailboxActive'])->toBeTrue()
-        ->and($c['calls']->activated['setDigitalStampActive'])->toBeTrue()
-        ->and($c['calls']->activated['setPackageSmallActive'])->toBeTrue();
+    expect(candidateWasOffered($checkoutSetup['calls'], PackageType::MAILBOX_NAME))->toBeTrue()
+        ->and(candidateWasOffered($checkoutSetup['calls'], PackageType::DIGITAL_STAMP_NAME))->toBeTrue()
+        ->and(candidateWasOffered($checkoutSetup['calls'], PackageType::PACKAGE_SMALL_NAME))->toBeTrue();
 });
 
-it('asks only the package-type-agnostic question when the order forces nothing', function () {
-    // Seeding only the agnostic request proves nothing else is consulted: a narrowed lookup would
-    // reach the provider, which refuses every call here, and fail. That is the ordinary order, and it
-    // is what keeps the extra calls off the common path.
-    $c = createCheckoutWith(['' => CapabilitySet::fromApiResults([capabilityResult()])]);
+it('hands the resolver the weight range of each allowed package type, from the answer per package type', function () {
+    $maxWeight = static fn(int $grams): array => [
+        'physicalProperties' => ['weight' => ['min' => ['value' => 0, 'unit' => 'g'], 'max' => ['value' => $grams, 'unit' => 'g']]],
+    ];
 
-    expect($c['checkout']->checkPackageType(Carrier::POSTNL, 'NL'))->toBe(PackageType::PACKAGE_NAME);
+    $checkoutSetup = createCheckoutWith([
+        ''                              => CapabilitySet::fromApiResults([
+            capabilityResult(['packageTypes' => ['PACKAGE', 'MAILBOX', 'SMALL_PACKAGE']]),
+        ]),
+        PackageType::MAILBOX_NAME       => CapabilitySet::fromApiResults([
+            capabilityResult(['packageTypes' => ['MAILBOX']] + $maxWeight(2000)),
+        ]),
+        PackageType::PACKAGE_SMALL_NAME => CapabilitySet::fromApiResults([
+            capabilityResult(['packageTypes' => ['SMALL_PACKAGE']] + $maxWeight(1000)),
+        ]),
+    ]);
+
+    $checkoutSetup['checkout']->checkPackageType(Carrier::POSTNL, 'NL');
+
+    $bounds = array_map(
+        static fn(WeightRange $range): array => [$range->getMinGrams(), $range->getMaxGrams()],
+        $checkoutSetup['calls']->weightRanges
+    );
+
+    expect($bounds)->toBe([
+        PackageType::DIGITAL_STAMP_NAME => [null, null],
+        PackageType::MAILBOX_NAME       => [0, 2000],
+        PackageType::PACKAGE_SMALL_NAME => [0, 1000],
+    ]);
 });
 
 it('answers per carrier, not once for the store', function () {
@@ -104,17 +151,17 @@ it('answers per carrier, not once for the store', function () {
     $dpd = createCheckoutWith(['' => $set]);
     $dpd['checkout']->checkPackageType(Carrier::DPD, 'NL');
 
-    expect($postnl['calls']->activated['setDigitalStampActive'])->toBeTrue()
-        ->and($dpd['calls']->activated['setDigitalStampActive'])->toBeFalse();
+    expect(candidateWasOffered($postnl['calls'], PackageType::DIGITAL_STAMP_NAME))->toBeTrue()
+        ->and(candidateWasOffered($dpd['calls'], PackageType::DIGITAL_STAMP_NAME))->toBeFalse();
 });
 
 it('rules out a package type that cannot carry an option the order forces on', function () {
     // An 18+ order cannot go as a mailbox when the account has no age check on a mailbox. The
     // agnostic answer still lists mailbox. Only the narrowed one knows.
-    $c = createCheckoutWith(
+    $checkoutSetup = createCheckoutWith(
         [
-            ''        => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['PACKAGE', 'MAILBOX']])]),
-            'mailbox'    => CapabilitySet::fromApiResults([
+            ''                        => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['PACKAGE', 'MAILBOX']])]),
+            PackageType::MAILBOX_NAME => CapabilitySet::fromApiResults([
                 capabilityResult(['packageTypes' => ['MAILBOX'], 'options' => ['requiresSignature' => []]]),
             ]),
         ],
@@ -122,16 +169,16 @@ it('rules out a package type that cannot carry an option the order forces on', f
         [ShipmentOption::AGE_CHECK]
     );
 
-    $c['checkout']->checkPackageType(Carrier::POSTNL, 'NL');
+    $checkoutSetup['checkout']->checkPackageType(Carrier::POSTNL, 'NL');
 
-    expect($c['calls']->activated['setMailboxActive'])->toBeFalse();
+    expect(candidateWasOffered($checkoutSetup['calls'], PackageType::MAILBOX_NAME))->toBeFalse();
 });
 
 it('keeps a package type that can carry the forced option', function () {
-    $c = createCheckoutWith(
+    $checkoutSetup = createCheckoutWith(
         [
-            ''        => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['PACKAGE', 'MAILBOX']])]),
-            'mailbox'    => CapabilitySet::fromApiResults([
+            ''                        => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['PACKAGE', 'MAILBOX']])]),
+            PackageType::MAILBOX_NAME => CapabilitySet::fromApiResults([
                 capabilityResult(['packageTypes' => ['MAILBOX'], 'options' => ['requiresAgeVerification' => []]]),
             ]),
         ],
@@ -139,20 +186,20 @@ it('keeps a package type that can carry the forced option', function () {
         [ShipmentOption::AGE_CHECK]
     );
 
-    $c['checkout']->checkPackageType(Carrier::POSTNL, 'NL');
+    $checkoutSetup['checkout']->checkPackageType(Carrier::POSTNL, 'NL');
 
-    expect($c['calls']->activated['setMailboxActive'])->toBeTrue();
+    expect(candidateWasOffered($checkoutSetup['calls'], PackageType::MAILBOX_NAME))->toBeTrue();
 });
 
 it('answers the forced-option question per carrier', function () {
     // DPD may offer an age check on a mailbox where PostNL does not, so the same 18+ order gets a
     // different answer per carrier. One narrowed set, two carriers, two outcomes.
     $capabilities = [
-        ''        => CapabilitySet::fromApiResults([
+        ''                        => CapabilitySet::fromApiResults([
             capabilityResult(['packageTypes' => ['PACKAGE', 'MAILBOX']]),
             capabilityResult(['carrier' => 'DPD', 'packageTypes' => ['PACKAGE', 'MAILBOX']]),
         ]),
-        'mailbox'    => CapabilitySet::fromApiResults([
+        PackageType::MAILBOX_NAME => CapabilitySet::fromApiResults([
             capabilityResult(['packageTypes' => ['MAILBOX'], 'options' => ['requiresSignature' => []]]),
             capabilityResult([
                 'carrier'      => 'DPD',
@@ -168,8 +215,8 @@ it('answers the forced-option question per carrier', function () {
     $dpd = createCheckoutWith($capabilities, 'NL', [ShipmentOption::AGE_CHECK]);
     $dpd['checkout']->checkPackageType(Carrier::DPD, 'NL');
 
-    expect($postnl['calls']->activated['setMailboxActive'])->toBeFalse()
-        ->and($dpd['calls']->activated['setMailboxActive'])->toBeTrue();
+    expect(candidateWasOffered($postnl['calls'], PackageType::MAILBOX_NAME))->toBeFalse()
+        ->and(candidateWasOffered($dpd['calls'], PackageType::MAILBOX_NAME))->toBeTrue();
 });
 
 it('restricts nothing when capabilities could not be reached, even with a forced option', function () {
@@ -177,35 +224,42 @@ it('restricts nothing when capabilities could not be reached, even with a forced
     // every 18+ order as a package.
     // Seeding only the agnostic request also proves no narrowed call is made: a permissive answer
     // means the service is unreachable, and asking it again per package type would only fail again.
-    $c = createCheckoutWith(['' => CapabilitySet::permissive()], 'NL', [ShipmentOption::AGE_CHECK]);
+    $checkoutSetup = createCheckoutWith(['' => CapabilitySet::permissive()], 'NL', [ShipmentOption::AGE_CHECK]);
 
-    $c['checkout']->checkPackageType(Carrier::POSTNL, 'NL');
+    $checkoutSetup['checkout']->checkPackageType(Carrier::POSTNL, 'NL');
 
-    expect($c['calls']->activated['setMailboxActive'])->toBeTrue();
+    expect(candidateWasOffered($checkoutSetup['calls'], PackageType::MAILBOX_NAME))->toBeTrue();
 });
 
 /**
  * getDeliveryData() is private and reaches for tax, delivery costs and a dozen config keys, so it
  * is driven with only the collaborators its carrier loop touches.
+ *
+ * @param array{hidesDeliveryOptions?: bool, fitsMailboxWeight?: bool|callable, pickupActive?: bool, allowsPriorityDelivery?: bool} $answers what the cart rules,
+ *        the resolver and the carrier's pickup/active setting answer; a callable fitsMailboxWeight gets the resolver's arguments
  */
 function carrierSettingsFor(
     string $carrierName,
     array  $capabilities,
     array  $forced = [],
     string $packageType = PackageType::MAILBOX_NAME,
-    float  $price = 0.0
+    float  $price = 0.0,
+    array  $answers = []
 ): array
 {
-    [$checkout, $package] = array_values(createCheckoutWith($capabilities, 'NL', $forced));
+    $checkoutSetup = createCheckoutWith($capabilities, 'NL', $forced);
+    $checkout      = $checkoutSetup['checkout'];
+    $cartRules     = $checkoutSetup['cartRules'];
 
-    $package->shouldReceive('setMailboxSettings')->byDefault();
-    $package->shouldReceive('selectPackageType')->andReturn($packageType);
-    $package->shouldReceive('getMaxMailboxWeight')->andReturn(2000)->byDefault();
-    $package->shouldReceive('getWeight')->andReturn(100)->byDefault();
-    $package->shouldReceive('getPriorityDelivery')->andReturn(false)->byDefault();
-    $package->shouldReceive('getAgeCheck')->andReturn(in_array(ShipmentOption::AGE_CHECK, $forced, true))->byDefault();
-    $package->shouldReceive('getExcludeParcelLockers')->andReturn(false)->byDefault();
-    setPrivateProperty($package, 'deliveryOptionsDisabled', false);
+    $cartRules->shouldReceive('hidesDeliveryOptions')->andReturn($answers['hidesDeliveryOptions'] ?? false);
+    $fitsMailboxWeight = $answers['fitsMailboxWeight'] ?? true;
+    $checkoutSetup['packageTypeResolver']->shouldReceive('fitsMailboxWeight')->andReturnUsing(
+        is_callable($fitsMailboxWeight) ? $fitsMailboxWeight : static fn(): bool => $fitsMailboxWeight
+    );
+    $checkoutSetup['config']->shouldReceive('getBoolConfig')->with(Mockery::any(), 'pickup/active')
+                            ->andReturn($answers['pickupActive'] ?? true);
+
+    $cartRules->shouldReceive('allowsPriorityDelivery')->andReturn($answers['allowsPriorityDelivery'] ?? false);
 
     $tax = Mockery::mock(Tax::class);
     $tax->shouldReceive('shippingPrice')->andReturn($price)->byDefault();
@@ -223,7 +277,7 @@ it('does not offer a carrier that cannot carry a forced option on the resolved p
     // One package type serves the whole checkout, so DPD allowing an age check on a mailbox can
     // still land mailbox in front of a PostNL customer. PostNL is dropped instead of failing later.
     $capabilities = [
-        'mailbox'    => CapabilitySet::fromApiResults([
+        PackageType::MAILBOX_NAME => CapabilitySet::fromApiResults([
             capabilityResult(['packageTypes' => ['MAILBOX'], 'options' => ['requiresSignature' => []]]),
             capabilityResult([
                 'carrier'      => 'DPD',
@@ -266,4 +320,52 @@ it('prices only the options that capabilities offer', function () {
     expect($settings)->toHaveKeys(['priceSignature', 'priceReceiptCode', 'priceOnlyRecipient', 'pricePriorityDelivery'])
         ->and($settings['priceSignature'])->toBe(1.5)
         ->and($settings['priceOnlyRecipient'])->toBe(0);
+});
+
+it('hides delivery options and pickup when a product in the cart forbids them', function () {
+    $capabilities = [PackageType::PACKAGE_NAME => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['PACKAGE']])])];
+
+    $settings = carrierSettingsFor(Carrier::POSTNL, $capabilities, [], PackageType::PACKAGE_NAME, 0.0, ['hidesDeliveryOptions' => true]);
+
+    expect($settings['allowDeliveryOptions'])->toBeFalse()
+        ->and($settings['allowPickupLocations'])->toBeFalse();
+});
+
+it('offers delivery options for a mailbox cart only when it fits the capability mailbox range', function (bool $fits) {
+    $capabilities = [PackageType::MAILBOX_NAME => CapabilitySet::fromApiResults([capabilityResult([
+        'packageTypes'       => ['MAILBOX'],
+        'physicalProperties' => ['weight' => ['min' => ['value' => 0, 'unit' => 'g'], 'max' => ['value' => 2000, 'unit' => 'g']]],
+    ])])];
+    $asked       = [];
+    $fitsMailbox = static function (array $items, string $carrierName, WeightRange $range, ?int $storeId) use (&$asked, $fits): bool {
+        $asked[$carrierName] = [$range->getMaxGrams(), $storeId];
+
+        return $fits;
+    };
+
+    $settings = carrierSettingsFor(Carrier::POSTNL, $capabilities, [], PackageType::MAILBOX_NAME, 0.0, ['fitsMailboxWeight' => $fitsMailbox]);
+
+    expect($settings['allowDeliveryOptions'])->toBe($fits)
+        ->and($asked[Carrier::POSTNL] ?? null)->toBe([2000, 1]);
+})->with(['within the maximum' => [true], 'above the maximum' => [false]]);
+
+it('offers priority delivery only when capabilities and the cart both allow it', function (bool $capable, bool $cartAllows) {
+    $options      = $capable ? ['priorityDelivery' => []] : [];
+    $capabilities = [PackageType::MAILBOX_NAME => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['MAILBOX'], 'options' => $options])])];
+
+    $settings = carrierSettingsFor(Carrier::POSTNL, $capabilities, [], PackageType::MAILBOX_NAME, 0.0, ['allowsPriorityDelivery' => $cartAllows]);
+
+    expect($settings['allowPriorityDelivery'])->toBe($capable && $cartAllows);
+})->with([
+    'both allow'          => [true, true],
+    'capabilities refuse' => [false, true],
+    'the cart refuses'    => [true, false],
+]);
+
+it('offers no pickup locations when the carrier switched pickup off', function () {
+    $capabilities = [PackageType::PACKAGE_NAME => CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['PACKAGE']])])];
+
+    $settings = carrierSettingsFor(Carrier::POSTNL, $capabilities, [], PackageType::PACKAGE_NAME, 0.0, ['pickupActive' => false]);
+
+    expect($settings['allowPickupLocations'])->toBeFalse();
 });

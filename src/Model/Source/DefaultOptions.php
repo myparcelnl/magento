@@ -90,20 +90,18 @@ class DefaultOptions
             return true;
         }
 
-        if (ShipmentOption::AGE_CHECK === $option) {
-            // Memoised, false included: the answer is the quote's and cannot change while this
-            // instance lives, and the New Shipment form asks once per carrier and package type.
-            if (! array_key_exists('ageCheck', $this->fromProducts)) {
-                $this->fromProducts['ageCheck'] =
-                    ShipmentOptionsResolver::getAgeCheckFromProduct(
-                        $this->quote->getItems() ?? [],
-                        $this->objectManager->get(ProductAttributes::class)
-                    );
-            }
+        // Memoised, false included: the answer is the quote's and cannot change while this instance
+        // lives, and the New Shipment form asks once per carrier and package type.
+        if (! array_key_exists($option, $this->fromProducts)) {
+            $this->fromProducts[$option] = ShipmentOptionsResolver::getOptionFromProducts(
+                $this->quote->getItems() ?? [],
+                $this->objectManager->get(ProductAttributes::class),
+                $option
+            );
+        }
 
-            if (null !== $this->fromProducts['ageCheck']) {
-                return $this->fromProducts['ageCheck'];
-            }
+        if (null !== $this->fromProducts[$option]) {
+            return $this->fromProducts[$option];
         }
 
         return $this->hasDefaultOption($carrier, $option);
@@ -137,16 +135,11 @@ class DefaultOptions
      */
     public function hasDefaultOption(string $carrier, string $option): bool
     {
-        $settings = $this->settingsFor($carrier);
-
-        if ('1' !== ($settings["{$option}_active"] ?? null)) {
-            return false;
-        }
-
-        $fromPrice   = $settings["{$option}_from_price"] ?? 0;
-        $orderAmount = $this->quote->getGrandTotal() ?? 0.0;
-
-        return $fromPrice <= $orderAmount;
+        return ShipmentOptionsResolver::isDefaultOptionOn(
+            $this->settingsFor($carrier),
+            $option,
+            (float) ($this->quote->getGrandTotal() ?? 0.0)
+        );
     }
 
     /**

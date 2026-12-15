@@ -180,10 +180,11 @@
               "type": "select",
               "label": "I use the following weight type",
               "showInDefault": true,
-              "showInWebsite": true,
-              "showInStore": true,
+              "showInWebsite": false,
+              "showInStore": false,
               "tooltip": "This is the type of weight that I use with my products.",
-              "source_model": "MyParcelNL\\Magento\\Model\\Source\\WeightType"
+              "source_model": "MyParcelNL\\Magento\\Model\\Source\\WeightType",
+              "note_model": "MyParcelNL\\Magento\\Block\\System\\Config\\Form\\WeightTypeNote"
             },
             {
               "id": "export_chunk_size",
@@ -1310,7 +1311,7 @@
               "showInDefault": true,
               "showInWebsite": true,
               "showInStore": true,
-              "tooltip": "Automatically select package type 'Small Package' for orders under 2000 grams. Package type will be 'Small Package' when a product has setting 'Fit in mailbox' set to 0 and the weight is under 2000 grams.",
+              "tooltip": "Automatically select package type 'Small Package' for an order that does not go as mailbox, up to the carrier's maximum weight. The weight below can make that maximum lower, not higher.",
               "source_model": "Magento\\Config\\Model\\Config\\Source\\Yesno"
             },
             {
