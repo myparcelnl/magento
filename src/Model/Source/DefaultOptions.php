@@ -226,14 +226,13 @@ class DefaultOptions
         return (int) min(ceil($totalAfterPercentage), (int) $settings[$priceKey]);
     }
 
-    /**
-     * Get default of digital stamp weight
-     *
-     * @return int
-     */
-    public function getDigitalStampDefaultWeight(): int
+    /** Get the carrier's configured digital stamp weight in grams; 0 when none is set. */
+    public function getDigitalStampDefaultWeight(string $carrierName): int
     {
-        return (int) $this->config->getConfigValue('myparcelnl_magento_postnl_settings/digital_stamp/default_weight', (int) $this->quote->getStoreId());
+        return (int) $this->config->getConfigValue(
+            Config::getCarrierPath($carrierName) . 'digital_stamp/default_weight',
+            (int) $this->quote->getStoreId()
+        );
     }
 
     /**

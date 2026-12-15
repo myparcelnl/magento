@@ -54,14 +54,14 @@ it('selects exactly one option, and "No standard weight" for a weightless order'
 it('uses the configured default weight for a weightless order', function () {
     $formData = createFormDataWith(CapabilitySet::permissive(), [], 0, 50, 0, ['POSTNL']);
 
-    expect($formData->getDigitalStampWeight())->toBe(50)
+    expect($formData->getDigitalStampWeight('postnl'))->toBe(50)
         ->and(getSelectedWeights($formData))->toBe([50]);
 });
 
 it('uses the order weight, not the configured default weight, for an order with a weight', function () {
     $formData = createFormDataWith(CapabilitySet::permissive(), ['getWeight' => 0.3], 300, 50);
 
-    expect($formData->getDigitalStampWeight())->toBe(300);
+    expect($formData->getDigitalStampWeight('postnl'))->toBe(300);
 });
 
 it('selects nothing above the heaviest range rather than guessing', function () {

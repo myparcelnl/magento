@@ -68,7 +68,7 @@ $form     = $block->getNewShipmentForm();
                         class="admin__field-label"
                         for="mypa_package_type-<?= $ptName ?>_<?= $escaper->escapeHtmlAttr($carrier['name']) ?>"><?= $escaper->escapeHtml(__($packageType['human'])) ?></label>
                     <?php if (null !== $packageType['weights']): ?>
-                        <span data-for_mypa_package_type="<?= $ptName ?>" data-weight="<?= (int) $block->getDigitalStampWeight() ?>">
+                        <span data-for_mypa_package_type="<?= $ptName ?>" data-weight="<?= (int) $block->getDigitalStampWeight($carrier['name']) ?>">
                             <select
                                 name="mypa_digital_stamp_weight"
                                 id="mypa_digital_stamp_weight_<?= $escaper->escapeHtmlAttr($carrier['name']) ?>"

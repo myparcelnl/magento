@@ -74,13 +74,13 @@ class FormData
     }
 
     /** Get the order weight in grams, or the digital stamp default weight for a weightless order. */
-    public function getDigitalStampWeight(): int
+    public function getDigitalStampWeight(string $carrierName): int
     {
         // Not convertToGrams(): it gives DEFAULT_WEIGHT for a weightless order, never 0.
         $weight = $this->weightService->convertToGramsOrZero((float) $this->order->getWeight());
 
         if (0 === $weight) {
-            $weight = $this->defaultOptions->getDigitalStampDefaultWeight();
+            $weight = $this->defaultOptions->getDigitalStampDefaultWeight($carrierName);
         }
 
         return $weight;
@@ -290,7 +290,7 @@ class FormData
                         ? $this->getInsuranceField($carrierName, $packageTypeName)
                         : null,
                     'weights'   => PackageType::DIGITAL_STAMP === $packageTypeId
-                        ? $this->getDigitalStampWeightOptions()
+                        ? $this->getDigitalStampWeightOptions($carrierName)
                         : null,
                 ];
             }
@@ -312,9 +312,9 @@ class FormData
      *
      * @return array<int,array{value:int,label:\Magento\Framework\Phrase,selected:bool}>
      */
-    private function getDigitalStampWeightOptions(): array
+    private function getDigitalStampWeightOptions(string $carrierName): array
     {
-        $selected = $this->digitalStampWeight->valueFor($this->getDigitalStampWeight());
+        $selected = $this->digitalStampWeight->valueFor($this->getDigitalStampWeight($carrierName));
 
         return array_map(
             static function (array $option) use ($selected): array {
