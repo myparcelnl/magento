@@ -97,9 +97,9 @@ it('degrades to the package types this form has always offered', function () {
         ->and(getFormPackageTypeNames($formData, Carrier::POSTNL))->not->toContain(PackageType::PALLET_NAME);
 });
 
-it('offers every package type the account reports, each with its id', function () {
+it('offers every known package type the account reports, each with its id', function () {
     $set = CapabilitySet::fromApiResults([
-        capabilityResult(['packageTypes' => ['PACKAGE', 'PALLET']]),
+        capabilityResult(['packageTypes' => ['PACKAGE', 'PALLET', 'HOVERCRAFT']]),
     ]);
 
     $packageTypes = createFormDataWith($set)->getFormCarriers()[0]['packageTypes'];
