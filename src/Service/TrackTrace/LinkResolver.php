@@ -9,7 +9,6 @@ use Magento\Framework\DB\Select;
 use Magento\Sales\Model\Order\Shipment\Track;
 use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\IdList;
-use MyParcelNL\Sdk\Services\CountryCodes;
 
 /**
  * Reads the MyParcel track & trace links for a page of orders. Manual tracks are left out. An order
@@ -277,13 +276,14 @@ class LinkResolver
             return '';
         }
 
+        $storeId = isset($row['store_id']) ? (int) $row['store_id'] : null;
+
         return $this->trackTraceUrl->create(
-            $this->storedAccount->propositionForStore(isset($row['store_id']) ? (int) $row['store_id'] : null),
+            $this->storedAccount->propositionForStore($storeId),
             $barcode,
             $postcode,
-            // an order without a country on its shipping address counts as Dutch: the portal needs
-            // a country to resolve the barcode
-            (string) ($row['country_id'] ?? '') ?: CountryCodes::CC_NL
+            // the portal needs a country to resolve the barcode
+            (string) ($row['country_id'] ?? '') ?: $this->storedAccount->homeCountryForStore($storeId)
         ) ?? '';
     }
 }

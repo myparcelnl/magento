@@ -98,7 +98,8 @@ class Checkout
         ) {
             $this->setFreeShippingAvailability($this->quote, $forAddress);
         } else {
-            $country = $this->quote->getShippingAddress()->getCountryId() ?? $this->config->getConfigValue('general/country/default') ?? CountryCodes::CC_NL;
+            $country = $this->quote->getShippingAddress()->getCountryId() ?? $this->config->getConfigValue('general/country/default')
+                ?? $this->storedAccount->homeCountryForStore($this->storeId);
         }
 
         $packageType     = $this->getPackageType($country);

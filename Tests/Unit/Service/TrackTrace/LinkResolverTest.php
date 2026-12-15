@@ -41,6 +41,8 @@ function makeLinkResolver(array $rows, ?int $propositionId = 1, array &$wheres =
 
     $proposition = Mockery::mock(StoredAccount::class);
     $proposition->shouldReceive('propositionForStore')->andReturn(Proposition::forId($propositionId));
+    $proposition->shouldReceive('homeCountryForStore')
+        ->andReturn((Proposition::forId($propositionId) ?? Proposition::default())->getCountryCode());
 
     return new LinkResolver(
         $resource,
@@ -88,12 +90,14 @@ it('constructs no link when the store has no proposition the module lists', func
     expect($links->forOrders([7])[7][0]['url'])->toBe('');
 });
 
-it('reads an order with no country as dutch', function () {
-    $links = makeLinkResolver([trackRow(['country_id' => null])]);
+it('reads an order with no country as one in the home country of the account', function (int $propositionId, string $url) {
+    $links = makeLinkResolver([trackRow(['country_id' => null])], $propositionId);
 
-    expect($links->forOrders([7])[7][0]['url'])
-        ->toBe('https://myparcel.me/track-trace/3STBJG123456789/2131BC/NL');
-});
+    expect($links->forOrders([7])[7][0]['url'])->toBe($url);
+})->with([
+    'NL account' => [1, 'https://myparcel.me/track-trace/3STBJG123456789/2131BC/NL'],
+    'BE account' => [3, 'https://sendmyparcel.me/track-trace/3STBJG123456789/2131BC/BE'],
+]);
 
 it('still lists the barcode when no url can be constructed', function () {
     $links = makeLinkResolver([trackRow(['postcode' => ''])]);
