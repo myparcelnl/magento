@@ -23,11 +23,9 @@ use Magento\CatalogInventory\Api\StockRegistryInterface;
 use Magento\Framework\Registry;
 use Magento\Sales\Block\Adminhtml\Items\AbstractItems;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
-use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 use MyParcelNL\Magento\Service\Config;
-use MyParcelNL\Magento\Service\DigitalStampWeight;
 use MyParcelNL\Magento\Service\NewShipment\FormData;
-use MyParcelNL\Magento\Service\Weight;
+use MyParcelNL\Magento\Service\NewShipment\FormDataFactory;
 
 /**
  * The admin New Shipment form. The form data comes from Service\NewShipment\FormData; the template
@@ -46,23 +44,17 @@ class NewShipment extends AbstractItems
         StockRegistryInterface      $stockRegistry,
         StockConfigurationInterface $stockConfiguration,
         Registry                    $registry,
-        CapabilitiesLookup          $capabilityLookup,
-        DigitalStampWeight          $digitalStampWeight,
-        Weight                      $weightService,
+        FormDataFactory             $formDataFactory,
         Config                      $configService,
         NewShipmentForm             $form
     )
     {
         $order = $registry->registry('current_shipment')->getOrder();
 
-        // Built with new: FormData and DefaultOptions take the order, which DI cannot supply.
-        $this->formData = new FormData(
-            $order,
-            $capabilityLookup,
-            $digitalStampWeight,
-            $weightService,
-            new DefaultOptions($order)
-        );
+        $this->formData = $formDataFactory->create([
+            'order'          => $order,
+            'defaultOptions' => new DefaultOptions($order),
+        ]);
         $this->configService = $configService;
         $this->form          = $form;
 
