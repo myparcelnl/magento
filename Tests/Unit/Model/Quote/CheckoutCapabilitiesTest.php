@@ -163,6 +163,37 @@ it('asks the parcel locker rule with no carrier when none is active', function (
         ->and(widgetConfigOf($checkoutSetup['checkout'])['excludeParcelLockers'])->toBeTrue();
 });
 
+it('falls back to the home country of the account for a quote without a country', function () {
+    $overrides = widgetCollaborators();
+
+    $quote = Mockery::mock(Quote::class);
+    $quote->shouldReceive('getAllItems')->andReturn([]);
+    $quote->shouldReceive('getStoreId')->andReturn(1);
+    $quote->shouldReceive('getShippingAddress->getCountryId')->andReturn(null);
+
+    $countries       = [];
+    $carrierSettings = Mockery::mock(CheckoutCarrierSettings::class);
+    $carrierSettings->shouldReceive('getCarrierSettings')->andReturnUsing(
+        static function ($quote, $storeId, $packageType, string $country) use (&$countries): array {
+            $countries[] = $country;
+
+            return [];
+        }
+    );
+
+    $checkoutSetup = createCheckoutWith(['' => CapabilitySet::permissive()], 'BE', [], array_merge($overrides, [
+        'quote'           => $quote,
+        'carrierSettings' => $carrierSettings,
+        'storedAccount'   => Mockery::mock(StoredAccount::class, ['propositionForStore' => null, 'homeCountryForStore' => 'BE']),
+    ]));
+    $checkoutSetup['cartRules']->shouldReceive('getDropOffDelay')->andReturn(0)->byDefault();
+    $checkoutSetup['cartRules']->shouldReceive('excludesParcelLockers')->andReturn(false);
+
+    $checkoutSetup['checkout']->getDeliveryOptions();
+
+    expect($countries)->toBe(['BE']);
+});
+
 it('asks the parcel locker rule with the active carrier', function () {
     // Capabilities report PostNL and every toggle is on, so its forced age check can exclude parcel lockers.
     $checkoutSetup = createCheckoutWith(['' => CapabilitySet::fromApiResults([capabilityResult()])], 'NL', [], widgetCollaborators());

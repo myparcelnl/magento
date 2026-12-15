@@ -8,7 +8,7 @@ use Magento\Quote\Model\Quote;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
-use MyParcelNL\Sdk\Services\CountryCodes;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 
 /**
  * The shipping price of a quote: the conditions of the quote, priced by DeliveryCostsMatrix.
@@ -22,19 +22,22 @@ class DeliveryCosts
     private Tax                 $tax;
     private OrderAmount         $orderAmount;
     private DeliveryCostsMatrix $matrix;
+    private StoredAccount       $storedAccount;
 
     public function __construct(
         Weight              $weight,
         Config              $config,
         Tax                 $tax,
         OrderAmount         $orderAmount,
-        DeliveryCostsMatrix $matrix
+        DeliveryCostsMatrix $matrix,
+        StoredAccount       $storedAccount
     ) {
-        $this->weight      = $weight;
-        $this->config      = $config;
-        $this->tax         = $tax;
-        $this->orderAmount = $orderAmount;
-        $this->matrix      = $matrix;
+        $this->weight        = $weight;
+        $this->config        = $config;
+        $this->tax           = $tax;
+        $this->orderAmount   = $orderAmount;
+        $this->matrix        = $matrix;
+        $this->storedAccount = $storedAccount;
     }
 
     /**
@@ -78,7 +81,9 @@ class DeliveryCosts
 
         $carrierName = $carrierName ?? $defaultOptions->getCarrierName();
         $packageType = PackageType::NAMES_IDS_MAP[$packageTypeName] ?? $defaultOptions->getPackageType();
-        $countryCode = $countryCode ?? $quote->getShippingAddress()->getCountryId() ?? CountryCodes::CC_NL;
+        $countryCode = $countryCode
+            ?? $quote->getShippingAddress()->getCountryId()
+            ?? $this->storedAccount->homeCountryForStore((int) $quote->getStoreId());
         $weight      = $this->weight->getItemsParcelWeightInGrams($quote->getAllItems(), $packageType);
 
         return $this->matrix->getPrice(
