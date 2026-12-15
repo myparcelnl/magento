@@ -78,11 +78,11 @@ function deliveryOptionsBody(array $days): string
 }
 
 it('asks with the address, carrier, package type and the checkout drop-off settings', function () {
-    $d = deliveryDatesWith([new GuzzleResponse(200, [], deliveryOptionsBody([]))]);
+    $setup = deliveryDatesWith([new GuzzleResponse(200, [], deliveryOptionsBody([]))]);
 
-    $d['dates']->forOrder(orderShippedTo(['street' => 'Hoofdstraat 12 A']), 'postnl', 'package');
+    $setup['dates']->forOrder(orderShippedTo(['street' => 'Hoofdstraat 12 A']), 'postnl', 'package');
 
-    expect(firstRequestQuery($d['history']))->toMatchArray([
+    expect(firstRequestQuery($setup['history']))->toMatchArray([
         'cc'                  => 'NL',
         'postal_code'         => '1234AB',
         'city'                => 'Amsterdam',
@@ -99,24 +99,31 @@ it('asks with the address, carrier, package type and the checkout drop-off setti
 });
 
 it('follows the checkout for the cutoff time and the window', function (string $today, int $window, string $key, string $expected) {
-    $d = deliveryDatesWith([new GuzzleResponse(200, [], deliveryOptionsBody([]))], $window, $today);
+    $setup = deliveryDatesWith([new GuzzleResponse(200, [], deliveryOptionsBody([]))], $window, $today);
 
-    $d['dates']->forOrder(orderShippedTo(), 'postnl', 'package');
+    $setup['dates']->forOrder(orderShippedTo(), 'postnl', 'package');
 
-    expect(firstRequestQuery($d['history'])[$key])->toBe($expected);
+    expect(firstRequestQuery($setup['history'])[$key])->toBe($expected);
 })->with([
     'the cutoff time of today when today is a drop-off day' => ['2026-10-27', 3, 'cutoff_time', '16:30'],
-    'the default cutoff time when today is no drop-off day' => ['2026-10-25', 3, 'cutoff_time', '16:00'],
     'a week of dates when the checkout shows none'          => ['2026-10-26', 0, 'deliverydays_window', '7'],
 ]);
 
+it('sends no cutoff time when today is no drop-off day', function () {
+    $setup = deliveryDatesWith([new GuzzleResponse(200, [], deliveryOptionsBody([]))], 3, '2026-10-25');
+
+    $setup['dates']->forOrder(orderShippedTo(), 'postnl', 'package');
+
+    expect(firstRequestQuery($setup['history']))->not->toHaveKey('cutoff_time');
+});
+
 it('maps the v2 possibilities to dated entries with their time frame', function () {
-    $d = deliveryDatesWith([new GuzzleResponse(200, [], deliveryOptionsBody([
+    $setup = deliveryDatesWith([new GuzzleResponse(200, [], deliveryOptionsBody([
         deliveryDay('2026-10-29', [['morning', '08:00', '12:00'], ['standard']]),
         deliveryDay('2026-10-30', [['evening', '18:00', '22:00']]),
     ]))]);
 
-    expect($d['dates']->forOrder(orderShippedTo(), 'postnl', 'package'))->toBe([
+    expect($setup['dates']->forOrder(orderShippedTo(), 'postnl', 'package'))->toBe([
         datedDelivery('2026-10-29', 'morning', '08:00', '12:00'),
         datedDelivery('2026-10-29', 'standard'),
         datedDelivery('2026-10-30', 'evening', '18:00', '22:00'),
@@ -128,7 +135,7 @@ it('throws without a shipping address', function () {
 })->throws(RuntimeException::class);
 
 it('throws on an API error', function () {
-    $d = deliveryDatesWith([new GuzzleResponse(422, [], '{"errors":[{"code":3212}]}')]);
+    $setup = deliveryDatesWith([new GuzzleResponse(422, [], '{"errors":[{"code":3212}]}')]);
 
-    $d['dates']->forOrder(orderShippedTo(), 'postnl', 'package');
+    $setup['dates']->forOrder(orderShippedTo(), 'postnl', 'package');
 })->throws(RuntimeException::class);
