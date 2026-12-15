@@ -8,16 +8,14 @@ use Magento\Checkout\Model\Session;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Quote\Model\Quote;
-use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use MyParcelNL\Magento\Model\Carrier\Carrier;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
-use MyParcelNL\Magento\Model\Shipment\Carrier as ShipmentCarrier;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
 use MyParcelNL\Magento\Model\Source\PriceDeliveryOptionsView;
-use MyParcelNL\Magento\Service\AccountSettings\ContractDefinitions;
+use MyParcelNL\Magento\Service\ActiveCarriers;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 use MyParcelNL\Magento\Service\CartShippingRules;
 use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
@@ -45,13 +43,13 @@ class Checkout
     private Quote                   $quote;
     private StoreManagerInterface   $storeManager;
     private CapabilitiesLookup      $capabilityLookup;
-    private ContractDefinitions     $contractDefinitions;
+    private ActiveCarriers          $activeCarriers;
 
     /** The quote's store, for the reads of the cart rules, the package type resolver and capabilities. */
     private int $storeId;
 
-    /** @var string[]|null the carriers with delivery or pickup on; getDeliveryOptions() asks more than once */
-    private ?array $activeCarriers = null;
+    /** @var array<string,string[]> active carriers per country; getDeliveryOptions() asks more than once */
+    private array $activeCarriersByCountry = [];
 
     public function __construct(
         Config                  $config,
@@ -60,7 +58,7 @@ class Checkout
         CartShippingRules       $cartRules,
         StoreManagerInterface   $storeManager,
         CapabilitiesLookup      $capabilityLookup,
-        ContractDefinitions     $contractDefinitions,
+        ActiveCarriers          $activeCarriers,
         Session                 $checkoutSession
     )
     {
@@ -70,7 +68,7 @@ class Checkout
         $this->cartRules           = $cartRules;
         $this->storeManager        = $storeManager;
         $this->capabilityLookup    = $capabilityLookup;
-        $this->contractDefinitions = $contractDefinitions;
+        $this->activeCarriers      = $activeCarriers;
         $this->quote               = $checkoutSession->getQuote();
         // A quote without a store id resolves as store 0, which is not the same as null.
         $this->storeId             = (int) $this->quote->getStoreId();
@@ -99,14 +97,14 @@ class Checkout
         }
 
         $packageType     = $this->getPackageType($country);
-        $carrierSettings = $this->carrierSettings->getCarrierSettings($this->quote, $this->storeId, $packageType, $country, $this->getActiveCarriers());
+        $carrierSettings = $this->carrierSettings->getCarrierSettings($this->quote, $this->storeId, $packageType, $country, $this->getActiveCarriers($country));
 
         $data = [
             'carrierCode'     => Carrier::CODE,
             'useFreeShipping' => '1' === $this->config->getGeneralConfig('matrix/use_free_shipping'),
             // the widget rejects an empty carrierSettings, so leave the key out when no carrier is active
             'config'          => array_merge(
-                $this->getGeneralData(),
+                $this->getGeneralData($country),
                 array_filter(['carrierSettings' => $carrierSettings]),
                 ['packageType' => $packageType]
             ),
@@ -128,10 +126,8 @@ class Checkout
      * @return array
      * @throws NoSuchEntityException|LocalizedException
      */
-    private function getGeneralData(): array
+    private function getGeneralData(string $country): array
     {
-        $activeCarriers = $this->getActiveCarriers();
-        $carrierName    = $activeCarriers[0] ?? null;
         $deliveryDaysWindow = $this->config->getIntegerConfig(Config::XML_PATH_GENERAL, 'date_settings/deliverydays_window');
 
         return [
@@ -144,7 +140,7 @@ class Checkout
             'pickupLocationsDefaultView'        => $this->config->getConfigValue(Config::XML_PATH_GENERAL . 'shipping_methods/pickup_locations_view'),
             'allowPickupLocationsViewSelection' => $this->config->getBoolConfig(Config::XML_PATH_GENERAL, 'shipping_methods/pickup_locations_view_change_allowed'),
             'showPriceSurcharge'                => $this->config->getConfigValue(Config::XML_PATH_GENERAL . 'shipping_methods/delivery_options_prices') === PriceDeliveryOptionsView::SURCHARGE,
-            'excludeParcelLockers'              => $this->isExcludeParcelLockersActive($carrierName),
+            'excludeParcelLockers'              => $this->isExcludeParcelLockersActive($this->getActiveCarriers($country)),
             'compactView'                       => $this->config->getBoolConfig(Config::XML_PATH_GENERAL, 'shipping_methods/compact_view'),
             'popUpMap'                          => $this->config->getBoolConfig(Config::XML_PATH_GENERAL, 'shipping_methods/pop_up_map'),
         ];
@@ -159,9 +155,7 @@ class Checkout
     private function getPackageType(string $country): string
     {
         $packageType    = PackageType::PACKAGE_NAME;
-        $activeCarriers = $this->getActiveCarriers();
-
-        foreach ($activeCarriers as $carrier) {
+        foreach ($this->getActiveCarriers($country) as $carrier) {
             $tentativePackageType = $this->checkPackageType($carrier, $country);
 
             switch ($tentativePackageType) {
@@ -184,33 +178,11 @@ class Checkout
         return $this->capabilityLookup->forRequest($this->storeId, $country, $packageType);
     }
 
-    /**
-     * The exportable carriers in this store's contract with delivery or pickup switched on. None when
-     * the contract could not be read: a checkout without carriers is the failure we accept, and the
-     * settings form says why.
-     *
-     * @return string[]
-     */
-    public function getActiveCarriers(): array
+    /** @return string[] the carriers the checkout offers for $country, see ActiveCarriers */
+    public function getActiveCarriers(string $country): array
     {
-        if (null !== $this->activeCarriers) {
-            return $this->activeCarriers;
-        }
-
-        $contracted = $this->contractDefinitions->forScope(ScopeInterface::SCOPE_STORES, $this->storeId)->carriers();
-
-        $carriers = [];
-        foreach (array_filter($contracted, [ShipmentCarrier::class, 'isExportable']) as $carrier) {
-            $path = Config::getCarrierPath($carrier);
-
-            if ($this->config->getBoolConfig($path, 'delivery/active') ||
-                $this->config->getBoolConfig($path, 'pickup/active')
-            ) {
-                $carriers[] = $carrier;
-            }
-        }
-
-        return $this->activeCarriers = $carriers;
+        return $this->activeCarriersByCountry[$country]
+            ?? ($this->activeCarriersByCountry[$country] = $this->activeCarriers->forCountry($this->storeId, $country));
     }
 
     /**
@@ -344,12 +316,23 @@ class Checkout
         return $this->getCapabilities($country, $packageType)->hasEveryOption($carrierName, $packageType, $forcedOptions);
     }
 
-    /** With no active carrier there is no carrier age check to ask, only the general and product rules. */
-    private function isExcludeParcelLockersActive(?string $carrierName): bool
+    /**
+     * The widget takes one value for all carriers, so one carrier that excludes parcel lockers decides.
+     * With no active carrier only the general and product rules are asked.
+     *
+     * @param string[] $carrierNames
+     */
+    private function isExcludeParcelLockersActive(array $carrierNames): bool
     {
         $products = $this->quote->getAllItems();
 
-        return $this->cartRules->excludesParcelLockers($products, $carrierName, $this->storeId);
+        foreach ($carrierNames ?: [null] as $carrierName) {
+            if ($this->cartRules->excludesParcelLockers($products, $carrierName, $this->storeId)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function getDropOffDelay(): int
