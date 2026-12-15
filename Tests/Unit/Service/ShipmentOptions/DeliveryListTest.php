@@ -113,3 +113,14 @@ it('gives the delivery type of the selected entry', function () {
     expect(DeliveryList::selectedType($list))->toBe('morning')
         ->and(DeliveryList::selectedType(['groups' => []]))->toBeNull();
 });
+
+it('offers no standard and selects the first entry for a carrier without standard delivery', function () {
+    $list = listOf([datedDelivery('2026-10-29', 'evening', '18:00', '22:00')], ['evening', 'pickup']);
+
+    expect(deliveryValues($list))->not->toContain(DeliveryList::STANDARD_VALUE)
+        ->and(DeliveryList::selectedType($list))->toBe('evening');
+});
+
+it('selects nothing in a list without entries', function () {
+    expect(DeliveryList::selectedType(listOf([], [])))->toBeNull();
+});
