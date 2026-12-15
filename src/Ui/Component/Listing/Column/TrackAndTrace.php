@@ -7,14 +7,12 @@ namespace MyParcelNL\Magento\Ui\Component\Listing\Column;
 use Magento\Framework\View\Element\UiComponent\ContextInterface;
 use Magento\Framework\View\Element\UiComponentFactory;
 use Magento\Ui\Component\Listing\Columns\Column;
-use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\TrackTrace\GridCell;
 use MyParcelNL\Magento\Service\TrackTrace\LinkResolver;
 
 class TrackAndTrace extends Column
 {
-    public const NAME          = 'track_number';
-    public const VALUE_CONCEPT = Config::REQUEST_TYPE_CONCEPT;
+    public const NAME = 'track_number';
 
     private LinkResolver $links;
 
