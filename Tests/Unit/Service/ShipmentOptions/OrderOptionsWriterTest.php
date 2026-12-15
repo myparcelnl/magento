@@ -230,13 +230,30 @@ it('ignores an option name that is not a plain snake_case key', function () {
         ->toBe(['signature' => true]);
 });
 
-it('ignores a label amount outside one to the maximum', function ($amount, $expected) {
+it('ignores a label amount below one', function ($amount, $expected) {
     expect(OptionChanges::fromRequest(['label_amount' => $amount])->labelAmount())->toBe($expected);
 })->with([
-    'one'          => ['1', 1],
-    'the maximum'  => [(string) OptionChanges::MAX_LABEL_AMOUNT, OptionChanges::MAX_LABEL_AMOUNT],
-    'zero'         => ['0', null],
-    'over the max' => ['1000000', null],
+    'one'                         => ['1', 1],
+    'many, the writer checks it'  => ['15', 15],
+    'zero'                        => ['0', null],
+    'not a number'                => ['x', null],
+]);
+
+it('writes a label amount up to the collo maximum of a multicollo carrier', function () {
+    $order = writableOrder(['carrier' => 'postnl', 'packageType' => 'package', 'deliveryType' => 'standard']);
+    $did   = writeOrderOptions([$order], ['label_amount' => '15'], CapabilitySet::fromApiResults([capabilityResult(['collo' => ['max' => 20]])]));
+
+    expect(writtenOptions($did)['labelAmount'])->toBe(15);
+});
+
+it('refuses more separate labels than the module cap', function (?CapabilitySet $capabilities, string $carrier) {
+    $order = writableOrder(['carrier' => $carrier, 'packageType' => 'package', 'deliveryType' => 'standard']);
+
+    expect(fn () => writeOrderOptions([$order], ['label_amount' => '11'], $capabilities))
+        ->toThrow(LocalizedException::class, 'at most 10 labels');
+})->with([
+    'DPD, one collo'          => [fn () => CapabilitySet::fromApiResults([capabilityResult(['carrier' => 'DPD', 'collo' => ['max' => 1]])]), 'dpd'],
+    'a permissive answer'     => [fn () => CapabilitySet::permissive(), 'postnl'],
 ]);
 
 it('changes the delivery date and the drop-off day with it', function () {

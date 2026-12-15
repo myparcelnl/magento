@@ -535,6 +535,7 @@ Reload the page,Recharger la page
 "The pickup location belongs to the current carrier. With another carrier, the order ships as a home delivery.","Le point de retrait appartient au transporteur actuel. Avec un autre transporteur, la commande est livrée à domicile."
 "Select orders of one MyParcel account. The selected orders belong to more than one.","Sélectionnez des commandes d'un seul compte MyParcel. Les commandes sélectionnées appartiennent à plusieurs comptes."
 "%1: %2 is not available for this account.","%1 : %2 n'est pas disponible pour ce compte."
+"%1: %2 allows at most %3 labels.","%1 : %2 autorise au maximum %3 étiquettes."
 "%1: the pickup location of this order cannot be read. Choose a carrier to ship it as a home delivery.","%1 : le point de retrait de cette commande est illisible. Choisissez un transporteur pour la livrer à domicile."
 "The MyParcel options could not be processed. Please check the log.","Les options MyParcel n'ont pas pu être traitées. Consultez le journal."
 "The MyParcel options could not be saved.","Les options MyParcel n'ont pas pu être enregistrées."

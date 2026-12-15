@@ -268,6 +268,8 @@ class OrderOptionsWriter
         $broad = $lookup->forRequest($storeId, $country);
 
         if ($broad->isPermissive()) {
+            $this->assertLabelAmount($order, $broad, $carrier, $packageType, $changes->labelAmount());
+
             return;
         }
 
@@ -289,6 +291,16 @@ class OrderOptionsWriter
         }
 
         $this->assertInsurance($narrow, $carrier, $packageType, $changes->insurance(), $refuse);
+        $this->assertLabelAmount($order, $narrow, $carrier, $packageType, $changes->labelAmount());
+    }
+
+    private function assertLabelAmount(Order $order, CapabilitySet $capabilities, string $carrier, ?string $packageType, ?int $amount): void
+    {
+        $max = LabelAmount::maxFor($capabilities, $carrier, $packageType);
+
+        if (null !== $amount && $amount > $max) {
+            throw new LocalizedException(__('%1: %2 allows at most %3 labels.', $order->getIncrementId(), Carrier::humanFor($carrier), $max));
+        }
     }
 
     private function assertInsurance(CapabilitySet $capabilities, string $carrier, ?string $packageType, ?int $amount, callable $refuse): void

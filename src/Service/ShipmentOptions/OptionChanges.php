@@ -31,9 +31,6 @@ final class OptionChanges
 
     public const NO_DELIVERY_DATE = 'none';
 
-    /** Each label is a track and a shipment at export, so the amount is capped. */
-    public const MAX_LABEL_AMOUNT = 10;
-
     private function __construct(
         ?string $carrier,
         ?string $packageType,
@@ -80,7 +77,7 @@ final class OptionChanges
             self::name($changes['package_type'] ?? null),
             $options,
             self::int($changes['insurance'] ?? null),
-            self::boundedLabelAmount($changes['label_amount'] ?? null),
+            self::parseLabelAmount($changes['label_amount'] ?? null),
             self::int($changes['digital_stamp_weight'] ?? null),
             self::date($changes['delivery_date'] ?? null),
             $dimensions
@@ -160,11 +157,12 @@ final class OptionChanges
         return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $value : null;
     }
 
-    private static function boundedLabelAmount($value): ?int
+    /** The maximum depends on carrier and package type, so OrderOptionsWriter checks it per order. */
+    private static function parseLabelAmount($value): ?int
     {
         $amount = self::int($value);
 
-        return null !== $amount && $amount >= 1 && $amount <= self::MAX_LABEL_AMOUNT ? $amount : null;
+        return null !== $amount && $amount >= 1 ? $amount : null;
     }
 
     private static function int($value): ?int
