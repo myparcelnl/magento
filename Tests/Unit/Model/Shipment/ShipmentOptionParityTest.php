@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
-use MyParcelNL\Magento\Adapter\DeliveryOptions\ShipmentOptions as ResolvedOptions;
 use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
@@ -17,17 +15,13 @@ use MyParcelNL\Sdk\Model\Shipment\ShipmentOptions as SdkShipmentOptions;
  * The form is built from the toggles in ShipmentOption::DEFINITIONS. The tests use NL, standard
  * delivery and a package, where no rule turns an option off.
  */
-function sdkOptionsFor(ResolvedOptions $resolved, array $storedDeliveryOptions = []): SdkShipmentOptions
+function sdkOptionsFor(array $posted, ?array $storedDeliveryOptions = null): SdkShipmentOptions
 {
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::PACKAGE);
 
-    return createOrderShipmentOptions([
-        'options'         => [],
-        'defaultOptions'  => $defaultOptions,
-        'deliveryOptions' => DeliveryOptions::fromOrderFallback($storedDeliveryOptions),
-        'resolved'        => $resolved,
-    ])->shipmentOptions(createAddress(['getCountryId' => 'NL']));
+    return createOrderShipmentOptions($posted, $storedDeliveryOptions, $defaultOptions)
+        ->shipmentOptions(createAddress(['getCountryId' => 'NL']));
 }
 
 function sdkValueOf(SdkShipmentOptions $options, string $option)
@@ -46,18 +40,18 @@ it('resolves the option from the posted options', function (string $option) {
 })->with(ShipmentOption::having('toggle'));
 
 it('sets the option on the shipment the API receives', function (string $option) {
-    expect(sdkValueOf(sdkOptionsFor(ResolvedOptions::of([$option => true])), $option))->toBe(1);
+    expect(sdkValueOf(sdkOptionsFor([$option => '1']), $option))->toBe(1);
 })->with(ShipmentOption::having('toggle'));
 
 it('sends a literal 0 when the option is not chosen', function (string $option) {
     // RefTypesIntBoolean is checked against [0, 1] with a strict in_array, so false would throw.
-    expect(sdkValueOf(sdkOptionsFor(ResolvedOptions::of([])), $option))->toBe(0);
+    expect(sdkValueOf(sdkOptionsFor([]), $option))->toBe(0);
 })->with(ShipmentOption::having('toggle'));
 
 it('never sends return on a pickup, whatever was chosen', function () {
     $options = sdkOptionsFor(
-        ResolvedOptions::of([ShipmentOption::RETURN => true]),
-        ['deliveryType' => DeliveryType::PICKUP_NAME]
+        [ShipmentOption::RETURN => '1'],
+        storedDeliveryOptions(['deliveryType' => DeliveryType::PICKUP_NAME])->toArray()
     );
 
     expect($options->getReturn())->toBe(0);

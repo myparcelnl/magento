@@ -14,8 +14,9 @@ use MyParcelNL\Magento\Service\Settings;
  *
  * @param array<int, array{path: string, scope: string, scope_id: int, value: ?string}> $rows
  * @param string[]                                                                      $declared
+ * @param array|null                                                                    $settingsFile the decoded dynamic_settings.json; built from $declared when null
  */
-function settingsOver(array $rows, array $declared, ?int &$queries): Settings
+function settingsOver(array $rows, array $declared, ?int &$queries, ?array $settingsFile = null): Settings
 {
     $queries = 0;
     $factory = Mockery::mock(CollectionFactory::class);
@@ -68,13 +69,20 @@ function settingsOver(array $rows, array $declared, ?int &$queries): Settings
         };
     });
 
-    $settings = new Settings(Mockery::mock(ModuleDirReader::class), Mockery::mock(Json::class), $factory);
-    $fields   = array_map(static fn (string $path) => ['path' => $path], $declared);
-    // a field without a path, such as a heading, declares nothing
-    $fields[] = ['id' => 'heading'];
-    setPrivateProperty($settings, 'settingsCache', ['sections' => [['groups' => [['fields' => $fields]]]]]);
+    if (null === $settingsFile) {
+        $fields   = array_map(static fn (string $path) => ['path' => $path], $declared);
+        // a field without a path, such as a heading, declares nothing
+        $fields[] = ['id' => 'heading'];
+        $settingsFile = ['sections' => [['groups' => [['fields' => $fields]]]]];
+    }
 
-    return $settings;
+    // The module's own etc dir holds a dynamic_settings.json; the serializer answers with $settingsFile.
+    $moduleDirReader = Mockery::mock(ModuleDirReader::class);
+    $moduleDirReader->shouldReceive('getModuleDir')->andReturn(dirname(__DIR__, 3) . '/etc');
+    $json = Mockery::mock(Json::class);
+    $json->shouldReceive('unserialize')->andReturn($settingsFile);
+
+    return new Settings($moduleDirReader, $json, $factory);
 }
 
 function settingsRow(string $path, string $scope, int $scopeId, ?string $value = '1'): array
@@ -136,8 +144,7 @@ it('makes no query for no paths', function () {
 });
 
 it('names a field the way the settings form shows it', function () {
-    $settings = settingsOver([], [], $queries);
-    setPrivateProperty($settings, 'settingsCache', ['sections' => [[
+    $settings = settingsOver([], [], $queries, ['sections' => [[
         'label'  => 'PostNL settings',
         'groups' => [['fields' => [['path' => 'a/b/insurance_eu_amount', 'label' => 'Insure orders up to (EU)']]]],
     ]]]);

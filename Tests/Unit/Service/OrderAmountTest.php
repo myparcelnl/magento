@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use Magento\Framework\App\ObjectManager;
-use Magento\Framework\ObjectManagerInterface;
 use Magento\Quote\Api\Data\ShippingAssignmentInterface;
 use Magento\Quote\Api\Data\ShippingAssignmentInterfaceFactory;
 use Magento\Quote\Model\Quote;
@@ -21,11 +19,6 @@ use Magento\Tax\Api\TaxCalculationInterface;
 use Magento\Tax\Model\Config as TaxConfig;
 use Magento\Tax\Model\Sales\Total\Quote\CommonTaxCollector;
 use MyParcelNL\Magento\Service\OrderAmount;
-use Psr\Log\LoggerInterface;
-
-afterEach(function () {
-    (new ReflectionProperty(ObjectManager::class, '_instance'))->setValue(null, null);
-});
 
 /**
  * Runs OrderAmount on items as Magento's tax service returns them. Each row: code, type, parent code, discount,
@@ -199,6 +192,47 @@ function savedOrderAmountFor(array $quoteItems): float
     ))->get($quote);
 }
 
+/**
+ * Whether OrderAmount takes the quote as mapped by the tax collector, so it asks the tax service and does
+ * not sum the saved totals. The tax collector stops the run at mapItems(), the first step of that path.
+ *
+ * @param Item[] $quoteItems
+ */
+function isTakenAsMappedForTax(array $quoteItems): bool
+{
+    $quote = Mockery::mock(Quote::class);
+    $quote->shouldReceive('getAllItems')->andReturn($quoteItems);
+    $quote->shouldReceive('getStore')->andReturn(Mockery::mock(Store::class));
+
+    $collector = Mockery::mock(CommonTaxCollector::class);
+    $collector->shouldReceive('mapItems')->andThrow(new LogicException('mapped'));
+
+    $assignment = Mockery::mock(ShippingAssignmentInterface::class);
+    $assignment->shouldReceive('setItems')->andReturnSelf();
+    $assignmentFactory = Mockery::mock(ShippingAssignmentInterfaceFactory::class);
+    $assignmentFactory->shouldReceive('create')->andReturn($assignment);
+
+    $taxConfig = Mockery::mock(TaxConfig::class);
+    $taxConfig->shouldReceive('priceIncludesTax')->andReturn(false);
+
+    $orderAmount = new OrderAmount(
+        Mockery::mock(TaxCalculationInterface::class),
+        $collector,
+        Mockery::mock(QuoteDetailsInterfaceFactory::class),
+        Mockery::mock(TaxClassKeyInterfaceFactory::class),
+        $assignmentFactory,
+        $taxConfig
+    );
+
+    try {
+        $orderAmount->get($quote);
+    } catch (LogicException $exception) {
+        return 'mapped' === $exception->getMessage();
+    }
+
+    return false;
+}
+
 it('takes the saved totals of a quote that is not collected, without mapping its items', function () {
     // Freek's case: 79.00 incl. tax, saved by the last collect as 65.29 net and 13.71 tax
     expect(savedOrderAmountFor([savedQuoteItem(65.29, 0.0, 13.71)]))->toBe(79.0)
@@ -232,10 +266,9 @@ it('treats a quote as mapped when only the child of a configurable has no tax ca
     // mapItems() skips that child, so inside a collect it never gets one
     $configurable = savedQuoteItem(50.0, 0.0, 10.5, 0.0, null, false, 50.0);
     $child        = savedQuoteItem(0.0, 0.0, 0.0, 0.0, $configurable);
-    $isMapped     = static fn (array $items): bool => invokePrivateMethod(newInstanceWithoutConstructor(OrderAmount::class), 'isMappedForTax', [$items]);
 
-    expect($isMapped([$configurable, $child]))->toBeTrue()
-        ->and($isMapped([savedQuoteItem(65.29, 0.0, 13.71)]))->toBeFalse();
+    expect(isTakenAsMappedForTax([$configurable, $child]))->toBeTrue()
+        ->and(isTakenAsMappedForTax([savedQuoteItem(65.29, 0.0, 13.71)]))->toBeFalse();
 });
 
 it('keys the result of the tax service by code, as the interface promises no keys', function () {
@@ -246,11 +279,7 @@ it('keys the result of the tax service by code, as the interface promises no key
 });
 
 it('leaves out and logs a product the tax service did not return, instead of breaking the checkout', function () {
-    $logger = Mockery::mock(LoggerInterface::class);
-    $logger->shouldReceive('notice')->once()->with(Mockery::type('string'), ['codes' => ['b']]);
-    $objectManager = Mockery::mock(ObjectManagerInterface::class);
-    $objectManager->shouldReceive('get')->with(LoggerInterface::class)->andReturn($logger);
-    ObjectManager::setInstance($objectManager);
+    mockLoggerFacade()->shouldReceive('notice')->once()->with(Mockery::type('string'), ['codes' => ['b']]);
 
     expect(orderAmountFor([
         ['a', 'product', null, 0.0, 10.0, 2.1, 0.0],

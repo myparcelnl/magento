@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-use Magento\Sales\Model\ResourceModel\Order\Collection as OrderCollection;
-use Magento\Sales\Model\ResourceModel\Order\Shipment\Collection as ShipmentCollection;
+use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
 
 /**
  * The track memo is keyed by shipment id, so a collection handed a second set of orders answers the
@@ -12,20 +11,25 @@ use Magento\Sales\Model\ResourceModel\Order\Shipment\Collection as ShipmentColle
  */
 
 it('forgets the tracks it read when the order collection is replaced', function () {
-    $collection = partialOrderCollection([]);
-    setPrivateProperty($collection, 'trackMemo', [7 => ['a track']]);
+    $shipment   = createShipment(['getId' => 7, 'getEntityId' => 7]);
+    $collection = orderCollectionOver([$shipment], [ShipmentTracks::class => shipmentTracksWith([], null, $reads)]);
 
-    $collection->setOrderCollection(Mockery::mock(OrderCollection::class));
+    $collection->getExportedShipmentIds();
+    $collection->getExportedShipmentIds();
+    $collection->setOrderCollection([]);
+    $collection->getExportedShipmentIds();
 
-    expect(getPrivateProperty($collection, 'trackMemo'))->toBeNull();
+    expect($reads)->toBe(2);
 });
 
 it('forgets the tracks it read when the shipment collection is replaced', function () {
-    // Unconstructed: the setter touches two fields, and the constructor wants a live ObjectManager.
-    $collection = newInstanceWithoutConstructor(MyParcelNL\Magento\Model\Sales\MagentoShipmentCollection::class);
-    setPrivateProperty($collection, 'trackMemo', [7 => ['a track']]);
+    $shipment   = createShipment(['getId' => 7, 'getEntityId' => 7]);
+    $collection = shipmentCollectionOver([$shipment], [ShipmentTracks::class => shipmentTracksWith([], null, $reads)]);
 
-    $collection->setShipmentCollection(Mockery::mock(ShipmentCollection::class));
+    $collection->getExportedShipmentIds();
+    $collection->getExportedShipmentIds();
+    $collection->setShipmentCollection(shipmentCollectionOf([$shipment]));
+    $collection->getExportedShipmentIds();
 
-    expect(getPrivateProperty($collection, 'trackMemo'))->toBeNull();
+    expect($reads)->toBe(2);
 });

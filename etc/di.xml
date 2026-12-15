@@ -95,8 +95,8 @@
             </argument>
         </arguments>
     </type>
-    <!-- Its own lookup: answeredPermissively() must tell what this block asked, not other callers. -->
-    <type name="MyParcelNL\Magento\Block\Sales\NewShipment">
+    <!-- Its own lookup: answeredPermissively() must tell what this form asked, not other callers. -->
+    <type name="MyParcelNL\Magento\Service\NewShipment\FormData">
         <arguments>
             <argument name="capabilityLookup" xsi:type="object" shared="false">MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup</argument>
         </arguments>
@@ -124,6 +124,12 @@
     <type name="MyParcelNL\Magento\Service\Export\ShipmentExportService">
         <arguments>
             <argument name="httpClient" xsi:type="object">MyParcelNL\Magento\Service\Export\HttpClient</argument>
+        </arguments>
+    </type>
+    <!-- The observer runs on every shipment save; build the export only for a MyParcel shipment. -->
+    <type name="MyParcelNL\Magento\Observer\NewShipment">
+        <arguments>
+            <argument name="newShipmentExport" xsi:type="object">MyParcelNL\Magento\Service\Export\NewShipmentExport\Proxy</argument>
         </arguments>
     </type>
 </config>

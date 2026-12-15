@@ -9,10 +9,8 @@ use MyParcelNL\Magento\Service\Export\ExportResponse;
  * The positions are the part worth pinning: the SDK reads the paper size from that value's *type*,
  * so an empty positions parameter would silently turn every A6 print into A4.
  */
-function exportResponseWith(array $messages = []): ExportResponse
+function exportResponseWith(array $messages = [], ?array &$json = null): ExportResponse
 {
-    $response = newInstanceWithoutConstructor(ExportResponse::class);
-
     $url = Mockery::mock(Magento\Framework\UrlInterface::class);
     $url->shouldReceive('getUrl')->andReturnUsing(static function (string $route, array $params = []) {
         return $route . '?' . http_build_query($params);
@@ -24,11 +22,17 @@ function exportResponseWith(array $messages = []): ExportResponse
     $manager = Mockery::mock(Magento\Framework\Message\ManagerInterface::class);
     $manager->shouldReceive('getMessages')->with(true)->andReturn($collection);
 
-    setPrivateProperty($response, 'url', $url);
-    setPrivateProperty($response, 'messageManager', $manager);
-    setPrivateProperty($response, 'labelPositions', makeLabelPositions());
+    $result = Mockery::mock(Magento\Framework\Controller\Result\Json::class);
+    $result->shouldReceive('setData')->andReturnUsing(static function (array $data) use ($result, &$json) {
+        $json = $data;
 
-    return $response;
+        return $result;
+    });
+
+    $resultFactory = Mockery::mock(Magento\Framework\Controller\ResultFactory::class);
+    $resultFactory->shouldReceive('create')->andReturn($result);
+
+    return new ExportResponse($manager, $url, $resultFactory, makeLabelPositions());
 }
 
 function messageOfType(string $type, string $text): MessageInterface
@@ -81,12 +85,12 @@ it('leaves the positions parameter off entirely rather than sending it empty', f
 ]);
 
 it('hands the messages over as type and text', function () {
-    $response = exportResponseWith([
+    exportResponseWith([
         messageOfType('error', 'Order 100 has a bad postal code'),
         messageOfType('warning', 'Order 101 was already exported'),
-    ]);
+    ], $json)->json(null);
 
-    expect(invokePrivateMethod($response, 'messages'))->toBe([
+    expect($json['messages'])->toBe([
         ['type' => 'error', 'text' => 'Order 100 has a bad postal code'],
         ['type' => 'warning', 'text' => 'Order 101 was already exported'],
     ]);

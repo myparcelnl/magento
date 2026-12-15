@@ -16,45 +16,32 @@ function capabilitiesOk(?array $results = null): GuzzleResponse
     return new GuzzleResponse(200, [], capabilitiesBody($results ?? [capabilityResult()]));
 }
 
-/**
- * The CapabilitiesProvider's own id prefixes, read off the class so a rename cannot quietly stop these tests
- * from asserting anything.
- *
- * @return array{0: string, 1: string} success prefix, failure prefix
- */
-function capabilitiesCacheIdPrefixes(): array
-{
-    $class = new ReflectionClass(CapabilitiesProvider::class);
-
-    return [$class->getConstant('CACHE_ID_PREFIX'), $class->getConstant('FAILURE_ID_PREFIX')];
-}
-
 it('fetches once and serves the cache after that', function () {
     mockLoggerFacade()->shouldReceive('notice')->byDefault();
 
-    $r       = makeCapabilitiesProvider([capabilitiesOk()]);
+    $fixture = makeCapabilitiesProvider([capabilitiesOk()]);
     $request = CapabilitiesRequest::forCountry('NL');
 
-    $first  = $r['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
-    $second = $r['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
+    $first  = $fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
+    $second = $fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
 
     expect($first->carriers())->toBe([Carrier::POSTNL])
         ->and($second->carriers())->toBe([Carrier::POSTNL])
-        ->and($r['history'])->toHaveCount(1);
+        ->and($fixture['history'])->toHaveCount(1);
 });
 
 it('misses the cache when any request field changes', function () {
     mockLoggerFacade()->shouldReceive('notice')->byDefault();
 
-    $r = makeCapabilitiesProvider([capabilitiesOk(), capabilitiesOk(), capabilitiesOk()]);
+    $fixture = makeCapabilitiesProvider([capabilitiesOk(), capabilitiesOk(), capabilitiesOk()]);
 
-    $r['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'));
-    $r['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('BE'));
-    $r['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL')
+    $fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'));
+    $fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('BE'));
+    $fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL')
         ->withPackageType(PackageType::toV2Name(PackageType::MAILBOX_NAME)));
 
-    expect($r['history'])->toHaveCount(3)
-        ->and($r['store']->entries)->toHaveCount(3);
+    expect($fixture['history'])->toHaveCount(3)
+        ->and($fixture['store']->entries)->toHaveCount(3);
 });
 
 it('keeps two accounts apart, and never serves one from the other', function () {
@@ -62,24 +49,24 @@ it('keeps two accounts apart, and never serves one from the other', function () 
 
     $dpdOnly = capabilityResult(['carrier' => 'DPD', 'options' => ['requiresSignature' => []]]);
 
-    $r = makeCapabilitiesProvider([capabilitiesOk(), capabilitiesOk([$dpdOnly])]);
+    $fixture = makeCapabilitiesProvider([capabilitiesOk(), capabilitiesOk([$dpdOnly])]);
 
     $request = CapabilitiesRequest::forCountry('NL');
-    $first   = $r['provider']->forApiKey('key-one', $request);
-    $second  = $r['provider']->forApiKey('key-two', $request);
+    $first   = $fixture['provider']->forApiKey('key-one', $request);
+    $second  = $fixture['provider']->forApiKey('key-two', $request);
 
     expect($first->carriers())->toBe([Carrier::POSTNL])
         ->and($second->carriers())->toBe([Carrier::DPD])
-        ->and($r['history'])->toHaveCount(2);
+        ->and($fixture['history'])->toHaveCount(2);
 });
 
 it('never writes the api key anywhere, in the cache id or the tags', function () {
     mockLoggerFacade()->shouldReceive('notice')->byDefault();
 
-    $r = makeCapabilitiesProvider([capabilitiesOk()]);
-    $r['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'));
+    $fixture = makeCapabilitiesProvider([capabilitiesOk()]);
+    $fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'));
 
-    $written = json_encode([array_keys($r['store']->entries), $r['store']->savedTags]);
+    $written = json_encode([array_keys($fixture['store']->entries), $fixture['store']->savedTags]);
 
     expect($written)->not->toContain(CAPABILITIES_TEST_API_KEY);
 });
@@ -93,9 +80,9 @@ it('logs a failure with a fingerprint prefix, never the key', function () {
                    && false !== strpos($message, 'Capabilities lookup failed');
         }));
 
-    $r = makeCapabilitiesProvider([new GuzzleResponse(500, [], '')]);
+    $fixture = makeCapabilitiesProvider([new GuzzleResponse(500, [], '')]);
 
-    expect($r['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'))->isPermissive())->toBeTrue();
+    expect($fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'))->isPermissive())->toBeTrue();
 });
 
 it('fails open on a 500, a timeout and an undecodable body', function () {
@@ -108,8 +95,8 @@ it('fails open on a 500, a timeout and an undecodable body', function () {
     ];
 
     foreach ($faults as $index => $fault) {
-        $r   = makeCapabilitiesProvider([$fault]);
-        $set = $r['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'));
+        $fixture = makeCapabilitiesProvider([$fault]);
+        $set     = $fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'));
 
         expect($set->isPermissive())->toBeTrue()
             ->and($set->hasOption(Carrier::POSTNL, null, ShipmentOption::AGE_CHECK))->toBeTrue();
@@ -119,14 +106,14 @@ it('fails open on a 500, a timeout and an undecodable body', function () {
 it('serves the cached answer without a new request', function () {
     mockLoggerFacade()->shouldReceive('notice')->byDefault();
 
-    $r       = makeCapabilitiesProvider([capabilitiesOk(), new GuzzleResponse(500, [], '')]);
+    $fixture = makeCapabilitiesProvider([capabilitiesOk(), new GuzzleResponse(500, [], '')]);
     $request = CapabilitiesRequest::forCountry('NL');
 
-    $r['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
+    $fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
 
     // A second CapabilitiesProvider over the same cache: no memo, so it must come from the entry.
     $again = makeCapabilitiesProvider([new GuzzleResponse(500, [], '')]);
-    $again['store']->entries = $r['store']->entries;
+    $again['store']->entries = $fixture['store']->entries;
 
     $set = $again['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
 
@@ -138,10 +125,10 @@ it('serves the cached answer without a new request', function () {
 it('writes the entry with no expiry', function () {
     mockLoggerFacade()->shouldReceive('notice')->byDefault();
 
-    $r = makeCapabilitiesProvider([capabilitiesOk()]);
-    $r['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'));
+    $fixture = makeCapabilitiesProvider([capabilitiesOk()]);
+    $fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'));
 
-    expect(array_values($r['store']->savedTags)[0]['lifeTime'])->toBeNull();
+    expect(array_values($fixture['store']->savedTags)[0]['lifeTime'])->toBeNull();
 });
 
 it('logs each kind of unrecognised value once per fetch, and no option, which the SDK leaves out', function () {
@@ -149,14 +136,14 @@ it('logs each kind of unrecognised value once per fetch, and no option, which th
     $logger->shouldReceive('notice')->once()->with(Mockery::pattern('/packageType value\(s\).*HOVERCRAFT/'));
     $logger->shouldReceive('notice')->never()->with(Mockery::pattern('/option value/'));
 
-    $r = makeCapabilitiesProvider([capabilitiesOk([
+    $fixture = makeCapabilitiesProvider([capabilitiesOk([
         capabilityResult([
             'packageTypes' => ['PACKAGE', 'HOVERCRAFT'],
             'options'      => ['aBrandNewOption' => []],
         ]),
     ])]);
 
-    $set = $r['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'));
+    $set = $fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'));
 
     // Logged, and still usable: the recognised half of the response survives the unknown half.
     expect($set->packageTypesFor(Carrier::POSTNL))->toBe([PackageType::PACKAGE_NAME]);
@@ -167,35 +154,28 @@ it('logs each kind of unrecognised value once per fetch, and no option, which th
 it('remembers a failed request briefly, so a reload does not repeat the burst', function () {
     mockLoggerFacade()->shouldReceive('warning');
 
-    $r       = makeCapabilitiesProvider([new GuzzleResponse(429, [], '')]);
+    $fixture = makeCapabilitiesProvider([new GuzzleResponse(429, [], '')]);
     $request = CapabilitiesRequest::forCountry('NL');
 
-    $r['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
+    $fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
 
-    [, $failurePrefix] = capabilitiesCacheIdPrefixes();
-
-    $failures = array_filter(
-        $r['store']->savedTags,
-        static fn (string $id): bool => 0 === strpos($id, $failurePrefix),
-        ARRAY_FILTER_USE_KEY
-    );
-
-    expect($failures)->toHaveCount(1)
-        ->and(array_values($failures)[0]['lifeTime'])->toBe(60);
+    // A failed request saves only its failure marker.
+    expect($fixture['store']->savedTags)->toHaveCount(1)
+        ->and(array_values($fixture['store']->savedTags)[0]['lifeTime'])->toBe(60);
 });
 
 it('does not call again while a failure is remembered', function () {
     mockLoggerFacade()->shouldReceive('warning')->once();
 
     // One queued response: a second call would exhaust the handler and fail loudly.
-    $r       = makeCapabilitiesProvider([new GuzzleResponse(429, [], '')]);
+    $fixture = makeCapabilitiesProvider([new GuzzleResponse(429, [], '')]);
     $request = CapabilitiesRequest::forCountry('NL');
 
-    $r['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
+    $fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
 
     // A fresh CapabilitiesProvider over the same cache: no memo, so only the failure entry can stop the call.
     $again = makeCapabilitiesProvider([]);
-    $again['store']->entries = $r['store']->entries;
+    $again['store']->entries = $fixture['store']->entries;
 
     expect($again['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request)->isPermissive())->toBeTrue()
         ->and($again['history'])->toHaveCount(0);
@@ -208,18 +188,14 @@ it('prefers a previous good answer over a recent failure', function () {
     $request = CapabilitiesRequest::forCountry('NL');
 
     // A store holding both a success and a failure entry for the same request.
-    $ok = makeCapabilitiesProvider([capabilitiesOk()]);
-    $ok['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
+    $okFixture = makeCapabilitiesProvider([capabilitiesOk()]);
+    $okFixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
 
-    // The double stores ids exactly as the CapabilitiesProvider passes them, so lower case and unprefixed by
-    // Magento. Add a failure marker beside the success entry for the same request.
-    [$okPrefix, $failurePrefix] = capabilitiesCacheIdPrefixes();
+    $failedFixture = makeCapabilitiesProvider([new GuzzleResponse(429, [], '')]);
+    $failedFixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
 
-    $entries = $ok['store']->entries;
-    foreach (array_keys($entries) as $id) {
-        expect($id)->toStartWith($okPrefix);
-        $entries[$failurePrefix . substr($id, strlen($okPrefix))] = '1';
-    }
+    $entries = $okFixture['store']->entries + $failedFixture['store']->entries;
+    expect($entries)->toHaveCount(2);
 
     $both = makeCapabilitiesProvider([]);
     $both['store']->entries = $entries;
@@ -236,23 +212,23 @@ it('prefers a previous good answer over a recent failure', function () {
  * the holder would queue them all behind one API call, so the rest answer as a failure would.
  */
 it('does not call out for a request another request is already fetching', function () {
-    $r = makeCapabilitiesProvider([capabilitiesOk()]);
-    $r['store']->lockHeld = true;
+    $fixture = makeCapabilitiesProvider([capabilitiesOk()]);
+    $fixture['store']->lockHeld = true;
 
-    $set = $r['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'));
+    $set = $fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'));
 
-    expect($r['history'])->toHaveCount(0)
+    expect($fixture['history'])->toHaveCount(0)
         ->and($set->isPermissive())->toBeTrue();
 });
 
 it('releases the fetch lock once it has the answer', function () {
-    $r = makeCapabilitiesProvider([capabilitiesOk()]);
+    $fixture = makeCapabilitiesProvider([capabilitiesOk()]);
 
     mockLoggerFacade()->shouldReceive('notice')->byDefault();
 
-    $r['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'));
+    $fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'));
 
-    expect($r['store']->unlockedNames)->toBe($r['store']->lockedNames);
+    expect($fixture['store']->unlockedNames)->toBe($fixture['store']->lockedNames);
 });
 
 it('fails open when the cache or the lock backend throws', function (string $call) {
@@ -260,10 +236,10 @@ it('fails open when the cache or the lock backend throws', function (string $cal
     $logger->shouldReceive('warning')->once()->with(Mockery::pattern('/Capabilities lookup failed.*refused the ' . $call . '/'));
     $logger->shouldReceive('notice')->byDefault();
 
-    $r = makeCapabilitiesProvider([capabilitiesOk()]);
-    $r['store']->throwOn = $call;
+    $fixture = makeCapabilitiesProvider([capabilitiesOk()]);
+    $fixture['store']->throwOn = $call;
 
-    expect($r['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'))->isPermissive())->toBeTrue()
+    expect($fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'))->isPermissive())->toBeTrue()
         // Releases the lock it took, and only that one.
-        ->and($r['store']->unlockedNames)->toBe($r['store']->lockedNames);
+        ->and($fixture['store']->unlockedNames)->toBe($fixture['store']->lockedNames);
 })->with(['load', 'lock', 'save']);

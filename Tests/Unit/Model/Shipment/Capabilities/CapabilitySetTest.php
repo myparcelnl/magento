@@ -40,6 +40,17 @@ it('narrows an answer to the results matching a package type', function () {
         ->and($set->hasOption(Carrier::POSTNL, null, ShipmentOption::PRIORITY_DELIVERY))->toBeTrue();
 });
 
+it('offers a list of options only when the package type has every one of them', function () {
+    $set = CapabilitySet::fromApiResults([
+        capabilityResult(['packageTypes' => ['PACKAGE'], 'options' => ['requiresSignature' => [], 'requiresAgeVerification' => []]]),
+    ]);
+
+    expect($set->hasEveryOption(Carrier::POSTNL, PackageType::PACKAGE_NAME, [ShipmentOption::SIGNATURE, ShipmentOption::AGE_CHECK]))->toBeTrue()
+        ->and($set->hasEveryOption(Carrier::POSTNL, PackageType::PACKAGE_NAME, [ShipmentOption::SIGNATURE, ShipmentOption::ONLY_RECIPIENT]))->toBeFalse()
+        ->and($set->hasEveryOption(Carrier::POSTNL, PackageType::PACKAGE_NAME, []))->toBeTrue()
+        ->and(CapabilitySet::permissive()->hasEveryOption(Carrier::DPD, PackageType::MAILBOX_NAME, [ShipmentOption::AGE_CHECK]))->toBeTrue();
+});
+
 it('answers nothing for a carrier the account has no contract for', function () {
     $set = CapabilitySet::fromApiResults([capabilityResult()]);
 
