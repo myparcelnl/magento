@@ -15,7 +15,11 @@ use MyParcelNL\Sdk\Services\CountryCodes;
  */
 class InsuranceAmountSetting
 {
-    /** Belgium has a zone of its own only for an account at home in NL. */
+    /**
+     * Belgium has a zone of its own only for an account at home in NL.
+     *
+     * @todo INT-1568 read the zones from the API; capabilities have no zone split yet.
+     */
     private const ZONES_AT_HOME_IN_NL = ['local', 'belgium', 'eu', 'row'];
     private const ZONES               = ['local', 'eu', 'row'];
 
