@@ -14,8 +14,8 @@ use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 
 /**
  * getFormCarriers() is the real path: the template resolves the whole form through it, then reads
- * the flag, so the flag is only meaningful after it has run. No insurance and no digital stamp in
- * these fixtures, which keeps DefaultOptions and Weight out of the picture.
+ * the flag, so the flag is only meaningful after it has run. createFormDataWith() mocks DefaultOptions
+ * and Weight, so a permissive fixture builds the insurance field and the stamp weights without setup.
  */
 function resolveFormWith(array $byPackageType): FormData
 {

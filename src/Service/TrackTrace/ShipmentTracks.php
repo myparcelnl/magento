@@ -8,24 +8,24 @@ use Magento\Sales\Api\ShipmentTrackRepositoryInterface;
 use Magento\Sales\Model\Order\Shipment;
 use Magento\Sales\Model\Order\Shipment\Track;
 use Magento\Sales\Model\Order\Shipment\TrackFactory;
-use Magento\Sales\Model\ResourceModel\Order\Shipment\Track\CollectionFactory;
+use Magento\Sales\Model\ResourceModel\Order\Shipment\Track\CollectionFactory as TrackCollectionFactory;
 use MyParcelNL\Magento\Model\Carrier\Carrier as MagentoCarrier;
 use MyParcelNL\Magento\Service\Config;
 
 /**
- * Reads and writes the track rows of Magento shipments, for the export collections.
+ * Reads and writes the track rows of Magento shipments, for the export services and collections.
  *
  * Never read $shipment->getAllTracks(): a Shipment caches its tracks with no way to reset them,
  * so after a track write it answers with stale tracks.
  */
 class ShipmentTracks
 {
-    private CollectionFactory                $trackCollectionFactory;
+    private TrackCollectionFactory           $trackCollectionFactory;
     private TrackFactory                     $trackFactory;
     private ShipmentTrackRepositoryInterface $trackRepository;
 
     public function __construct(
-        CollectionFactory                $trackCollectionFactory,
+        TrackCollectionFactory           $trackCollectionFactory,
         TrackFactory                     $trackFactory,
         ShipmentTrackRepositoryInterface $trackRepository
     )
@@ -76,8 +76,9 @@ class ShipmentTracks
         }
 
         $collection = $this->trackCollectionFactory->create();
-        $collection->addAttributeToFilter('parent_id', ['in' => $shipmentIds])
-                   ->addFieldToSelect('parent_id');
+        $collection
+            ->addAttributeToFilter('parent_id', ['in' => $shipmentIds])
+            ->addFieldToSelect('parent_id');
 
         $withTrack = [];
 

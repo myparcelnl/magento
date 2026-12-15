@@ -22,7 +22,7 @@ use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\ShipmentDefsShipment;
  * @param object[]                                              $shipments Magento shipments of the export
  * @param array<string,int[]>                                   $idsByApiKey replaces $ids for a run over several keys
  *
- * @return array{sent: bool, errors: string[], successes: int, rows: array}
+ * @return array{sent: bool, errors: string[], rows: array}
  */
 function returnMailRun(
     array $lookup,
@@ -34,17 +34,12 @@ function returnMailRun(
     array $idsByApiKey = []
 ): array
 {
-    $recorded = ['errors' => [], 'successes' => 0];
+    $recorded = ['errors' => []];
 
     $messageManager = Mockery::mock(ManagerInterface::class);
     $messageManager->shouldReceive('addErrorMessage')->andReturnUsing(
         static function ($message) use (&$recorded): void {
             $recorded['errors'][] = (string) $message;
-        }
-    );
-    $messageManager->shouldReceive('addSuccessMessage')->andReturnUsing(
-        static function () use (&$recorded): void {
-            $recorded['successes']++;
         }
     );
 
@@ -113,8 +108,7 @@ it('shows the lookup error and reports nothing sent when the account is unreacha
     $run = returnMailRun(['shipments' => [], 'errors' => ['Could not reach the MyParcel API'], 'failedApiKeys' => ['key-a']]);
 
     expect($run['sent'])->toBeFalse()
-        ->and($run['errors'])->toBe(['Could not reach the MyParcel API'])
-        ->and($run['successes'])->toBe(0);
+        ->and($run['errors'])->toBe(['Could not reach the MyParcel API']);
 });
 
 it('still says something when the lookup answered nothing and named no error', function () {

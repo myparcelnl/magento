@@ -83,7 +83,7 @@ it('offers the package types the account reports for that carrier', function () 
         ->and(getFormPackageTypeNames($formData, Carrier::DPD))->toBe([PackageType::PACKAGE_NAME]);
 });
 
-it('degrades to the package types this form has always offered', function () {
+it('offers the package types that have a title when capabilities could not be reached', function () {
     $formData = createFormDataWith(CapabilitySet::permissive());
 
     // Pallet and envelope stay off this form without capabilities.
