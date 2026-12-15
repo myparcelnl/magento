@@ -125,12 +125,20 @@ it('excludes an order with a track that already has a real barcode', function ()
 });
 
 it('still selects an order whose grid column holds only a placeholder', function () {
-    // Existing rows can hold TrackNumber::EMPTY in track_number. They must still be selected,
-    // without a data fix.
-    $wheres = implode(' ', capturedSelection()['wheres']);
+    // Existing order rows can hold a placeholder as a JSON list, as toOrderRow() writes it. They
+    // must still be selected, without a data fix.
+    $selection     = capturedSelection();
+    $placeholderIn = array_values(array_filter(
+        $selection['bindings'],
+        static fn(array $binding): bool => false !== strpos($binding[0], 'main_table.track_number IN (?)')
+    ));
 
-    expect($wheres)->toContain('main_table.track_number IS NULL')
-        ->and($wheres)->toContain('main_table.track_number IN');
+    expect(implode(' ', $selection['wheres']))->toContain('main_table.track_number IS NULL')
+        ->and($placeholderIn)->toHaveCount(1)
+        ->and($placeholderIn[0][1])->toBe(array_map(
+            static fn(string $placeholder): string => TrackNumber::toOrderRow([$placeholder]),
+            TrackNumber::PLACEHOLDERS
+        ));
 });
 
 it('lets a barcode on the order row settle it only for an order with no track', function () {
