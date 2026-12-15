@@ -16,10 +16,14 @@ use MyParcelNL\Magento\Model\Shipment\DeliveryType;
  */
 final class DeliveryList
 {
-    /** The "Standard, no date" entry: the fallback selection, and what an order without a choice gets. */
+    /** The "Standard, no date" entry: what an order without a choice gets. */
     public const STANDARD_VALUE = DeliveryType::STANDARD_NAME . '|';
 
-    /** The dated types the list offers from /delivery_options; pickup is a group of its own. Any other stored type is kept, never offered. */
+    /**
+     * The dated types the list offers from /delivery_options; pickup is a group of its own. Any other stored type is kept, never offered.
+     *
+     * @todo INT-1563 read the delivery type groups from the SDK.
+     */
     public const CHOOSABLE = [
         DeliveryType::MORNING_NAME,
         DeliveryType::STANDARD_NAME,
@@ -27,7 +31,11 @@ final class DeliveryList
         DeliveryType::EXPRESS_NAME,
     ];
 
-    /** Delivery types the "No date" group can hold: the API refuses morning and evening without one. */
+    /**
+     * Delivery types the "No date" group can hold: the API refuses morning and evening without one.
+     *
+     * @todo INT-1568 read this from capabilities; they give no date per delivery type yet.
+     */
     private const UNDATED = [DeliveryType::STANDARD_NAME, DeliveryType::EXPRESS_NAME];
 
     private const LABELS = [
@@ -84,7 +92,7 @@ final class DeliveryList
             $groups[DeliveryType::PICKUP_NAME] = [self::entry(DeliveryType::PICKUP_NAME, null, null, null)];
         }
 
-        $selected = $offered || $kept ? $storedValue : self::STANDARD_VALUE;
+        $selected = $offered || $kept ? $storedValue : self::firstValue(self::grouped($groups, ''));
 
         return [
             'groups'  => self::grouped($groups, $selected),
@@ -93,18 +101,30 @@ final class DeliveryList
         ];
     }
 
-    /** Standard always, so the merchant can fall back to it; express when capabilities allow it. */
+    /** Standard and express, each when capabilities allow it. */
     private static function undatedEntries(array $allowedDeliveryTypes): array
     {
         $entries = [];
 
         foreach (self::UNDATED as $type) {
-            if (DeliveryType::STANDARD_NAME === $type || in_array($type, $allowedDeliveryTypes, true)) {
+            if (in_array($type, $allowedDeliveryTypes, true)) {
                 $entries[] = self::entry($type, null, null, null);
             }
         }
 
         return $entries;
+    }
+
+    /** The value of the first entry the list shows; '' when the list is empty. */
+    private static function firstValue(array $grouped): string
+    {
+        foreach ($grouped as $group) {
+            foreach ($group['entries'] as $entry) {
+                return $entry['value'];
+            }
+        }
+
+        return '';
     }
 
     /** Pickup, same-day, early morning and unknown types stay when missing; a missing date does not. */
