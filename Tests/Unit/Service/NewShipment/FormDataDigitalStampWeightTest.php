@@ -6,7 +6,6 @@ use MyParcelNL\Magento\Service\NewShipment\FormData;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Source\DigitalStampWeightOptions;
-use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\DigitalStampWeight;
 
 /*
@@ -79,7 +78,7 @@ it('offers the no-standard-weight option first, unselected for an order with a w
 });
 
 it('offers the admin setting and the form the identical set of weights', function () {
-    $setting = new DigitalStampWeightOptions(Mockery::mock(Config::class), new DigitalStampWeight());
+    $setting = new DigitalStampWeightOptions(new DigitalStampWeight());
 
     expect(array_column($setting->toOptionArray(), 'value'))
         ->toBe(array_column(getFormStampWeights(createFormDataWeighing(0)), 'value'));
