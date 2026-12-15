@@ -8,7 +8,6 @@ use Magento\Quote\Model\Quote;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
-use MyParcelNL\Magento\Model\Source\PriceDeliveryOptionsView;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 
 /**
@@ -52,7 +51,7 @@ class CheckoutCarrierSettings
     public function getCarrierSettings(Quote $quote, int $storeId, string $packageType, string $country, array $carrierNames): array
     {
         $carrierSettings = [];
-        $showTotalPrice  = $this->config->getConfigValue(Config::XML_PATH_GENERAL . 'shipping_methods/delivery_options_prices') === PriceDeliveryOptionsView::TOTAL;
+        $showTotalPrice  = ! $this->config->isPriceShownAsSurcharge();
 
         $items           = $quote->getAllItems();
         $capabilities    = $this->capabilityLookup->forRequest($storeId, $country, $packageType);
