@@ -95,8 +95,8 @@
             </argument>
         </arguments>
     </type>
-    <!-- Its own lookup: answeredPermissively() must tell what this block asked, not other callers. -->
-    <type name="MyParcelNL\Magento\Block\Sales\NewShipment">
+    <!-- Its own lookup: answeredPermissively() must tell what this form asked, not other callers. -->
+    <type name="MyParcelNL\Magento\Service\NewShipment\FormData">
         <arguments>
             <argument name="capabilityLookup" xsi:type="object" shared="false">MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup</argument>
         </arguments>
