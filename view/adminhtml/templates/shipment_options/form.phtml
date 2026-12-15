@@ -10,6 +10,13 @@ $labels   = $form->getNewShipmentForm();
 $bulk     = $form->isBulk();
 $keep     = $escaper->escapeHtml(__('Keep'));
 
+// The highest of all package types; shipment-options.js shortens the list to the chosen one.
+$labelMax = \MyParcelNL\Magento\Service\ShipmentOptions\LabelAmount::MAX_SEPARATE_LABELS;
+
+foreach ($bulk ? [] : $carriers as $carrier) {
+    $labelMax = max([$labelMax] + array_column($carrier['packageTypes'], 'labelAmountMax'));
+}
+
 // shipment-options.js reads the data-mypa-* attributes and data-initial to post only what changed.
 // It finds the carrier and package blocks by attribute, so they may sit in either column.
 ?>
@@ -111,6 +118,7 @@ $keep     = $escaper->escapeHtml(__('Keep'));
                                     <div class="admin__field admin__field-option">
                                         <input type="radio" class="admin__control-radio" name="mypa_opt_package_type_<?= $carrierName ?>"
                                                id="<?= $ptId ?>" value="<?= $ptName ?>" data-mypa-package-type
+                                               data-mypa-label-max="<?= (int) $packageType['labelAmountMax'] ?>"
                                             <?= $carrier['name'] === $form->getCarrier() && $packageType['name'] === $form->getPackageTypeName() ? 'checked="checked"' : '' ?> />
                                         <label class="admin__field-label" for="<?= $ptId ?>"><?= $escaper->escapeHtml(__($packageType['human'])) ?></label>
                                     </div>
@@ -129,7 +137,7 @@ $keep     = $escaper->escapeHtml(__('Keep'));
                         <?php if ($bulk): ?>
                             <option value=""><?= $keep ?></option>
                         <?php endif; ?>
-                        <?php for ($amount = 1; $amount <= \MyParcelNL\Magento\Service\ShipmentOptions\OptionChanges::MAX_LABEL_AMOUNT; $amount++): ?>
+                        <?php for ($amount = 1; $amount <= $labelMax; $amount++): ?>
                             <option value="<?= $amount ?>" <?= ! $bulk && $amount === $form->getLabelAmount() ? 'selected="selected"' : '' ?>><?= $amount ?></option>
                         <?php endfor; ?>
                     </select>

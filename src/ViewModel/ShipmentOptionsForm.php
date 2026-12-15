@@ -20,6 +20,7 @@ use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\InsuranceRange;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesProvider;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
+use MyParcelNL\Magento\Service\ShipmentOptions\LabelAmount;
 use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Service\DigitalStampWeight;
@@ -421,6 +422,7 @@ class ShipmentOptionsForm implements ArgumentInterface
                     'weights'   => PackageType::DIGITAL_STAMP === $packageTypeId
                         ? $this->getDigitalStampWeightOptions($carrierName)
                         : null,
+                    'labelAmountMax' => LabelAmount::maxFor($this->getCapabilities($packageTypeName), $carrierName, $packageTypeName),
                 ];
             }
 

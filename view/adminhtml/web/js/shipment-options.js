@@ -65,6 +65,27 @@ define(
             });
         }
 
+        /** Offers 1 up to the label maximum of the selected package type, keeping the amount where it fits. */
+        function limitLabelAmount($root) {
+            var $type = carrierBlock($root, selectedCarrier($root)).find('[data-mypa-package-type]:checked');
+            var max = Number($type.attr('data-mypa-label-max'));
+            var $select = $root.find('[data-mypa-field="label_amount"]');
+            var amount = Number($select.val()) || 1;
+            var option;
+
+            if (!max) {
+                return;
+            }
+
+            $select.empty();
+
+            for (option = 1; option <= max; option++) {
+                $select.append($('<option>').val(String(option)).text(String(option)));
+            }
+
+            $select.val(String(Math.min(amount, max)));
+        }
+
         /** Shows the selected carrier and package type, picking the first of each when none is. */
         function toggle($root) {
             var $carriers = $root.find('[data-mypa-carrier]');
@@ -84,6 +105,7 @@ define(
             }
 
             packageBlock($root).show();
+            limitLabelAmount($root);
 
             $root.find('[data-mypa-pickup-warning]').toggle(
                 '1' === String($root.data('pickup')) && selectedCarrier($root) !== String($root.data('carrier'))

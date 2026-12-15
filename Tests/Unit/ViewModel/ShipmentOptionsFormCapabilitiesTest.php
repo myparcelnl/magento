@@ -7,6 +7,7 @@ use MyParcelNL\Magento\Block\Sales\NewShipmentForm;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
+use MyParcelNL\Magento\Service\ShipmentOptions\LabelAmount;
 
 // capabilityResult() lives in Tests/Helpers/CapabilitiesFixtures.php,
 // createShipmentOptionsFormWith() in Tests/Helpers/ShipmentOptionsFormMocks.php.
@@ -310,4 +311,21 @@ it('withholds rather than over-reports for a package type it cannot express as a
             ShipmentOption::having('toggle'),
             static fn (string $o): bool => ShipmentOption::INSURANCE !== $o
         )));
+});
+
+it('gives every package type the label maximum of its carrier', function () {
+    $block  = createShipmentOptionsFormWith(CapabilitySet::fromApiResults([
+        capabilityResult(['collo' => ['max' => 20]]),
+        capabilityResult(['carrier' => 'DPD', 'packageTypes' => ['PACKAGE'], 'collo' => ['max' => 1]]),
+    ]));
+    $maxima = [];
+
+    foreach ($block->getFormCarriers() as $carrier) {
+        foreach ($carrier['packageTypes'] as $packageType) {
+            $maxima[$carrier['name'] . '|' . $packageType['name']] = $packageType['labelAmountMax'];
+        }
+    }
+
+    expect($maxima['postnl|' . PackageType::PACKAGE_NAME])->toBe(20)
+        ->and($maxima['dpd|' . PackageType::PACKAGE_NAME])->toBe(LabelAmount::MAX_SEPARATE_LABELS);
 });
