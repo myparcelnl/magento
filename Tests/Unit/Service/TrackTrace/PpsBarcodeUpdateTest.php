@@ -28,7 +28,7 @@ function createApiKeysPerStoreConfig(): MyParcelNL\Magento\Service\Config
 }
 
 /**
- * @param array<int,array{increment_id:string,entity_id:int,store_id:int}> $orderRows
+ * @param array<int,array{increment_id:string,entity_id:string,store_id:string}> $orderRows
  * @param array<string,OrderCollection>                                    $responses
  * @param Order[]                                                          $alsoLoaded orders the order
  *        load returns besides the polled one, as a filter that matches too much would

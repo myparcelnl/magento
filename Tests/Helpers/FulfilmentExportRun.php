@@ -105,7 +105,8 @@ function createPpsExport(array $incrementIds, object $did, callable $save, ?obje
     foreach (array_values($incrementIds) as $index => $incrementId) {
         $order = Mockery::mock(Order::class);
         $order->shouldReceive('getIncrementId')->andReturn((string) $incrementId);
-        $order->shouldReceive('getEntityId')->andReturn(11 + $index);
+        // As the database gives it: a string.
+        $order->shouldReceive('getEntityId')->andReturn((string) (11 + $index));
         $order->shouldReceive('setData')->andReturnSelf();
         $order->shouldReceive('setIsInProcess')->andReturnSelf();
         $magentoOrders[] = $order;

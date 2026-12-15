@@ -62,8 +62,7 @@ class OrderGridExport
         $collection->setMagentoTrack()
                    ->setNewMyParcelTracks()
                    ->createMyParcelConcepts()
-                   ->updateMagentoTrack()
-        ;
+                   ->updateMagentoTrack();
 
         // A concept request makes no labels.
         return Config::REQUEST_TYPE_CONCEPT !== $collection->getOption('request_type');

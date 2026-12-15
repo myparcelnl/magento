@@ -40,8 +40,10 @@ class ReturnLabelMails
     /**
      * Mail a return label per exported shipment to the customer, against that shipment's own account.
      *
-     * @param array<string,int[]>  $idsByApiKey        MyParcel shipment ids by API key
-     * @param array<int,Track[]>    $tracksByShipmentId the MyParcel tracks of $shipments
+     * @param array<string,int[]> $idsByApiKey        MyParcel shipment ids by API key
+     * @param array<int,Track[]>   $tracksByShipmentId the MyParcel tracks of $shipments
+     * @param ShipmentCollection   $shipments          names the order behind each track in a message
+     *
      * @return bool whether any account was asked and answered. False is not "nothing to do": a
      *              failed lookup leaves its shipments out of the answer.
      */

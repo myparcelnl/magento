@@ -14,7 +14,8 @@ use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
 
 /**
  * Exports a shipment that the New Shipment page creates: label concepts in shipments mode, the
- * entire order in PPS mode. Then writes the order's two grid columns.
+ * entire order in PPS mode. Writes the order's two grid columns after a confirmed PPS export, or
+ * after the concepts are created.
  */
 class NewShipmentExport
 {
