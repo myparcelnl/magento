@@ -13,6 +13,7 @@ use Magento\Sales\Model\Order\Address;
 use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use MyParcelNL\Magento\Model\Carrier\Carrier;
+use MyParcelNL\Magento\Model\Source\PriceDeliveryOptionsView;
 
 class Config extends AbstractHelper
 {
@@ -55,6 +56,7 @@ class Config extends AbstractHelper
     private const DEFAULT_EXPORT_CHUNK_SIZE  = 20;
     private const MAX_EXPORT_CHUNK_SIZE      = 100;
     private const XML_PATH_EXPORT_CHUNK_SIZE = 'print/export_chunk_size';
+    private const XML_PATH_PRICE_VIEW        = 'shipping_methods/delivery_options_prices';
 
     private const CARRIER_PATH_PREFIX = 'myparcelnl_magento_';
     private const CARRIER_PATH_SUFFIX = '_settings';
@@ -261,6 +263,12 @@ class Config extends AbstractHelper
     public function getMagentoCarrierConfig(string $code = '')
     {
         return $this->getConfigValue(self::XML_PATH_MAGENTO_CARRIER . $code);
+    }
+
+    /** Check whether the delivery options show a surcharge on the base price; anything else shows the total. */
+    public function isPriceShownAsSurcharge(): bool
+    {
+        return PriceDeliveryOptionsView::SURCHARGE === $this->getGeneralConfig(self::XML_PATH_PRICE_VIEW);
     }
 
     /** Get how many records one export request carries; a value the admin field refuses gives the default. */

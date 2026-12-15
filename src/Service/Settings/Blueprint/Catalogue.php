@@ -503,7 +503,8 @@ final class Catalogue
             Field::select($path . 'pickup_locations_view_change_allowed', 'Switching the view is allowed', Yesno::class)
                 ->withDefault('1'),
             Field::select($path . 'delivery_options_prices', 'Price shown in delivery options', PriceDeliveryOptionsView::class)
-                ->withTooltip('This determines the way the price of delivery is shown to the customer through the delivery options. The price can be shown as a total for each delivery option or as a surchage on top of the regular shipping price.'),
+                ->withTooltip('This determines the way the price of delivery is shown to the customer through the delivery options. The price can be shown as a total for each delivery option or as a surchage on top of the regular shipping price.')
+                ->withDefault(PriceDeliveryOptionsView::TOTAL),
             Field::select($path . 'exclude_parcel_lockers', 'Exclude parcel lockers', Yesno::class)
                 ->withTooltip('When enabled, parcel lockers will be excluded from pickup locations for all products. Only physical pickup points will be shown.'),
             Field::select($path . 'compact_view', 'Compact view', Yesno::class)

@@ -81,3 +81,32 @@ it('generates the legacy default for every legacy path, except the listed ones',
 
     expect($changed)->toBe($allowed);
 });
+
+it('shows the total price in the delivery options until the merchant saves a choice', function () {
+    // The admin form shows "Show total price" first; without this default the checkout read null
+    // and sent surcharge amounts that the widget then showed as totals.
+    expect(legacyShapedBlueprint()->defaults())
+        ->toHaveKey('myparcelnl_magento_general/shipping_methods/delivery_options_prices', 'total');
+});
+
+it('gives every path that etc/config.xml did not hold the default 0, except a cutoff time, a from price and the price view', function () {
+    $unexpected = [];
+
+    foreach (array_diff_key(legacyShapedBlueprint()->defaults(), LegacyConfigDefaults::VALUES) as $path => $default) {
+        if (preg_match('~/drop_off_days/cutoff_time_\d$~', $path)) {
+            $expected = '15,30,00';
+        } elseif (preg_match('~_from_price$~', $path)) {
+            $expected = '1';
+        } elseif ('myparcelnl_magento_general/shipping_methods/delivery_options_prices' === $path) {
+            $expected = 'total';
+        } else {
+            $expected = '0';
+        }
+
+        if ($default !== $expected) {
+            $unexpected[$path] = $default;
+        }
+    }
+
+    expect($unexpected)->toBe([]);
+});

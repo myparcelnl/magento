@@ -601,3 +601,17 @@ it('ships a cart abroad as a mailbox only when the capabilities of that country 
     'capabilities offer a mailbox' => [['PACKAGE', 'MAILBOX'], PackageType::MAILBOX_NAME],
     'capabilities offer no mailbox' => [['PACKAGE'], PackageType::PACKAGE_NAME],
 ]);
+
+it('tells the widget to show surcharges only in the surcharge price view', function (bool $surchargeView) {
+    $overrides = widgetCollaborators();
+    $overrides['config']->shouldReceive('isPriceShownAsSurcharge')->andReturn($surchargeView);
+
+    $checkoutSetup = createCheckoutWith(['' => CapabilitySet::permissive()], 'NL', [], $overrides);
+    $checkoutSetup['cartRules']->shouldReceive('getDropOffDelay')->andReturn(0);
+    $checkoutSetup['cartRules']->shouldReceive('excludesParcelLockers')->andReturn(false);
+
+    expect(widgetConfigOf($checkoutSetup['checkout'])['showPriceSurcharge'])->toBe($surchargeView);
+})->with([
+    'surcharge view' => [true],
+    'total view'     => [false],
+]);
