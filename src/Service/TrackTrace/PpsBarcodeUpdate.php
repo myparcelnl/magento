@@ -50,7 +50,8 @@ class PpsBarcodeUpdate
     }
 
     /**
-     * Add the barcodes of the shipped PPS orders of the collection to their tracks or order rows.
+     * Select the PPS orders that await a barcode, load the shipped ones into the collection in place of
+     * its orders, and add their barcodes to their tracks or order rows.
      *
      * Each order_shipments entry gets its own track; updateMagentoTrack() expands a multicollo entry
      * from the shipment API. The API's reference is the increment_id, the track table holds entity_id.

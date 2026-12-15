@@ -291,7 +291,7 @@ class FormData
 
     /**
      * Get the digital stamp weight ranges, with the range of the order weight selected. A weightless order
-     * with no standard weight gets "No standard weight", so the export calculates the weight.
+     * with no standard weight gets "No standard weight", so the export takes the weight from the items.
      *
      * @return array<int,array{value:int,label:\Magento\Framework\Phrase,selected:bool}>
      */
