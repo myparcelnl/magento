@@ -13,7 +13,7 @@ use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Model\Source\WeightType;
-use MyParcelNL\Magento\Service\AccountSettings\ContractDefinitions;
+use MyParcelNL\Magento\Service\ActiveCarriers;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 use MyParcelNL\Magento\Service\CartShippingRules;
 use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
@@ -76,7 +76,7 @@ function checkoutCollaborators(array $capabilities, string $country = 'NL', arra
 
 /**
  * @param array<string, object> $overrides collaborators by the keys of checkoutCollaborators(), or
- *                                         carrierSettings, storeManager, contractDefinitions
+ *                                         carrierSettings, storeManager, activeCarriers
  * @return array{checkout: Checkout, cartRules: CartShippingRules, calls: object}
  */
 function createCheckoutWith(array $capabilities, string $country = 'NL', array $forced = [], array $overrides = []): array
@@ -93,30 +93,11 @@ function createCheckoutWith(array $capabilities, string $country = 'NL', array $
         $collaborators['cartRules'],
         $collaborators['storeManager'] ?? Mockery::mock(StoreManagerInterface::class),
         $collaborators['capabilityLookup'],
-        $collaborators['contractDefinitions'] ?? contractFor($capabilities),
+        $collaborators['activeCarriers'] ?? new ActiveCarriers($collaborators['config'], $collaborators['capabilityLookup']),
         $session
     );
 
     return ['checkout' => $checkout, 'cartRules' => $collaborators['cartRules'], 'calls' => $collaborators['calls']];
-}
-
-/**
- * A stored contract holding every carrier the seeded capabilities report, so the checkout offers
- * exactly those.
- *
- * @param CapabilitySet|array<string, CapabilitySet> $capabilities
- */
-function contractFor($capabilities): ContractDefinitions
-{
-    $v2Names = [];
-
-    foreach ($capabilities instanceof CapabilitySet ? [$capabilities] : $capabilities as $set) {
-        foreach ($set->carriers() as $carrier) {
-            $v2Names[] = \MyParcelNL\Magento\Model\Shipment\Carrier::toV2Name($carrier);
-        }
-    }
-
-    return storedContractFor(1, array_values(array_unique($v2Names)));
 }
 
 /** Overrides for createCheckoutWith() so getDeliveryOptions() can run: a store, a quote to NL and empty carrier settings. */
@@ -170,25 +151,88 @@ it('turns off a package type the account does not have, whatever configuration s
 });
 
 it('asks the parcel locker rule with no carrier when none is active', function () {
-    // No stored contract, so no active carrier: only the general and product rules decide.
+    // A permissive answer, so no active carrier: only the general and product rules decide.
     $checkoutSetup = createCheckoutWith(['' => CapabilitySet::permissive()], 'NL', [], widgetCollaborators());
     $checkoutSetup['cartRules']->shouldReceive('getDropOffDelay')->andReturn(0)->byDefault();
     $checkoutSetup['cartRules']->shouldReceive('excludesParcelLockers')->once()->with([], null, 1)->andReturn(true);
 
-    expect($checkoutSetup['checkout']->getActiveCarriers())->toBe([])
+    expect($checkoutSetup['checkout']->getActiveCarriers('NL'))->toBe([])
         ->and(widgetConfigOf($checkoutSetup['checkout'])['excludeParcelLockers'])->toBeTrue();
 });
 
-it('asks the parcel locker rule with the first active carrier', function () {
-    // PostNL is contracted and every toggle is on, so its forced age check can exclude parcel lockers.
+it('asks the parcel locker rule with the active carrier', function () {
+    // Capabilities report PostNL and every toggle is on, so its forced age check can exclude parcel lockers.
     $checkoutSetup = createCheckoutWith(['' => CapabilitySet::fromApiResults([capabilityResult()])], 'NL', [], widgetCollaborators());
     $checkoutSetup['cartRules']->shouldReceive('getDropOffDelay')->andReturn(0)->byDefault();
     $checkoutSetup['cartRules']->shouldReceive('excludesParcelLockers')->once()
         ->with([], 'postnl', 1)->andReturn(true);
 
-    expect($checkoutSetup['checkout']->getActiveCarriers())->toBe(['postnl'])
+    expect($checkoutSetup['checkout']->getActiveCarriers('NL'))->toBe(['postnl'])
         ->and(widgetConfigOf($checkoutSetup['checkout'])['excludeParcelLockers'])->toBeTrue();
 });
+
+it('excludes parcel lockers when a second active carrier excludes them', function () {
+    // The widget takes one value for all carriers.
+    $checkoutSetup = createCheckoutWith(
+        ['' => CapabilitySet::fromApiResults([capabilityResult(), capabilityResult(['carrier' => 'DPD'])])],
+        'NL',
+        [],
+        widgetCollaborators()
+    );
+    $checkoutSetup['cartRules']->shouldReceive('getDropOffDelay')->andReturn(0)->byDefault();
+    $checkoutSetup['cartRules']->shouldReceive('excludesParcelLockers')->with([], 'postnl', 1)->andReturn(false);
+    $checkoutSetup['cartRules']->shouldReceive('excludesParcelLockers')->with([], 'dpd', 1)->andReturn(true);
+
+    expect($checkoutSetup['checkout']->getActiveCarriers('NL'))->toBe(['postnl', 'dpd'])
+        ->and(widgetConfigOf($checkoutSetup['checkout'])['excludeParcelLockers'])->toBeTrue();
+});
+
+it('offers only the carriers capabilities report for the country of the quote', function () {
+    $overrides = widgetCollaborators();
+    $quote     = Mockery::mock(Quote::class);
+    $quote->shouldReceive('getAllItems')->andReturn([]);
+    $quote->shouldReceive('getStoreId')->andReturn(1);
+    $quote->shouldReceive('getShippingAddress->getCountryId')->andReturn('BE');
+
+    $offered         = [];
+    $carrierSettings = Mockery::mock(CheckoutCarrierSettings::class);
+    $carrierSettings->shouldReceive('getCarrierSettings')->andReturnUsing(
+        static function ($quote, $storeId, $packageType, $country, array $carrierNames) use (&$offered): array {
+            $offered = $carrierNames;
+
+            return [];
+        }
+    );
+
+    // Every toggle is on, PostNL's too, but capabilities report only DPD for BE.
+    $checkoutSetup = createCheckoutWith(
+        ['' => CapabilitySet::fromApiResults([capabilityResult(['carrier' => 'DPD'])])],
+        'BE',
+        [],
+        array_merge($overrides, ['quote' => $quote, 'carrierSettings' => $carrierSettings])
+    );
+    $checkoutSetup['cartRules']->shouldReceive('getDropOffDelay')->andReturn(0)->byDefault();
+    $checkoutSetup['cartRules']->shouldReceive('excludesParcelLockers')->andReturn(false);
+
+    $checkoutSetup['checkout']->getDeliveryOptions();
+
+    expect($offered)->toBe(['dpd']);
+});
+
+it('hands the widget the higher of the product and the configured drop-off delay', function (int $productDelay, int $configDelay, int $expected) {
+    $overrides = widgetCollaborators();
+    $overrides['config']->shouldReceive('getIntegerConfig')
+        ->with(Config::XML_PATH_GENERAL, 'date_settings/dropoff_delay')->andReturn($configDelay);
+
+    $checkoutSetup = createCheckoutWith(['' => CapabilitySet::permissive()], 'NL', [], $overrides);
+    $checkoutSetup['cartRules']->shouldReceive('getDropOffDelay')->andReturn($productDelay);
+    $checkoutSetup['cartRules']->shouldReceive('excludesParcelLockers')->andReturn(false);
+
+    expect(widgetConfigOf($checkoutSetup['checkout'])['dropOffDelay'])->toBe($expected);
+})->with([
+    'a product needs longer' => [3, 1, 3],
+    'the setting is longer'  => [0, 2, 2],
+]);
 
 it('never offers Monday delivery, also when a stored row switches it on', function () {
     // The permissive config answers yes to delivery/monday_active as well.
@@ -480,11 +524,8 @@ function widgetConfigWithActiveCarriers(array $activeCarriers): array
 {
     $collaborators = checkoutCollaborators(['' => CapabilitySet::permissive()]);
 
-    $activePaths = array_map(static fn (string $carrierName): string => Config::getCarrierPath($carrierName), $activeCarriers);
-    $config      = $collaborators['config'];
-    $config->shouldReceive('getBoolConfig')->andReturnUsing(
-        static fn (string $path): bool => in_array($path, $activePaths, true)
-    );
+    $config = $collaborators['config'];
+    $config->shouldReceive('getBoolConfig')->andReturn(false);
     $config->shouldReceive('getGeneralConfig')->andReturn(null);
     $config->shouldReceive('getDefaultCarrierName')->andReturn('postnl');
     $config->shouldReceive('getVersion')->andReturn('1.0.0');
@@ -520,7 +561,7 @@ function widgetConfigWithActiveCarriers(array $activeCarriers): array
         $cartRules,
         $storeManager,
         $collaborators['capabilityLookup'],
-        storedContractFor(1, ['POSTNL']),
+        Mockery::mock(ActiveCarriers::class, ['forCountry' => $activeCarriers]),
         $session
     );
 
