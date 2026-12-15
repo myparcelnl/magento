@@ -51,8 +51,17 @@ it('never shows a negative total', function () {
         ->and($surcharge['priceMorningDelivery'])->toBe(-6.95);
 });
 
-it('gives the widget a price key per delivery type', function () {
-    $settings = carrierSettingsPricedAt(['standard' => 6.95], [], true);
+it('puts the price of each delivery type under its own widget key', function (string $priceKey, float $price) {
+    $settings = carrierSettingsPricedAt(
+        ['standard' => 6.95, 'morning' => 7.1, 'evening' => 7.2, 'pickup' => 5.3],
+        ['morning/fee' => 1.0, 'evening/fee' => 2.0, 'pickup/fee' => 0.5],
+        true
+    );
 
-    expect($settings)->toHaveKeys(['priceStandardDelivery', 'priceMorningDelivery', 'priceEveningDelivery', 'pricePickup']);
-});
+    expect($settings[$priceKey])->toEqualWithDelta($price, 0.0001);
+})->with([
+    ['priceStandardDelivery', 6.95],
+    ['priceMorningDelivery', 8.1],
+    ['priceEveningDelivery', 9.2],
+    ['pricePickup', 5.8],
+]);
