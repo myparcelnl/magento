@@ -291,7 +291,8 @@ class FormData
 
     /**
      * Get the digital stamp weight ranges, with the range of the order weight selected. A weightless order
-     * with no standard weight gets "No standard weight", so the export takes the weight from the items.
+     * with no standard weight gets "No standard weight": the export then weighs the items, which gives
+     * Weight::DEFAULT_WEIGHT plus the empty package weight.
      *
      * @return array<int,array{value:int,label:\Magento\Framework\Phrase,selected:bool}>
      */

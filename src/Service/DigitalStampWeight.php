@@ -14,8 +14,8 @@ namespace MyParcelNL\Magento\Service;
 class DigitalStampWeight
 {
     /**
-     * The "No standard weight" choice: no preset, so the export weighs the items.
-     * Pre-selected for a weightless order only.
+     * The "No standard weight" choice: the export uses the 'Default weight' setting, or weighs the items
+     * when that is also none. Pre-selected for a weightless order only.
      */
     public const NO_STANDARD_WEIGHT = 0;
 
@@ -35,9 +35,7 @@ class DigitalStampWeight
         ];
     }
 
-    /**
-     * Get the weight to send for this many grams: none for 0 g, so the export weighs the items; null above every range.
-     */
+    /** Get the weight to send for this many grams: NO_STANDARD_WEIGHT for 0 g; null above every range. */
     public function valueFor(int $grams): ?int
     {
         if (0 === $grams) {
