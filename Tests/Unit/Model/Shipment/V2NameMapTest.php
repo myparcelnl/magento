@@ -66,7 +66,7 @@ it('takes the aliases from the SDK', function () {
         ->and(ShipmentOption::fromV2Name('requiresSignature'))->toBe(ShipmentOption::SIGNATURE);
 });
 
-it('derives an option name in both directions for a wire key it has never seen', function () {
+it('derives an option name in both directions for a key the module has no row for', function () {
     expect(ShipmentOption::fromV2Name('noTracking'))->toBe('no_tracking')
         ->and(ShipmentOption::toV2Name('no_tracking'))->toBe('noTracking')
         ->and(ShipmentOption::fromV2Name('requiresFoo'))->toBe('requires_foo')

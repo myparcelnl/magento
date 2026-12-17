@@ -181,7 +181,7 @@ class ShipmentOption
         return self::$v2Names[$name];
     }
 
-    /** A wire key back to the module name: a known option by its v2 name, any other by snake_case. */
+    /** A capabilities response key back to the module name: a known option by its v2 name, any other by snake_case. */
     public static function fromV2Name(string $v2Name): string
     {
         foreach (self::getKnownNames() as $name) {
@@ -193,7 +193,7 @@ class ShipmentOption
         return strtolower((string) preg_replace('/(?<!^)[A-Z]/', '_$0', $v2Name));
     }
 
-    /** Whether the wire key names an option the module supports, rather than one it only derives. */
+    /** Whether a capabilities response key names an option the module supports, rather than one it only derives. */
     public static function knowsV2Name(string $v2Name): bool
     {
         return in_array(self::fromV2Name($v2Name), self::getKnownNames(), true);
