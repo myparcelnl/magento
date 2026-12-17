@@ -51,6 +51,7 @@ function configAnswering(callable $lookup): Config
     $config->shouldReceive('getGeneralConfig')
            ->andReturnUsing(static fn(string $code = '', ?int $storeId = null) => $lookup(Config::XML_PATH_GENERAL . $code, $storeId));
     $config->shouldReceive('getBoolConfig')->passthru();
+    $config->shouldReceive('getFloatConfig')->passthru();
     $config->shouldReceive('isPriceShownAsSurcharge')->passthru();
     $config->shouldReceive('getScopedConfig')
            ->andReturnUsing(static fn(string $path, string $scopeName = 'default', $scopeId = null) => $lookup($path, 'default' === $scopeName ? null : (int) $scopeId));
