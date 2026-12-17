@@ -16,6 +16,10 @@ it('derives a path for a carrier the module has no settings for', function () {
         ->and(Config::getCarrierFromPath('myparcelnl_magento_hoopla_settings/delivery/active'))->toBe('hoopla');
 });
 
+it('names any settings section, also one that is not a carrier', function () {
+    expect(Config::getCarrierFromPath('myparcelnl_magento_dynamic_settings/x/insurance_local_amount'))->toBe('dynamic');
+});
+
 it('names no carrier for a path outside a carrier section', function (string $path) {
     expect(Config::getCarrierFromPath($path))->toBeNull();
 })->with([

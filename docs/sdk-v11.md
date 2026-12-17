@@ -111,7 +111,7 @@ own carrier names; the map itself is the module's. `Carrier::V2_NAMES_MAP`,
 `fromV2*()`. Shipment option names come from the SDK's `ShipmentOptionMapper`.
 **`PackageType::fromV2Name()` and `DeliveryType::fromV2Name()` return null for a value the module
 does not know, and the caller leaves it out** rather than substituting one. `Carrier` and
-`ShipmentOption` derive a name for every value (INT-1289). `CapabilitySet::unknownValues()` reports
+`ShipmentOption` derive a name for every value. `CapabilitySet::unknownValues()` reports
 a carrier, package type or delivery type that the SDK's generated enums do not know, as a sign that
 the SDK needs an update.
 

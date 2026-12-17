@@ -209,7 +209,10 @@ class Config extends AbstractHelper
         return self::CARRIER_PATH_PREFIX . $carrier . self::CARRIER_PATH_SUFFIX . '/';
     }
 
-    /** The name in `myparcelnl_magento_<name>_settings/` at the start of this path, or null for another path. */
+    /**
+     * The name in `myparcelnl_magento_<name>_settings/` at the start of this path, or null for another path.
+     * Any such section gives a name, also `dynamic_settings`: the caller decides whether it is a carrier.
+     */
     public static function getCarrierFromPath(string $path): ?string
     {
         $section = strstr($path, '/', true);

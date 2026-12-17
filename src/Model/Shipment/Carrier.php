@@ -54,6 +54,7 @@ class Carrier
     /**
      * The module name for any v2 carrier name. The rule reproduces every name in V2_NAMES_MAP; it is
      * one-way, so toV2Name() cannot use it: `upsstandard` could have been `UPS_STANDARD` or `UPSSTANDARD`.
+     * Not the SDK's legacyNameFromV2Name(): it returns null for a carrier the SDK does not know.
      */
     public static function fromV2Name(string $v2Name): string
     {
