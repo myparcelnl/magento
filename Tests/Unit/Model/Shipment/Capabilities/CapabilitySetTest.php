@@ -59,6 +59,13 @@ it('answers nothing for a carrier the account has no contract for', function () 
         ->and($set->hasOption(Carrier::DPD, null, ShipmentOption::SIGNATURE))->toBeFalse();
 });
 
+it('keeps a contracted carrier without module settings out of the configured carriers', function () {
+    $set = CapabilitySet::fromApiResults([capabilityResult(), capabilityResult(['carrier' => 'FUTURE_CARRIER'])]);
+
+    expect($set->carriers())->toBe([Carrier::POSTNL, 'futurecarrier'])
+        ->and($set->configuredCarriers())->toBe([Carrier::POSTNL]);
+});
+
 it('reports a value the SDK does not know, and offers no option the SDK or the module does not know', function () {
     $set = CapabilitySet::fromApiResults([
         capabilityResult([

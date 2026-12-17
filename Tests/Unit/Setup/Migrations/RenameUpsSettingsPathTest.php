@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Magento\Store\Model\ScopeInterface;
+use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Setup\Migrations\RemovePickupMailboxRows;
 use MyParcelNL\Magento\Setup\Migrations\RenameUpsSettingsPath;
 use MyParcelNL\Magento\Tests\Helpers\MyParcelTokenLifecycleHarness;
@@ -62,6 +63,19 @@ it('keeps a value already saved under the new path, and drops the old row', func
     ]);
 });
 
+it('moves an old row when the new path holds a value in another scope only', function () {
+    $harness = new MyParcelTokenLifecycleHarness();
+    $harness->save('myparcelnl_magento_ups_settings/delivery/active', '0', 'default', 0);
+    $harness->save('myparcelnl_magento_upsstandard_settings/delivery/active', '1', ScopeInterface::SCOPE_WEBSITES, 2);
+
+    renameUpsSettingsPath($harness)->run();
+
+    expect($harness->rows)->toEqualCanonicalizing([
+        ['path' => 'myparcelnl_magento_upsstandard_settings/delivery/active', 'value' => '0', 'scope' => 'default', 'scope_id' => 0],
+        ['path' => 'myparcelnl_magento_upsstandard_settings/delivery/active', 'value' => '1', 'scope' => ScopeInterface::SCOPE_WEBSITES, 'scope_id' => 2],
+    ]);
+});
+
 it('is a no-op on a second run', function () {
     $harness = new MyParcelTokenLifecycleHarness();
     $harness->save('myparcelnl_magento_ups_settings/delivery/active', '1', 'default', 0);
@@ -81,4 +95,9 @@ it('leaves no old ups pickup mailbox row when the removal runs after the rename'
     (new RemovePickupMailboxRows($harness->collectionFactory(), $harness->writer()))->run();
 
     expect($harness->rows)->toBe([]);
+});
+
+it('gives the old prefix for UPS only, which older upgrade steps read before the rename', function () {
+    expect(RenameUpsSettingsPath::getPrefixBeforeRename('upsstandard'))->toBe(RenameUpsSettingsPath::OLD_PREFIX)
+        ->and(RenameUpsSettingsPath::getPrefixBeforeRename('postnl'))->toBe(Config::getCarrierPath('postnl'));
 });
