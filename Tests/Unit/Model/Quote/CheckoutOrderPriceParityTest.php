@@ -41,8 +41,9 @@ function parityConfig(bool $totalView, array $fees = [], string $carrier = 'post
         ]],
     ];
 
-    $stored = array_map('strval', $fees);
-    $config = checkoutPriceConfig($totalView, array_map(static fn (string $value): float => Config::parseDecimal($value), $stored), $stored, $carrier);
+    $config = checkoutPriceConfig($totalView, [], array_map('strval', $fees), $carrier);
+    // The real getFloatConfig() parses the stored strings, as in the shop.
+    $config->shouldReceive('getFloatConfig')->passthru();
     $config->shouldReceive('getGeneralConfig')->with('matrix/delivery_costs')->andReturn(json_encode($matrix));
     $config->shouldReceive('getGeneralConfig')->andReturn('')->byDefault();
     $config->shouldReceive('getMagentoCarrierConfig')->with('shipping_cost')->andReturn('9.99');
