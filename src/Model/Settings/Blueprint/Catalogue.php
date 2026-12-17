@@ -324,7 +324,7 @@ final class Catalogue
     private static function packageSmallGroup(string $path): Group
     {
         $active = Field::select($path . 'active', 'Automate Small Package', Yesno::class)
-            ->withTooltip('Automatically select package type \'Small Package\' for orders under 2000 grams. Package type will be \'Small Package\' when a product has setting \'Fit in mailbox\' set to 0 and the weight is under 2000 grams.');
+            ->withTooltip('Automatically select package type \'Small Package\' for an order that does not go as mailbox, up to the carrier\'s maximum weight. The weight below can make that maximum lower, not higher.');
 
         return new Group('package_small', 'Small Package settings', [
             $active,
