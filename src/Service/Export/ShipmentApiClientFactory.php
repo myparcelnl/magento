@@ -12,6 +12,8 @@ use MyParcelNL\Sdk\Services\CoreApi\ShipmentApiFactory;
  *
  * Call it only from ShipmentApiProvider, which refuses an empty key first: the SDK reads the
  * environment for one.
+ *
+ * @TODO INT-2126: inject an HttpClientInterface into make() and test the sent headers with MockHttpClient.
  */
 class ShipmentApiClientFactory
 {
