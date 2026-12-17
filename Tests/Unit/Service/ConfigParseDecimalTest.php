@@ -14,6 +14,7 @@ it('reads a decimal as entered in any common notation', function (string $entere
     'negative'                     => ['-2,50', -2.5],
     'space thousands'              => ['1 234,56', 1234.56],
     'non-breaking space thousands' => ["1\u{00A0}234.56", 1234.56],
+    'narrow no-break space'        => ["1\u{202F}234,56", 1234.56],
     'dot thousands, comma decimal' => ['1.234,56', 1234.56],
     'comma thousands, dot decimal' => ['1,234.56', 1234.56],
     'repeated dot thousands'       => ['1.234.567', 1234567.0],
