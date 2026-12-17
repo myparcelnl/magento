@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
-use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\CapabilitiesOptionsV2;
+use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\RefCapabilitiesResponseOptionsOptionsV2;
 
 // Every capabilities option: its module name, and whether an outgoing shipment can take it.
 $capabilityOptions = [
@@ -28,11 +28,13 @@ $capabilityOptions = [
     'sameDayDelivery'             => ['sameDayDelivery', 'same_day_delivery', true],
     'saturdayDelivery'            => ['saturdayDelivery', 'saturday_delivery', true],
     'scheduledCollection'         => ['scheduledCollection', 'collect', true],
+    // deprecated: the API sends it without the x-dmp-no-tracking flag
+    'tracked'                     => ['tracked', 'tracked', false],
 ];
 
-it('lists every option the SDK capabilities model knows', function () use ($capabilityOptions) {
+it('lists every option the SDK capabilities response model knows', function () use ($capabilityOptions) {
     expect(array_keys($capabilityOptions))
-        ->toEqualCanonicalizing(array_values(CapabilitiesOptionsV2::attributeMap()));
+        ->toEqualCanonicalizing(array_values(RefCapabilitiesResponseOptionsOptionsV2::attributeMap()));
 });
 
 it('names each capabilities option and knows whether a shipment can take it', function (string $v2Name, string $name, bool $sendable) {

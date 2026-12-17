@@ -12,7 +12,7 @@ use MyParcelNL\Magento\Service\Config;
  * Which tier switched an option on, which ShipmentOptionsResolver reads to settle an excludes
  * conflict.
  */
-function optionSourceFor(string $option, array $settings, array $chosen = [], string $productAgeCheck = ''): ?int
+function optionSourceFor(string $option, array $settings, array $chosen = [], string $productAgeCheck = '', float $grandTotal = 0.0): ?int
 {
     $config = createConfig([], [Carrier::POSTNL => ['default_options' => $settings]]);
 
@@ -20,6 +20,7 @@ function optionSourceFor(string $option, array $settings, array $chosen = [], st
 
     $order = createOrder([
         'getItems'        => [createOrderItem(['product_id' => '7'])],
+        'getGrandTotal'   => $grandTotal,
         'deliveryOptions' => json_encode(['carrier' => Carrier::POSTNL, 'deliveryType' => 'standard', 'shipmentOptions' => $chosen]),
     ]);
 
@@ -44,3 +45,12 @@ it('names nothing for an option that is off', function () {
     expect(optionSourceFor(ShipmentOption::SIGNATURE, ['signature_active' => '0']))->toBeNull()
         ->and(optionSourceFor(ShipmentOption::AGE_CHECK, ['age_check_active' => '1'], [], '0'))->toBeNull();
 });
+
+it('names the configuration for large format only from its from-price', function (float $grandTotal, ?int $source) {
+    $settings = ['large_format_active' => 'price', 'large_format_from_price' => '100'];
+
+    expect(optionSourceFor(ShipmentOption::LARGE_FORMAT, $settings, [], '', $grandTotal))->toBe($source);
+})->with([
+    'at the from-price' => [100.0, OptionSource::CONFIGURATION],
+    'below it'          => [99.99, null],
+]);

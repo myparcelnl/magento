@@ -177,6 +177,11 @@ it('ranks an option posted for this shipment below a product and above a custome
 })->with([
     '18+ product beats a posted receipt code' => [[ShipmentOption::RECEIPT_CODE => '1'], [ShipmentOption::AGE_CHECK => OptionSource::PRODUCT], ShipmentOption::RECEIPT_CODE],
     'posted age check beats a customer choice' => [[ShipmentOption::AGE_CHECK => '1'], [ShipmentOption::RECEIPT_CODE => OptionSource::CHECKOUT], ShipmentOption::RECEIPT_CODE],
+    'posted 18+ product beats a posted configured receipt code' => [
+        [ShipmentOption::AGE_CHECK => '1', ShipmentOption::RECEIPT_CODE => '1'],
+        [ShipmentOption::AGE_CHECK => OptionSource::PRODUCT, ShipmentOption::RECEIPT_CODE => OptionSource::CONFIGURATION],
+        ShipmentOption::RECEIPT_CODE,
+    ],
 ]);
 
 it('switches off an excluded insurance as an amount of 0, and says so', function () {

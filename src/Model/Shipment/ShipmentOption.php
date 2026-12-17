@@ -213,9 +213,16 @@ class ShipmentOption
         return in_array($option, self::AMOUNT_OPTIONS, true);
     }
 
-    /** Whether the export can send the option: an amount it fills itself, or an on/off field of the shipment. */
+    /**
+     * Whether the export can send the option: an amount it fills itself, or an on/off field of the shipment
+     * that the SDK maps (not `tracked`, which noTracking replaces).
+     */
     public static function isSendable(string $option): bool
     {
+        if (null === (new ShipmentOptionMapper())->v2PropertyFromName($option)) {
+            return false;
+        }
+
         return self::isAmount($option)
             || RefTypesIntBoolean::class === ltrim(SdkShipmentOptions::openAPITypes()[$option] ?? '', '\\');
     }

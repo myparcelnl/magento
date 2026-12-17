@@ -372,12 +372,13 @@ class ShipmentOptionsResolver
      */
     private function getDecidingSource(string $option): int
     {
-        if (isset($this->options[$option])) {
-            return OptionSource::POSTED;
+        if (ShipmentOption::isAmount($option)) {
+            return isset($this->options[$option]) ? OptionSource::POSTED : OptionSource::CONFIGURATION;
         }
 
-        if (ShipmentOption::isAmount($option)) {
-            return OptionSource::CONFIGURATION;
+        if (isset($this->options[$option])) {
+            // The form posts each pre-checked default too, so a product option keeps its tier.
+            return min(OptionSource::POSTED, $this->defaultOptions->getSourceOf($option, $this->carrier) ?? OptionSource::POSTED);
         }
 
         return $this->defaultOptions->getSourceOf($option, $this->carrier) ?? OptionSource::CONFIGURATION;
