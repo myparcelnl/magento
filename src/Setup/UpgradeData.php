@@ -1099,6 +1099,7 @@ class UpgradeData implements UpgradeDataInterface
             $this->enableCapabilitiesCache->run();
             $this->classificationToVarchar->run($eavSetup);
             $this->unscopeWeightIndication->run();
+            // Do not reorder: the removal lists only the upsstandard path, so UPS rows must be renamed first.
             $this->renameUpsSettingsPath->run();
             $this->removePickupMailboxRows->run();
         }

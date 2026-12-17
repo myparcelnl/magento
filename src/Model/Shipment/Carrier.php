@@ -52,9 +52,9 @@ class Carrier
     private const LOCAL_COUNTRY_MAP = [self::DPD => CountryCodes::CC_BE];
 
     /**
-     * The module name for any v2 carrier name. The rule reproduces every name in V2_NAMES_MAP; it is
-     * one-way, so toV2Name() cannot use it: `upsstandard` could have been `UPS_STANDARD` or `UPSSTANDARD`.
-     * Not the SDK's legacyNameFromV2Name(): it returns null for a carrier the SDK does not know.
+     * The module name for any v2 carrier name, one-way: `upsstandard` could have been `UPS_STANDARD` or
+     * `UPSSTANDARD`, so toV2Name() keeps its map. Not the SDK's legacyNameFromV2Name(): it returns null for a
+     * carrier the SDK does not know.
      */
     public static function fromV2Name(string $v2Name): string
     {
