@@ -24,7 +24,7 @@ use MyParcelNL\Sdk\Model\Carrier\CarrierFactory;
  * response must be the key the SDK writes in a request.
  */
 
-/** Wire keys the request model carries for one module option, via the SDK's own mapper. */
+/** The option keys the request model carries for one module option, via the SDK's own mapper. */
 function mappedOptionKeys(string $moduleOption): array
 {
     $core = (new CapabilitiesMapper())->mapToCoreApi(
@@ -43,7 +43,7 @@ function moduleOptionNames(): array
     ));
 }
 
-it('agrees with the SDK request mapper on every option wire key', function () {
+it('agrees with the SDK request mapper on the capabilities response key of every option', function () {
     foreach (moduleOptionNames() as $moduleName) {
         $v2Key = ShipmentOption::toV2Name($moduleName);
 
@@ -52,7 +52,7 @@ it('agrees with the SDK request mapper on every option wire key', function () {
     }
 });
 
-it('round-trips every stored option name through its wire key', function () {
+it('round-trips every stored option name through its capabilities response key', function () {
     foreach (moduleOptionNames() as $moduleName) {
         expect(ShipmentOption::fromV2Name(ShipmentOption::toV2Name($moduleName)))->toBe($moduleName)
             ->and(ShipmentOption::knowsV2Name(ShipmentOption::toV2Name($moduleName)))->toBeTrue();
