@@ -22,6 +22,7 @@ function sdkOptionsFor(array $posted, ?array $storedDeliveryOptions = null, ?Cap
 {
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::PACKAGE);
+    $defaultOptions->shouldReceive('getSourceOf')->andReturnNull();
 
     return createOrderShipmentOptions($posted, $storedDeliveryOptions, $defaultOptions, [], 'NL', $capabilities)
         ->shipmentOptions(createAddress(['getCountryId' => 'NL']));
