@@ -272,6 +272,13 @@ function packageTypeCases(): array
             'expected' => PackageType::PACKAGE_NAME,
         ]),
 
+        'a configured mailbox weight with a thousands separator reads as whole grams' => $case([
+            'items'    => [$item(1.0, 1200.0, ['fit_in_mailbox' => '1'])],
+            'groups'   => ['mailbox' => ['active' => '1', 'weight' => '1 500']],
+            'allowed'  => $mailboxOnly,
+            'expected' => PackageType::MAILBOX_NAME,
+        ]),
+
         'a configured package small weight below the capability maximum lowers it' => $case([
             'items'    => [$item(1.0, 1500.0)],
             'groups'   => ['package_small' => ['active' => '1', 'weight' => '1000']],
