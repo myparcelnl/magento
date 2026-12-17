@@ -3,17 +3,20 @@
 ## Adding a shipment option
 
 A `toggle` option needs its snake_case key in `RefShipmentShipmentOptions::setters()`:
-`OrderShipmentOptions` throws a `LogicException` without one. An option with only a label, such as
-`printerless_return`, needs a key that the SDK's `ShipmentOptionMapper` knows. If the SDK does not
-know the option, update the SDK first. The key in the request body comes from `ShipmentOptionMapper`;
-the module keeps no alias.
+`OrderShipmentOptions` throws a `LogicException` without one. The form and the export take only an
+option that `ShipmentOption::isSendable()` accepts: a yes/no field of the SDK shipment model that the
+SDK does not mark as unsupported, or an amount that the export fills itself (insurance). An option
+with only a label, such as `extra_assurance`, needs such a field. If the SDK does not know the
+option, update the SDK first. The key in the request body comes from `ShipmentOptionMapper`; the
+module keeps no alias.
 
 An option that capabilities offer needs no code. `CapabilitySet::optionsFor()` derives its module
-name from the wire key (`noTracking` becomes `no_tracking`). The New Shipment form renders it under a
-label read from that name, and `MagentoCollection` reads its checkbox through
+name from the capabilities response key (`noTracking` becomes `no_tracking`). The New Shipment form
+renders it under a label read from that name, and `MagentoCollection` reads its checkbox through
 `mypa_rendered_options[]`. `ShipmentOptionsResolver::resolve()` decides it, and
-`OrderShipmentOptions` sends it when the SDK has a setter. Combination rules come from the
-capabilities `requires` and `excludes`, which `resolve()` applies.
+`OrderShipmentOptions` sends it. Combination rules come from the capabilities `requires` and
+`excludes`, which `resolve()` applies. Only the label needs work: add its translation to every
+locale file in `i18n/` except `en_US.csv`.
 
 Add code only for what capabilities cannot say.
 
