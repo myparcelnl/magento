@@ -188,7 +188,7 @@ class OrderShipmentOptions
             $options->{$setter}($this->flag($resolved->option($option)));
         }
 
-        // CapabilitySet::allOptionsFor() offers only options ShipmentOption::isSendable() accepts.
+        // CapabilitySet::optionsFor() offers only options ShipmentOption::isSendable() accepts.
         foreach ($resolved->getDiscovered() as $option => $chosen) {
             $options->{SdkShipmentOptions::setters()[$option]}($this->flag($chosen));
         }
