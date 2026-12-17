@@ -59,12 +59,20 @@ it('answers nothing for a carrier the account has no contract for', function () 
         ->and($set->hasOption(Carrier::DPD, null, ShipmentOption::SIGNATURE))->toBeFalse();
 });
 
-it('reports a value the SDK does not know, and offers no option the SDK does not know', function () {
+it('keeps a contracted carrier without module settings out of the configured carriers', function () {
+    $set = CapabilitySet::fromApiResults([capabilityResult(), capabilityResult(['carrier' => 'FUTURE_CARRIER'])]);
+
+    expect($set->carriers())->toBe([Carrier::POSTNL, 'futurecarrier'])
+        ->and($set->configuredCarriers())->toBe([Carrier::POSTNL]);
+});
+
+it('reports a value the SDK does not know, and offers no option the SDK or the module does not know', function () {
     $set = CapabilitySet::fromApiResults([
         capabilityResult([
             'packageTypes'  => ['PACKAGE', 'HOVERCRAFT'],
             'deliveryTypes' => ['STANDARD_DELIVERY', 'TELEPORT_DELIVERY'],
-            'options'       => ['requiresSignature' => [], 'aBrandNewOption' => []],
+            // saturdayDelivery is in the SDK model but not in ShipmentOption::DEFINITIONS.
+            'options'       => ['requiresSignature' => [], 'aBrandNewOption' => [], 'saturdayDelivery' => []],
         ]),
         capabilityResult(['carrier' => 'FUTURE_CARRIER']),
     ]);
@@ -76,6 +84,13 @@ it('reports a value the SDK does not know, and offers no option the SDK does not
         ->and($unknown['carrier'])->toBe(['FUTURE_CARRIER'])
         ->and($set->packageTypesFor(Carrier::POSTNL))->toBe([PackageType::PACKAGE_NAME])
         ->and($set->optionsFor(Carrier::POSTNL))->toBe([ShipmentOption::SIGNATURE]);
+});
+
+it('names a carrier it has no settings for, and still reports it', function () {
+    $set = CapabilitySet::fromApiResults([capabilityResult(['carrier' => 'HOOPLA'])]);
+
+    expect($set->carriers())->toBe(['hoopla'])
+        ->and($set->unknownValues()['carrier'])->toBe(['HOOPLA']);
 });
 
 it('reads an option value verbatim, so insurance bounds survive', function () {

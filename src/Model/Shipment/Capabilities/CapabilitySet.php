@@ -86,7 +86,8 @@ class CapabilitySet
     }
 
     /**
-     * Get the module carrier names the account has a contract for. Empty when permissive.
+     * Get the module names of every carrier the account has a contract for, also one without settings;
+     * configuredCarriers() keeps only the carriers the module has settings for. Empty when permissive.
      *
      * @return string[]
      */
@@ -141,10 +142,10 @@ class CapabilitySet
             $names   = [];
 
             foreach (null === $options ? [] : $options::getters() as $property => $getter) {
-                $name = null === $options->$getter() ? null : ShipmentOption::fromV2Name($options::attributeMap()[$property]);
+                $v2Name = $options::attributeMap()[$property];
 
-                if (null !== $name) {
-                    $names[] = $name;
+                if (null !== $options->$getter() && ShipmentOption::knowsV2Name($v2Name)) {
+                    $names[] = ShipmentOption::fromV2Name($v2Name);
                 }
             }
 
