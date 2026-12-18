@@ -5,6 +5,7 @@ declare(strict_types=1);
 use MyParcelNL\Magento\Model\Settings\AccountSettings;
 use MyParcelNL\Magento\Model\Settings\AccountSettingsFactory;
 use MyParcelNL\Magento\Service\AccountSettings\MailboxInternational;
+use MyParcelNL\Sdk\Model\Account\Account;
 use MyParcelNL\Sdk\Model\Account\GeneralSettings;
 
 /** AccountSettings reads the stored row through the static ObjectManager, so the row is seeded there. */
@@ -26,24 +27,43 @@ function accountRowWithGeneralSettings(array $generalSettings): string
     ]);
 }
 
-/** @return string[] the carriers that carriersFor() lists for an account with these general settings */
+/** @return string[] the carriers that carriersFor() lists when the SDK's general settings hold these keys */
 function listCarriersFlaggedIn(array $generalSettings): array
 {
-    return mailboxInternationalFor([
-        settingsPathFor('live-key') => accountRowWithGeneralSettings($generalSettings),
-    ])->carriersFor('live-key');
+    $settings = Mockery::mock(GeneralSettings::class);
+    $settings->shouldReceive('toArray')->andReturn($generalSettings);
+    $account = Mockery::mock(Account::class);
+    $account->shouldReceive('getGeneralSettings')->andReturn($settings);
+    $accountSettings = Mockery::mock(AccountSettings::class);
+    $accountSettings->shouldReceive('getAccount')->andReturn($account);
+    $factory = Mockery::mock(AccountSettingsFactory::class);
+    $factory->shouldReceive('create')->andReturn($accountSettings);
+
+    return (new MailboxInternational($factory))->carriersFor('live-key');
 }
 
-it('lists every carrier the account flags, by api key', function () {
+it('lists the carrier the stored account flags, by api key', function () {
     $service = mailboxInternationalFor([
-        settingsPathFor('live-key') => accountRowWithGeneralSettings([
-            'postnl_mailbox_international' => true,
-            'dpd_mailbox_international'    => true,
-        ]),
+        settingsPathFor('live-key') => accountRowWithGeneralSettings(['postnl_mailbox_international' => true]),
     ]);
 
-    expect($service->carriersFor('live-key'))->toBe(['postnl', 'dpd'])
+    expect($service->carriersFor('live-key'))->toBe(['postnl'])
         ->and($service->carriersFor('other-key'))->toBe([]);
+});
+
+it('lists no carrier for a stored row without a usable account', function () {
+    $service = mailboxInternationalFor([
+        settingsPathFor('live-key') => accountSettingsRow([], ['account' => ['general_settings' => ['postnl_mailbox_international' => true]]]),
+    ]);
+
+    expect($service->carriersFor('live-key'))->toBe([]);
+});
+
+it('lists every carrier the SDK flags', function () {
+    expect(listCarriersFlaggedIn([
+        'postnl_mailbox_international' => true,
+        'dpd_mailbox_international'    => true,
+    ]))->toBe(['postnl', 'dpd']);
 });
 
 it('lists no carrier whose flag is off', function () {
