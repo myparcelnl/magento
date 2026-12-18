@@ -26,14 +26,16 @@ class MailboxInternational
     /** @return string[] module carrier names whose flag is on for the account of this api key */
     public function carriersFor(string $apiKey): array
     {
-        return self::carriersIn($this->accountSettingsFactory->create(['apiKey' => $apiKey])->getGeneralSettings());
+        $account = $this->accountSettingsFactory->create(['apiKey' => $apiKey])->getAccount();
+
+        return null === $account ? [] : self::carriersIn($account->getGeneralSettings()->toArray());
     }
 
     /**
      * Derives each carrier from its key prefix as Carrier::fromV2Name() does, and skips a prefix the
-     * SDK does not know. The stored row holds only the SDK's GeneralSettings keys.
+     * SDK does not know.
      *
-     * @param  array<string, mixed> $generalSettings the stored `account.general_settings`
+     * @param  array<string, mixed> $generalSettings the SDK's GeneralSettings as an array
      * @return string[] module carrier names whose flag is on
      */
     private static function carriersIn(array $generalSettings): array
