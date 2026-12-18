@@ -316,7 +316,7 @@ final class Catalogue
             array_push($fields, ...self::buildToggleWithFee($path, $active, $option, self::getOptionLabel($option)));
         }
 
-        // An account flag, not a capability: see InternationalMailbox.
+        // An account flag, not a capability: see MailboxInternational.
         if ($international) {
             $fields[] = Field::select($path . 'international_active', 'International mailbox', Yesno::class)
                 ->withTooltip('Only available for certain contracts. If this is not in your contract, the setting has no effect.')
