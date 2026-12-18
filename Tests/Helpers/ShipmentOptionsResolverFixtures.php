@@ -20,7 +20,7 @@ use MyParcelNL\Magento\Service\ShipmentOptionsResolver;
  * differ per option, so each option gets its own test file over the same construction.
  */
 function createShipmentOptions(
-    string                  $countryId,
+    ?string                 $countryId,
     string                  $carrier,
     array                   $options,
     bool                    $defaultOptionSet = false,
@@ -31,7 +31,7 @@ function createShipmentOptions(
 ): ShipmentOptionsResolver
 {
     $order = createOrder([
-        'getShippingAddress' => createAddress(['getCountryId' => $countryId]),
+        'getShippingAddress' => null === $countryId ? null : createAddress(['getCountryId' => $countryId]),
     ]);
 
     // Answers "not configured" for every setting, so resolve() reaches its own defaults rather

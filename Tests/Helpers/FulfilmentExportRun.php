@@ -124,7 +124,7 @@ function createPpsExport(array $incrementIds, object $did, callable $save, ?obje
  * @param array{response?: string, code?: int, timeout?: string} $answer
  * @param array{response: string, code: int}|null                $noteAnswer
  *
- * @return array{errors: string[], warnings: string[], exported: string[], sent: array<string, string[]>}
+ * @return array{errors: string[], warnings: string[], exported: string[], sent: array<string, string[]>, headers: array<string, array<string, string>[]>}
  */
 function runPpsChunk(
     array    $builtByIncrementId,
@@ -139,6 +139,7 @@ function runPpsChunk(
         public array $warnings = [];
         public array $exported = [];
         public array $sent     = [];
+        public array $headers  = [];
     };
 
     MyParcelRequest::setCurlFactory(static function () use ($answer, $noteAnswer, $did): MyParcelCurl {
@@ -149,6 +150,7 @@ function runPpsChunk(
             static function ($method, $url, $headers = [], $body = '') use ($curl, $did, &$isNote) {
                 $isNote = false !== strpos((string) $url, '/notes');
                 $did->sent[$isNote ? 'notes' : 'orders'][] = (string) $body;
+                $did->headers[$isNote ? 'notes' : 'orders'][] = (array) $headers;
 
                 return $curl;
             }
@@ -192,5 +194,5 @@ function runPpsChunk(
 
     $export->exportChunk($builder, $magentoOrders, []);
 
-    return ['errors' => $did->errors, 'warnings' => $did->warnings, 'exported' => $did->exported, 'sent' => $did->sent];
+    return ['errors' => $did->errors, 'warnings' => $did->warnings, 'exported' => $did->exported, 'sent' => $did->sent, 'headers' => $did->headers];
 }

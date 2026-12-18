@@ -218,6 +218,7 @@ Printerless return,Retour zonder printer
 Frozen,Bevroren
 Fresh food,Verse producten
 Priority delivery,Prio levering
+"No tracking","Geen track & trace"
 Morning title,Ochtendlevering titel
 Evening title,Avondlevering titel
 Mailbox title,Brievenbuspakje titel
@@ -515,3 +516,5 @@ this order is a pickup but carries no pickup location,"deze bestelling wordt opg
 "%1: %2 of %3 order notes were not exported to MyParcel.","%1: %2 van %3 ordernotities zijn niet naar MyParcel geëxporteerd."
 "MyParcel reads every product weight with this one unit, so this setting exists in default scope only.","MyParcel leest elk productgewicht met deze ene eenheid, daarom staat deze instelling alleen op standaard scope."
 "Careful: product weight is not a global attribute in this installation, so a product can weigh a different number per scope. MyParcel still reads every one of them with the unit above.","Let op: productgewicht is in deze installatie geen globaal attribuut, dus een product kan per scope een ander getal wegen. MyParcel leest ze toch allemaal met de eenheid hierboven."
+Additional insurance,Extra verzekering
+Drop off at a postal point,Zelf afgeven bij een postpunt

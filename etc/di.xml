@@ -108,11 +108,12 @@
             <argument name="httpClient" xsi:type="object">MyParcelNL\Magento\Service\Capabilities\HttpClient</argument>
         </arguments>
     </type>
-    <!-- The HTTP client of the label and return requests, with the SDK's request timeout. -->
+    <!-- The HTTP client of the label and return requests, with the SDK's request timeout and the API feature flags. -->
     <virtualType name="MyParcelNL\Magento\Service\Export\HttpClient" type="GuzzleHttp\Client">
         <arguments>
             <argument name="config" xsi:type="array">
                 <item name="timeout" xsi:type="const">MyParcelNL\Sdk\Services\CoreApi\ShipmentApiFactory::DEFAULT_HTTP_TIMEOUT</item>
+                <item name="headers" xsi:type="const">MyParcelNL\Magento\Service\Config::API_FEATURE_FLAGS</item>
             </argument>
         </arguments>
     </virtualType>
