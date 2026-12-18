@@ -39,12 +39,16 @@ class ShipmentOption
     /**
      * The yes/no facts having() takes; a missing one is false. toggle: a yes/no option of the shipment,
      * resolved and sent on every export, stored on the order, and shown when capabilities cannot be
-     * read. checkout: in the widget, with a fee. fromPrice(Tooltip): automated above an order total.
-     * mailbox: set in the mailbox group.
+     * read. checkout: in the widget, with a fee. fromPrice: a From price field under the Automate
+     * toggle. fromPriceTooltip: that field gets the order total tooltip. mailbox: set in the mailbox
+     * group.
      */
     private const FLAGS = ['toggle', 'checkout', 'fromPrice', 'fromPriceTooltip', 'mailbox'];
 
-    /** The text facts fact() takes; a missing one is null. label is English and the i18n msgid. */
+    /**
+     * The text facts fact() takes; a missing one is null. Each is English and an i18n msgid. label: the
+     * option's name. settingsLabel: replaces label in the settings form. tooltip: on the Automate toggle.
+     */
     private const TEXTS = ['label', 'settingsLabel', 'tooltip'];
 
     /** Options the export fills with an amount of its own; it sends every other option as on/off. */
