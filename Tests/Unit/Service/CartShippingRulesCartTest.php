@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-
 it('offers priority delivery when the carrier setting is on', function () {
     $rules = createCartShippingRules([CART_RULES_PRIORITY_PATH => '1'], [1 => [], 2 => []]);
 

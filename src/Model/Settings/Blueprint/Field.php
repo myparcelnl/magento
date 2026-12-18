@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MyParcelNL\Magento\Model\Settings\Blueprint;
 
+use Magento\Framework\App\Config\ScopeConfigInterface;
+
 /**
  * One setting on the generated settings form, serialised to the array dynamic_settings.phtml reads.
  *
@@ -123,7 +125,7 @@ final class Field
     /** Whether the form shows this field at a scope: 'default', 'websites' or 'stores'. */
     public function isShownAt(string $scopeName): bool
     {
-        return 'default' === $scopeName || ! $this->defaultScopeOnly;
+        return ScopeConfigInterface::SCOPE_TYPE_DEFAULT === $scopeName || ! $this->defaultScopeOnly;
     }
 
     public function path(): string

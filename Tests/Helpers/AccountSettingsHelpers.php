@@ -100,8 +100,9 @@ function importedRow(array $rowsByPath, ?Client $client = null, ?LoggerInterface
 }
 
 /**
- * The stored row of $apiKey naming these carriers and nothing else about them, keyed by path. An
- * empty list is no row at all, which reads permissive: "could not find out", not "no carriers".
+ * The stored row of $apiKey, keyed by path: the default fixture item once per carrier, with only the
+ * carrier replaced. An empty list is no row at all, which reads permissive: "could not find out",
+ * not "no carriers".
  *
  * @param  string[] $v2Names
  * @return array<string, string>

@@ -108,7 +108,7 @@ it('keeps the scopes apart', function () {
         ->and($queries)->toBe(3);
 });
 
-it('queries a path the settings file does not declare on its own', function () {
+it('queries a path the form does not offer on its own', function () {
     $settings = settingsOver([settingsRow('x/y/z', 'stores', 3)], ['a/b/c'], $queries);
 
     expect($settings->hasRowAtScope('x/y/z', 'stores', 3))->toBeTrue()
