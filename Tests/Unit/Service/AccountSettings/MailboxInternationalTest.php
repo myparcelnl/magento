@@ -5,6 +5,7 @@ declare(strict_types=1);
 use MyParcelNL\Magento\Model\Settings\AccountSettings;
 use MyParcelNL\Magento\Model\Settings\AccountSettingsFactory;
 use MyParcelNL\Magento\Service\AccountSettings\MailboxInternational;
+use MyParcelNL\Sdk\Model\Account\GeneralSettings;
 
 /** AccountSettings reads the stored row through the static ObjectManager, so the row is seeded there. */
 function mailboxInternationalFor(array $rowsByPath): MailboxInternational
@@ -23,6 +24,14 @@ function accountRowWithGeneralSettings(array $generalSettings): string
     return accountSettingsRow([], [
         'account' => ['id' => 7, 'platform_id' => 1, 'general_settings' => $generalSettings],
     ]);
+}
+
+/** @return string[] the carriers that carriersFor() lists for an account with these general settings */
+function listCarriersFlaggedIn(array $generalSettings): array
+{
+    return mailboxInternationalFor([
+        settingsPathFor('live-key') => accountRowWithGeneralSettings($generalSettings),
+    ])->carriersFor('live-key');
 }
 
 it('lists every carrier the account flags, by api key', function () {
@@ -51,4 +60,37 @@ it('lists no carrier when the account says nothing about it', function () {
     ]);
 
     expect($service->carriersFor('live-key'))->toBe([]);
+});
+
+it('reads the carrier from the flag the API sends today', function () {
+    // The SDK's own key, so a rename in the API and the SDK fails here rather than hiding the field.
+    $settings = (new GeneralSettings(['postnl_mailbox_international' => true]))->toArray();
+
+    expect(listCarriersFlaggedIn($settings))->toBe(['postnl']);
+});
+
+it('derives a carrier with underscores in its name the way module names derive', function () {
+    expect(listCarriersFlaggedIn(['dhl_for_you_mailbox_international' => true]))->toBe(['dhlforyou']);
+});
+
+it('reads only flags that are on', function () {
+    expect(listCarriersFlaggedIn([
+        'postnl_mailbox_international' => false,
+        'dpd_mailbox_international'    => true,
+    ]))->toBe(['dpd']);
+});
+
+it('ignores a flag whose prefix is no carrier the SDK knows', function () {
+    expect(listCarriersFlaggedIn([
+        'hoopla_mailbox_international' => true,
+        '_mailbox_international'       => true,
+    ]))->toBe([]);
+});
+
+it('ignores every other general setting', function () {
+    expect(listCarriersFlaggedIn([
+        'order_mode'                       => true,
+        'postnl_mailbox_international_old' => true,
+        'has_carrier_contract'             => true,
+    ]))->toBe([]);
 });
