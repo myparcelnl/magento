@@ -73,21 +73,21 @@ final class Catalogue
     private const NOT_EXPORTABLE     = 'This carrier needs a module update before orders can ship with it.';
 
     /** @param string[]|null $facts null offers every title */
-    public static function generalSection(?array $facts): Section
+    public static function buildGeneralSection(?array $facts): Section
     {
         return new Section(rtrim(Config::XML_PATH_GENERAL, '/'), 'General settings', [
-            self::apiGroup(),
-            self::matrixGroup(),
-            self::dateSettingsGroup(),
-            self::printGroup(),
-            self::emptyPackageWeightGroup(),
-            self::shippingMethodsGroup(),
-            self::deliveryTitlesGroup($facts),
-            self::apiAccessGroup(),
+            self::buildApiGroup(),
+            self::buildMatrixGroup(),
+            self::buildDateSettingsGroup(),
+            self::buildPrintGroup(),
+            self::buildEmptyPackageWeightGroup(),
+            self::buildShippingMethodsGroup(),
+            self::buildDeliveryTitlesGroup($facts),
+            self::buildApiAccessGroup(),
         ]);
     }
 
-    public static function carrierSection(
+    public static function buildCarrierSection(
         string       $carrier,
         CarrierShape $shape,
         bool         $exportable,
@@ -96,63 +96,63 @@ final class Catalogue
     {
         $path   = Config::getCarrierPath($carrier);
         $groups = [
-            self::deliveryGroup($carrier, $shape, $exportable),
-            self::dropOffDaysGroup($path . 'drop_off_days/'),
-            self::defaultOptionsGroup($carrier, $shape),
+            self::buildDeliveryGroup($carrier, $shape, $exportable),
+            self::buildDropOffDaysGroup($path . 'drop_off_days/'),
+            self::buildDefaultOptionsGroup($carrier, $shape),
         ];
 
         if ($shape->hasPackageType(PackageType::DIGITAL_STAMP_NAME)) {
-            $groups[] = self::digitalStampGroup($path . 'digital_stamp/');
+            $groups[] = self::buildDigitalStampGroup($path . 'digital_stamp/');
         }
 
         if ($shape->hasPackageType(PackageType::MAILBOX_NAME)) {
-            $groups[] = self::mailboxGroup($shape, $path . 'mailbox/', $internationalMailbox);
+            $groups[] = self::buildMailboxGroup($shape, $path . 'mailbox/', $internationalMailbox);
         }
 
         if ($shape->hasPackageType(PackageType::PACKAGE_SMALL_NAME)) {
-            $groups[] = self::packageSmallGroup($path . 'package_small/');
+            $groups[] = self::buildPackageSmallGroup($path . 'package_small/');
         }
 
         if ($shape->hasDeliveryType(DeliveryType::MORNING_NAME)) {
-            $groups[] = self::timedDeliveryGroup($path . 'morning/', 'morning', 'Morning delivery');
+            $groups[] = self::buildTimedDeliveryGroup($path . 'morning/', 'morning', 'Morning delivery');
         }
 
         if ($shape->hasDeliveryType(DeliveryType::EVENING_NAME)) {
-            $groups[] = self::timedDeliveryGroup($path . 'evening/', 'evening', 'Evening delivery');
+            $groups[] = self::buildTimedDeliveryGroup($path . 'evening/', 'evening', 'Evening delivery');
         }
 
         if ($shape->hasDeliveryType(DeliveryType::PICKUP_NAME)) {
-            $groups[] = self::pickupGroup($path, $exportable);
+            $groups[] = self::buildPickupGroup($path, $exportable);
         }
 
-        return self::section($carrier, $groups);
+        return self::buildSection($carrier, $groups);
     }
 
     /** The option's label in the settings, in English. */
-    public static function labelFor(string $option): string
+    private static function getOptionLabel(string $option): string
     {
         return ShipmentOption::fact($option, 'settingsLabel') ?? ShipmentOption::labelFor($option);
     }
 
     /** @param Group[] $groups */
-    private static function section(string $carrier, array $groups): Section
+    private static function buildSection(string $carrier, array $groups): Section
     {
         return new Section(rtrim(Config::getCarrierPath($carrier), '/'), '%1 settings', $groups, [Carrier::humanFor($carrier)]);
     }
 
-    private static function deliveryGroup(string $carrier, CarrierShape $shape, bool $exportable): Group
+    private static function buildDeliveryGroup(string $carrier, CarrierShape $shape, bool $exportable): Group
     {
         $carrierPath = Config::getCarrierPath($carrier);
         $path        = $carrierPath . 'delivery/';
-        $active      = self::activation(
+        $active      = self::disableUnlessExportable(
             Field::select($carrierPath . Config::CARRIER_DELIVERY_ACTIVE, 'Delivery enabled', Yesno::class),
             $exportable
         );
         $fields      = [$active];
 
         foreach ($shape->checkoutOptions() as $option) {
-            $label  = self::labelFor($option);
-            array_push($fields, ...self::toggleWithFee($path, $active, $option, $label));
+            $label  = self::getOptionLabel($option);
+            array_push($fields, ...self::buildToggleWithFee($path, $active, $option, $label));
         }
 
         return new Group('delivery', 'Delivery settings', $fields);
@@ -163,7 +163,7 @@ final class Catalogue
      *
      * @return Field[]
      */
-    private static function toggleWithFee(string $path, Field $parent, string $name, string $label): array
+    private static function buildToggleWithFee(string $path, Field $parent, string $name, string $label): array
     {
         $toggle = Field::select("{$path}{$name}_active", $label, Yesno::class)->dependsOn($parent);
 
@@ -177,12 +177,12 @@ final class Catalogue
     }
 
     /** A carrier the module cannot export shows its switch, but nobody can turn it on. */
-    private static function activation(Field $toggle, bool $exportable): Field
+    private static function disableUnlessExportable(Field $toggle, bool $exportable): Field
     {
         return $exportable ? $toggle : $toggle->asDisabled()->withComment(self::NOT_EXPORTABLE);
     }
 
-    private static function dropOffDaysGroup(string $path): Group
+    private static function buildDropOffDaysGroup(string $path): Group
     {
         $days   = [1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday', 0 => 'Sunday'];
         $fields = [];
@@ -204,19 +204,19 @@ final class Catalogue
         );
     }
 
-    private static function defaultOptionsGroup(string $carrier, CarrierShape $shape): Group
+    private static function buildDefaultOptionsGroup(string $carrier, CarrierShape $shape): Group
     {
         $path   = Config::getCarrierPath($carrier) . 'default_options/';
         $fields = [];
 
         foreach (ShipmentOption::ordered($shape->defaultOptions()) as $option) {
             if (ShipmentOption::INSURANCE !== $option) {
-                array_push($fields, ...self::automateToggle($path, $option));
+                array_push($fields, ...self::buildAutomateToggle($path, $option));
             }
         }
 
         if ($shape->hasInsurance()) {
-            $fields = array_merge($fields, self::insuranceFields($path));
+            $fields = array_merge($fields, self::buildInsuranceFields($path));
         }
 
         return new Group(
@@ -228,9 +228,9 @@ final class Catalogue
     }
 
     /** @return Field[] */
-    private static function automateToggle(string $path, string $option): array
+    private static function buildAutomateToggle(string $path, string $option): array
     {
-        $label       = self::labelFor($option);
+        $label       = self::getOptionLabel($option);
         $largeFormat = ShipmentOption::LARGE_FORMAT === $option;
         $toggle      = Field::select(
             "{$path}{$option}_active",
@@ -260,7 +260,7 @@ final class Catalogue
     }
 
     /** @return Field[] */
-    private static function insuranceFields(string $path): array
+    private static function buildInsuranceFields(string $path): array
     {
         $zones = [
             InsuranceAmountSetting::LOCAL   => ['Insure orders up to', 'This setting applies to domestic shipments only'],
@@ -288,7 +288,7 @@ final class Catalogue
         return $fields;
     }
 
-    private static function digitalStampGroup(string $path): Group
+    private static function buildDigitalStampGroup(string $path): Group
     {
         $active = Field::select($path . 'active', 'Automate digital stamp', Yesno::class)
             ->withTooltip('Select automatically digital stamp packages based on weight');
@@ -301,7 +301,7 @@ final class Catalogue
         ]);
     }
 
-    private static function mailboxGroup(CarrierShape $shape, string $path, bool $international): Group
+    private static function buildMailboxGroup(CarrierShape $shape, string $path, bool $international): Group
     {
         $active = Field::select($path . 'active', 'Automate mailbox', Yesno::class)
             ->withTooltip('Select automatically mailbox packages based on weight or volume');
@@ -313,7 +313,7 @@ final class Catalogue
         ];
 
         foreach ($shape->mailboxOptions() as $option) {
-            array_push($fields, ...self::toggleWithFee($path, $active, $option, self::labelFor($option)));
+            array_push($fields, ...self::buildToggleWithFee($path, $active, $option, self::getOptionLabel($option)));
         }
 
         // An account flag, not a capability: see InternationalMailbox.
@@ -326,7 +326,7 @@ final class Catalogue
         return new Group('mailbox', 'Mailbox settings', $fields);
     }
 
-    private static function packageSmallGroup(string $path): Group
+    private static function buildPackageSmallGroup(string $path): Group
     {
         $active = Field::select($path . 'active', 'Automate Small Package', Yesno::class)
             ->withTooltip('Automatically select package type \'Small Package\' for an order that does not go as mailbox, up to the carrier\'s maximum weight. The weight below can make that maximum lower, not higher.');
@@ -339,7 +339,7 @@ final class Catalogue
         ]);
     }
 
-    private static function timedDeliveryGroup(string $path, string $deliveryType, string $label): Group
+    private static function buildTimedDeliveryGroup(string $path, string $deliveryType, string $label): Group
     {
         $active = Field::select($path . 'active', "$label active", Yesno::class)
             ->withTooltip("If age check is active then the $deliveryType delivery is not possible");
@@ -352,9 +352,9 @@ final class Catalogue
         ]);
     }
 
-    private static function pickupGroup(string $carrierPath, bool $exportable): Group
+    private static function buildPickupGroup(string $carrierPath, bool $exportable): Group
     {
-        $active = self::activation(
+        $active = self::disableUnlessExportable(
             Field::select($carrierPath . Config::CARRIER_PICKUP_ACTIVE, 'Pickup active', Yesno::class),
             $exportable
         );
@@ -368,7 +368,7 @@ final class Catalogue
     }
 
     /** @param string[]|null $facts */
-    private static function deliveryTitlesGroup(?array $facts): Group
+    private static function buildDeliveryTitlesGroup(?array $facts): Group
     {
         $path   = Config::XML_PATH_GENERAL . 'delivery_titles/';
         $fields = [];
@@ -385,7 +385,7 @@ final class Catalogue
         return new Group('delivery_titles', 'Titles', $fields);
     }
 
-    private static function apiGroup(): Group
+    private static function buildApiGroup(): Group
     {
         $path = Config::XML_PATH_GENERAL . 'api/';
 
@@ -397,7 +397,7 @@ final class Catalogue
         ], 'Go to the general settings in the back office of MyParcel to generate the API Key.');
     }
 
-    private static function matrixGroup(): Group
+    private static function buildMatrixGroup(): Group
     {
         $path = Config::XML_PATH_GENERAL . 'matrix/';
 
@@ -411,7 +411,7 @@ final class Catalogue
         ]);
     }
 
-    private static function dateSettingsGroup(): Group
+    private static function buildDateSettingsGroup(): Group
     {
         $path = Config::XML_PATH_GENERAL . 'date_settings/';
 
@@ -423,7 +423,7 @@ final class Catalogue
         ]);
     }
 
-    private static function printGroup(): Group
+    private static function buildPrintGroup(): Group
     {
         $path = Config::XML_PATH_GENERAL . 'print/';
 
@@ -450,7 +450,7 @@ final class Catalogue
         ]);
     }
 
-    private static function emptyPackageWeightGroup(): Group
+    private static function buildEmptyPackageWeightGroup(): Group
     {
         $path = Config::XML_PATH_GENERAL . 'empty_package_weight/';
 
@@ -467,7 +467,7 @@ final class Catalogue
         ], 'Fill in weight in grams, regardless of \'weight type\' settings. This weight is added to the order weight. Exception: digital stamp will use the range class exactly when specified.');
     }
 
-    private static function shippingMethodsGroup(): Group
+    private static function buildShippingMethodsGroup(): Group
     {
         $path = Config::XML_PATH_GENERAL . 'shipping_methods/';
 
@@ -488,7 +488,7 @@ final class Catalogue
         ]);
     }
 
-    private static function apiAccessGroup(): Group
+    private static function buildApiAccessGroup(): Group
     {
         return new Group('api_access', 'API Access', [
             Field::button(TokenService::CONFIG_PATH, 'API access token', ApiAccessTokenButton::class),

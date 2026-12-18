@@ -29,7 +29,7 @@ final class Generator
         foreach ($capabilities->carriers() as $carrier) {
             $shape = CarrierShape::fromCapabilities($capabilities, $carrier);
             array_push($facts, ...$shape->facts());
-            $sections[] = Catalogue::carrierSection(
+            $sections[] = Catalogue::buildCarrierSection(
                 $carrier,
                 $shape,
                 Carrier::isExportable($carrier),
@@ -39,7 +39,7 @@ final class Generator
 
         $permissive = $capabilities->isPermissive();
 
-        array_unshift($sections, Catalogue::generalSection($permissive ? null : array_unique($facts)));
+        array_unshift($sections, Catalogue::buildGeneralSection($permissive ? null : array_unique($facts)));
 
         return new Blueprint($sections, $permissive);
     }
