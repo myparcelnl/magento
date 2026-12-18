@@ -9,11 +9,11 @@ use MyParcelNL\Sdk\Model\Carrier\CarrierPostNL;
 /**
  * The weight a digital stamp export sends, built from items of 2 x 120 g.
  *
- * @param array              $options        what the export posts
+ * @param int|null           $savedWeight    the digital stamp weight saved on the order; null is none
  * @param array<string, int> $defaultWeights the configured default digital stamp weight per carrier name
  * @param string             $carrier        the carrier of the shipment
  */
-function builtDigitalStampWeight(array $options, array $defaultWeights = [], string $carrier = CarrierPostNL::NAME): int
+function builtDigitalStampWeight(?int $savedWeight, array $defaultWeights = [], string $carrier = CarrierPostNL::NAME): int
 {
     $config = createExportConfig('test-api-key', null, ['print/weight_indication' => 'gram']);
     $config->shouldReceive('getConfigValue')->andReturnUsing(
@@ -31,8 +31,14 @@ function builtDigitalStampWeight(array $options, array $defaultWeights = [], str
         }
     );
 
+    $deliveryOptions = ['carrier' => $carrier, 'deliveryType' => 'standard', 'packageType' => 'digital_stamp'];
+
+    if (null !== $savedWeight) {
+        $deliveryOptions['digitalStampWeight'] = $savedWeight;
+    }
+
     [$builder, $track] = createConvertibleShipmentBuilder(
-        ['carrier' => $carrier, 'deliveryType' => 'standard', 'packageType' => 'digital_stamp'],
+        $deliveryOptions,
         'test-api-key',
         1,
         null,
@@ -40,27 +46,23 @@ function builtDigitalStampWeight(array $options, array $defaultWeights = [], str
         $config
     );
 
-    $shipment = $builder->build(
-        $track,
-        ['carrier' => $carrier, 'package_type' => 'digital_stamp', 'insurance' => 0] + $options,
-        1
-    );
+    $shipment = $builder->build($track, 1);
 
     return $shipment->getShipment()->getPhysicalProperties()->getWeight();
 }
 
-it('weighs a digital stamp at the weight posted with the export', function () {
-    expect(builtDigitalStampWeight(['digital_stamp_weight' => '500'], [CarrierPostNL::NAME => 300]))->toBe(500);
+it('weighs a digital stamp at the weight saved on the order', function () {
+    expect(builtDigitalStampWeight(500, [CarrierPostNL::NAME => 300]))->toBe(500);
 });
 
-it('weighs a digital stamp at the configured default when the export posts no weight', function () {
-    expect(builtDigitalStampWeight([], [CarrierPostNL::NAME => 300]))->toBe(300);
+it('weighs a digital stamp at the configured default when the order has no saved weight', function () {
+    expect(builtDigitalStampWeight(null, [CarrierPostNL::NAME => 300]))->toBe(300);
 });
 
 it('weighs a digital stamp at the configured default of the shipment\'s carrier', function () {
-    expect(builtDigitalStampWeight([], [CarrierPostNL::NAME => 300, CarrierDPD::NAME => 50], CarrierDPD::NAME))->toBe(50);
+    expect(builtDigitalStampWeight(null, [CarrierPostNL::NAME => 300, CarrierDPD::NAME => 50], CarrierDPD::NAME))->toBe(50);
 });
 
-it('weighs a digital stamp by its items when neither a posted nor a default weight is set', function () {
-    expect(builtDigitalStampWeight([]))->toBe(240);
+it('weighs a digital stamp by its items when neither a saved nor a default weight is set', function () {
+    expect(builtDigitalStampWeight(null))->toBe(240);
 });
