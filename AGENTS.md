@@ -56,7 +56,11 @@ An endpoint that must accept an API access token follows [`docs/design/adding-a-
 
 ### Admin settings
 
-`Service\Settings\Blueprint\Generator` generates the admin settings per scope from the contract definitions of the scope's API key. Field templates and the module-owned lists are in `Service\Settings\Blueprint\Catalogue`. The form's value objects (`Blueprint`, `Section`, `Group`, `Field`, `CarrierShape`) are in `src/Model/Settings/Blueprint/`. The form's paths at a scope are also the save allow-list in `Observer\ConfigChange`. To add a setting:
+`Service\Settings\Blueprint\Generator` generates the admin settings per scope from the contract definitions of the scope's API key. Field templates and the module-owned lists are in `Service\Settings\Blueprint\Catalogue`. The form's value objects (`Blueprint`, `Section`, `Group`, `Field`, `CarrierShape`) are in `src/Model/Settings/Blueprint/`. The form's paths at a scope are also the save allow-list in `Observer\ConfigChange`.
+
+`config:set` and `config:show` accept a path that the form offers at any scope, through the `PathValidator` plugin `Plugin\Magento\Config\GeneratedSettingsPathValidator`. A CLI save does not run `Observer\ConfigChange`, so its setting validators and the api key import do not run.
+
+To add a setting:
 
 1. Add a `Field` to its group in `Catalogue`, and its label and tooltip to `i18n/`. While `Tests/Unit/Service/Settings/Blueprint/GeneratorParityTest.php` exists, it pins the form against `Tests/Fixtures/dynamic-settings-legacy.json`, a copy of the deleted `etc/dynamic_settings.json`: name a moved or changed path there.
 2. Give it a value with `withDefault()` if it needs one before a merchant saves it. A switch that turns on a carrier, a delivery type, an option or a fee defaults to `'0'`. `etc/config.xml` holds no settings form defaults: `App\Config\Source\GeneratedDefaults` supplies them at default scope, below every saved row.

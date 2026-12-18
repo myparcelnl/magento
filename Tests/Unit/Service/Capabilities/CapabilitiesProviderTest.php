@@ -241,4 +241,102 @@ it('fails open when the cache or the lock backend throws', function (string $cal
     expect($fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'))->isPermissive())->toBeTrue()
         // Releases the lock it took, and only that one.
         ->and($fixture['store']->unlockedNames)->toBe($fixture['store']->lockedNames);
-})->with(['load', 'lock', 'save']);
+})->with(['load', 'lock']);
+
+it('fails open when the stored copy cannot be read', function () {
+    $fixture = makeCapabilitiesProvider([]);
+    $fixture['store']->lockHeld = true;
+    $fixture['store']->throwOn  = 'storeLoad';
+
+    expect($fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'))->isPermissive())->toBeTrue();
+});
+
+it('keeps the fetched answer when the cache refuses to save it', function () {
+    $logger = mockLoggerFacade();
+    $logger->shouldReceive('warning')->once()->with(Mockery::pattern('/refused the save\. Serving the last stored answer/'));
+    $logger->shouldReceive('notice')->byDefault();
+
+    $fixture = makeCapabilitiesProvider([capabilitiesOk()]);
+    $fixture['store']->throwOn = 'save';
+
+    $set = $fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'));
+
+    expect($set->isPermissive())->toBeFalse()
+        ->and($set->carriers())->toBe(['postnl'])
+        ->and($fixture['store']->unlockedNames)->toBe($fixture['store']->lockedNames);
+});
+
+it('stores a copy of every answer it fetches', function () {
+    mockLoggerFacade()->shouldReceive('notice')->byDefault();
+
+    $fixture = makeCapabilitiesProvider([capabilitiesOk()]);
+    $fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'));
+
+    expect($fixture['store']->stored)->toHaveCount(1)
+        ->and(array_values($fixture['store']->stored)[0])->toBe([capabilityResult()]);
+});
+
+it('still answers when the copy cannot be stored', function () {
+    $logger = mockLoggerFacade();
+    $logger->shouldReceive('warning')->once()->with(Mockery::pattern('/Could not store the capabilities answer/'));
+    $logger->shouldReceive('notice')->byDefault();
+
+    $fixture = makeCapabilitiesProvider([capabilitiesOk()]);
+    $fixture['store']->throwOn = 'storeSave';
+
+    $set = $fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'));
+
+    expect($set->carriers())->toBe(['postnl'])
+        ->and($fixture['store']->entries)->toHaveCount(1);
+});
+
+/**
+ * After a cache:clean or a Redis restart only the stored copy is left. Whatever stops the fetch, the
+ * request gets its last answer rather than everything.
+ */
+it('serves the stored answer when the cache is empty and it cannot fetch', function (Closure $cannotFetch) {
+    mockLoggerFacade()->shouldReceive('notice')->byDefault();
+    mockLoggerFacade()->shouldReceive('warning')->byDefault();
+
+    $request = CapabilitiesRequest::forCountry('NL');
+    $first   = makeCapabilitiesProvider([capabilitiesOk()]);
+    $first['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
+
+    $again = makeCapabilitiesProvider([new GuzzleResponse(500, [], '')]);
+    $again['store']->stored = $first['store']->stored;
+    $cannotFetch($again['store'], $request);
+
+    $set = $again['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
+
+    expect($set->isPermissive())->toBeFalse()
+        ->and($set->carriers())->toBe(['postnl']);
+})->with([
+    'the fetch fails'          => [static function (): void {}],
+    'another request fetches'  => [static function (object $store): void {
+        $store->lockHeld = true;
+    }],
+    'a failure is remembered'  => [static function (object $store, CapabilitiesRequest $request): void {
+        // A failed fetch of the same request leaves only its failure marker in the cache.
+        $failed = makeCapabilitiesProvider([new GuzzleResponse(429, [], '')]);
+        $failed['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
+        $store->entries = $failed['store']->entries;
+    }],
+    'the cache backend is down' => [static function (object $store): void {
+        $store->throwOn = 'load';
+    }],
+]);
+
+it('says in the log which answer a failed fetch served', function () {
+    mockLoggerFacade()->shouldReceive('notice')->byDefault();
+
+    $request = CapabilitiesRequest::forCountry('NL');
+    $first   = makeCapabilitiesProvider([capabilitiesOk()]);
+    $first['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
+
+    $again = makeCapabilitiesProvider([new GuzzleResponse(500, [], '')]);
+    $again['store']->stored = $first['store']->stored;
+
+    mockLoggerFacade()->shouldReceive('warning')->once()->with(Mockery::pattern('/Serving the last stored answer\.$/'));
+
+    $again['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
+});
