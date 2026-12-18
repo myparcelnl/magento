@@ -59,6 +59,10 @@ class Config extends AbstractHelper
     private const CARRIER_PATH_PREFIX = 'myparcelnl_magento_';
     private const CARRIER_PATH_SUFFIX = '_settings';
 
+    /** The switches that turn a carrier on in the checkout; append to getCarrierPath(). */
+    public const CARRIER_DELIVERY_ACTIVE = 'delivery/active';
+    public const CARRIER_PICKUP_ACTIVE   = 'pickup/active';
+
     private ModuleListInterface   $moduleList;
     private StoreManagerInterface $storeManager;
     private ?int                  $storeId;

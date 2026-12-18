@@ -49,13 +49,10 @@ final class Group
     public function toArray(): array
     {
         return [
-            'id'            => $this->groupId,
-            'label'         => $this->label,
-            'comment'       => $this->comment,
-            'showInDefault' => true,
-            'showInWebsite' => true,
-            'showInStore'   => true,
-            'fields'        => array_map(static function (Field $field): array {
+            'id'      => $this->groupId,
+            'label'   => $this->label,
+            'comment' => $this->comment,
+            'fields'  => array_map(static function (Field $field): array {
                 return $field->toArray();
             }, $this->fields),
         ];

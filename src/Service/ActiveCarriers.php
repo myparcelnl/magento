@@ -40,7 +40,7 @@ class ActiveCarriers
     {
         $path = Config::getCarrierPath($carrier);
 
-        return $this->config->getBoolConfig($path, 'delivery/active', $storeId)
-            || $this->config->getBoolConfig($path, 'pickup/active', $storeId);
+        return $this->config->getBoolConfig($path, Config::CARRIER_DELIVERY_ACTIVE, $storeId)
+            || $this->config->getBoolConfig($path, Config::CARRIER_PICKUP_ACTIVE, $storeId);
     }
 }

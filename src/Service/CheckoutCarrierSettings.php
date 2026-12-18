@@ -104,8 +104,8 @@ class CheckoutCarrierSettings
                     : 0;
             }
 
-            $allowPickup           = $this->config->getBoolConfig($carrierPath, 'pickup/active');
-            $allowStandardDelivery = $this->config->getBoolConfig($carrierPath, 'delivery/active');
+            $allowPickup           = $this->config->getBoolConfig($carrierPath, Config::CARRIER_PICKUP_ACTIVE);
+            $allowStandardDelivery = $this->config->getBoolConfig($carrierPath, Config::CARRIER_DELIVERY_ACTIVE);
             $allowMorningDelivery  = ! $isAgeCheckActive && $canHaveDeliveryType[DeliveryType::MORNING_NAME] && $this->config->getBoolConfig($carrierPath, 'morning/active');
             $allowEveningDelivery  = ! $isAgeCheckActive && $canHaveDeliveryType[DeliveryType::EVENING_NAME] && $this->config->getBoolConfig($carrierPath, 'evening/active');
             $allowExpressDelivery  = $canHaveExpress && $this->config->getBoolConfig($carrierPath, 'express/active');

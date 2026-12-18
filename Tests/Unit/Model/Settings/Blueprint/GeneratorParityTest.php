@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Magento\Config\Model\Config\Source\Yesno;
+use MyParcelNL\Magento\Model\Settings\Blueprint\Blueprint;
 use MyParcelNL\Magento\Model\Settings\Blueprint\Generator;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
@@ -96,7 +97,7 @@ function legacySections(): array
     return json_decode((string) file_get_contents(__DIR__ . '/../../../../Fixtures/dynamic-settings-legacy.json'), true)['sections'];
 }
 
-function legacyShapedSections(): array
+function legacyShapedBlueprint(): Blueprint
 {
     $items = [];
 
@@ -109,7 +110,12 @@ function legacyShapedSections(): array
         ]);
     }
 
-    return Generator::for(CapabilitySet::fromContractDefinitionItems($items), ['postnl'])->toArray()['sections'];
+    return Generator::for(CapabilitySet::fromContractDefinitionItems($items), ['postnl']);
+}
+
+function legacyShapedSections(): array
+{
+    return legacyShapedBlueprint()->toArray()['sections'];
 }
 
 /** The attributes that decide what a field stores and when it shows. Depends order carries no meaning. */
@@ -124,7 +130,6 @@ function storageShape(array $field): array
         'frontend_model' => ltrim($field['frontend_model'] ?? '', '\\'),
         'note_model'     => $field['note_model'] ?? '',
         'depends'        => $depends,
-        'scopes'         => [$field['showInDefault'], $field['showInWebsite'], $field['showInStore']],
     ];
 }
 
@@ -144,7 +149,10 @@ it('offers every path the legacy form had, and adds only the listed ones and dro
 });
 
 it('stores and shows every legacy path the same way', function () {
-    $generated = fieldsByPath(legacyShapedSections());
+    $blueprint = legacyShapedBlueprint();
+    $generated = fieldsByPath($blueprint->toArray()['sections']);
+    $atWebsite = $blueprint->shownAt('websites')->paths();
+    $atStore   = $blueprint->shownAt('stores')->paths();
 
     foreach (fieldsByPath(legacySections()) as $path => $field) {
         if (in_array($path, LEGACY_ALLOWED_MISSING, true)) {
@@ -153,7 +161,9 @@ it('stores and shows every legacy path the same way', function () {
 
         $field['source_model'] = LEGACY_ALLOWED_SOURCE_MODELS[$path] ?? $field['source_model'] ?? null;
 
-        expect(storageShape($generated[$path]))->toBe(storageShape($field), $path);
+        expect(storageShape($generated[$path]))->toBe(storageShape($field), $path)
+            ->and([in_array($path, $atWebsite, true), in_array($path, $atStore, true)])
+            ->toBe([$field['showInWebsite'], $field['showInStore']], $path);
 
         if (! in_array($path, LEGACY_ALLOWED_VALIDATE, true)) {
             expect($generated[$path]['validate'] ?? null)->toBe($field['validate'] ?? null, $path);
