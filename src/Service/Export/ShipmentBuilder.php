@@ -13,6 +13,7 @@ use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
 use MyParcelNL\Magento\Model\Shipment\BuiltShipment;
 use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\Weight;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\RefShipmentPickup;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\ShipmentPostShipmentsRequestV11DataShipmentsInnerGeneralSettings as GeneralSettings;
@@ -36,6 +37,7 @@ class ShipmentBuilder
     private ShipmentApiProvider       $apiProvider;
     private ShipmentValidator         $validator;
     private CustomsDeclarationBuilder $customsBuilder;
+    private StoredAccount             $storedAccount;
     private RecipientFields           $recipientFields;
     private CountryService            $countryService;
 
@@ -50,6 +52,7 @@ class ShipmentBuilder
         $this->validator      = $objectManager->get(ShipmentValidator::class);
         $this->customsBuilder = $objectManager->get(CustomsDeclarationBuilder::class);
         $this->recipientFields = $objectManager->get(RecipientFields::class);
+        $this->storedAccount  = $objectManager->get(StoredAccount::class);
         $this->countryService = $objectManager->get(CountryService::class);
         $this->defaultOptions = new DefaultOptions($order);
     }
@@ -100,9 +103,9 @@ class ShipmentBuilder
         $shipment = (new Shipment())
             ->setCarrier($shipmentOptions->carrierId())
             ->setReferenceIdentifier(self::referenceIdentifierFor((string) ($shipmentId ?? $incrementId), $colloNumber))
-            ->setRecipient($this->recipient($address, $shipmentOptions->carrierName()))
+            ->setRecipient($this->recipient($address, $this->storedAccount->homeCountryForApiKey($apiKey)))
             ->setPhysicalProperties(['weight' => $weight])
-            ->setOptions($shipmentOptions->shipmentOptions($address))
+            ->setOptions($shipmentOptions->shipmentOptions())
             ->setGeneralSettings((new GeneralSettings())->setSaveRecipientAddress(0));
 
         if ($deliveryOptions->isPickup()) {
@@ -132,11 +135,11 @@ class ShipmentBuilder
         return "$shipmentKey-$colloNumber";
     }
 
-    private function recipient($address, ?string $carrier): array
+    private function recipient($address, string $localCountry): array
     {
         $street = SplitStreet::splitStreet(
             implode(' ', $address->getStreet() ?? []),
-            Carrier::localCountryCodeFor($carrier),
+            $localCountry,
             (string) $address->getCountryId()
         );
 

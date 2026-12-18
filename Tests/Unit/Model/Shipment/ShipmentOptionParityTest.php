@@ -26,7 +26,7 @@ function sdkOptionsFor(array $posted, ?array $storedDeliveryOptions = null, ?Cap
     $defaultOptions->shouldReceive('getSourceOf')->andReturnNull();
 
     return createOrderShipmentOptions($posted, $storedDeliveryOptions, $defaultOptions, [], 'NL', $capabilities)
-        ->shipmentOptions(createAddress(['getCountryId' => 'NL']));
+        ->shipmentOptions();
 }
 
 /** PostNL capabilities that also offer $v2Option, an option the module has no rule for. */

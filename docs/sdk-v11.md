@@ -3,9 +3,9 @@
 How this module uses SDK v11 and why. Keep it current: change it in the same PR as the code it
 describes.
 
-**PPS** is the export mode `Config::EXPORT_MODE_PPS`: setting *Mode* = "Export entire order"
-(`myparcelnl_magento_general/print/export_mode`). The module then sends each order to the Order v1
-API through the SDK's `Fulfilment` classes, and the back office makes the shipments. The code also
+**PPS** is the export of whole orders. An account with the `LEGACY_ORDER_MANAGEMENT` feature sends
+each order to the Order v1 API through the SDK's `Fulfilment` classes, and the back office makes the
+shipments; every other account creates shipments. The code also
 calls this mode "fulfilment" and "Order v1".
 
 **Proposition** is the MyParcel brand an account belongs to, such as MyParcel or SendMyParcel. The
@@ -23,9 +23,8 @@ maps these names to ids and to v2 names; INT-1563 replaces the module maps with 
 **Carriers are the exception.** The module keeps no carrier list. A module name derives from the
 carrier's v2 name, `Carrier::toV2Name()` and `Carrier::idFor()` read the way back from
 `ApiMapperService::forCarrier()`, and the label comes from the SDK's `CarrierFactory`. A carrier the
-SDK knows is exportable, and an account's real set comes from capabilities. What stays the module's
-own is `LOCAL_COUNTRY_MAP`, the one carrier whose local country is not NL, until the local country
-comes from the account.
+SDK knows is exportable, and an account's real set comes from capabilities. The local country that
+picks the street split rule is the account's home country, from `Model\Settings\Proposition`.
 
 These features went with the deleted stack and are module code now:
 
@@ -201,6 +200,8 @@ The module stores what the merchant types, up to 18 characters, and sends digits
   #731. INT-1464 can bring it back.
 - The New Shipment form's digital stamp weights 100 and 350 gram. The form now offers the weights of
   the setting: 20, 50, 200 and 2000 gram.
+- The "Export mode" setting. An account with order v1 exports orders (PPS), every other account
+  exports shipments. A grid selection that mixes the two is refused.
 - PostNL Monday delivery and the GLS Saturday fields. Saturday delivery is the `saturday_delivery`
   option.
 - A carrier outside the account's contract leaves the checkout, also when its switch is on.

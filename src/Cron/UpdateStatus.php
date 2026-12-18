@@ -14,7 +14,6 @@ namespace MyParcelNL\Magento\Cron;
 use Exception;
 use Magento\Framework\Exception\LocalizedException;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollectionFactory;
-use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\TrackTrace\PpsBarcodeUpdate;
 use MyParcelNL\Magento\Service\TrackTrace\StatusOrderSelection;
 
@@ -25,19 +24,16 @@ use MyParcelNL\Magento\Service\TrackTrace\StatusOrderSelection;
  */
 class UpdateStatus
 {
-    private Config                        $config;
     private StatusOrderSelection          $orderSelection;
     private PpsBarcodeUpdate              $ppsBarcodeUpdate;
     private MagentoOrderCollectionFactory $orderCollectionFactory;
 
     public function __construct(
-        Config                        $config,
         StatusOrderSelection          $orderSelection,
         PpsBarcodeUpdate              $ppsBarcodeUpdate,
         MagentoOrderCollectionFactory $orderCollectionFactory
     )
     {
-        $this->config                 = $config;
         $this->orderSelection         = $orderSelection;
         $this->ppsBarcodeUpdate       = $ppsBarcodeUpdate;
         $this->orderCollectionFactory = $orderCollectionFactory;
@@ -54,12 +50,10 @@ class UpdateStatus
         // One collection per run: loadRecentOrders() replaces the orders the PPS pass loaded.
         $collection = $this->orderCollectionFactory->create();
 
-        // PPS only acquires barcodes, and drops an order the moment one arrives. The poll below
-        // carries a shipment on from there; it selects on the track's own status, so it suits
-        // either export mode.
-        if (Config::EXPORT_MODE_PPS === $this->config->getExportMode()) {
-            $this->ppsBarcodeUpdate->update($collection);
-        }
+        // Not gated on the account's current mode: the PPS pass selects only orders a PPS export
+        // marked, so an account that moved off order v1 still gets its in-flight orders. PPS only
+        // acquires barcodes, and the poll below carries a shipment on from there, for either mode.
+        $this->ppsBarcodeUpdate->update($collection);
 
         // Carry every exported shipment on to its next status, whatever export mode made it. Do not
         // call setNewMyParcelTracks(): this cron creates no shipments.
