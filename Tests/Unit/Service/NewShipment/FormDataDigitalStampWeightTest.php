@@ -27,17 +27,17 @@ function createFormDataWeighing(int $orderWeightGrams): FormData
     );
 }
 
-/** Get the weight options of PostNL digital stamp on the form. */
-function getFormStampWeights(FormData $formData): array
+/** Get the weight options of the carrier's digital stamp on the form. */
+function getFormStampWeights(FormData $formData, string $carrier = 'postnl'): array
 {
-    return getFormPackageType($formData, 'postnl', PackageType::DIGITAL_STAMP_NAME)['weights'];
+    return getFormPackageType($formData, $carrier, PackageType::DIGITAL_STAMP_NAME)['weights'];
 }
 
 /** @return int[] values of the selected buckets */
-function getSelectedWeights(FormData $formData): array
+function getSelectedWeights(FormData $formData, string $carrier = 'postnl'): array
 {
     return array_column(
-        array_filter(getFormStampWeights($formData), static fn (array $option): bool => $option['selected']),
+        array_filter(getFormStampWeights($formData, $carrier), static fn (array $option): bool => $option['selected']),
         'value'
     );
 }
@@ -55,6 +55,20 @@ it('uses the configured default weight for a weightless order', function () {
 
     expect($formData->getDigitalStampWeight('postnl'))->toBe(50)
         ->and(getSelectedWeights($formData))->toBe([50]);
+});
+
+it('uses the configured default weight of the asked carrier', function () {
+    $formData = createFormDataWith(
+        CapabilitySet::permissive(),
+        [],
+        0,
+        ['dpd' => 50, 'postnl' => 20],
+        0,
+        ['DPD', 'POSTNL']
+    );
+
+    expect([$formData->getDigitalStampWeight('dpd'), $formData->getDigitalStampWeight('postnl')])->toBe([50, 20])
+        ->and(getSelectedWeights($formData, 'dpd'))->toBe([50]);
 });
 
 it('uses the order weight, not the configured default weight, for an order with a weight', function () {

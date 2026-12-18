@@ -2,25 +2,14 @@
 
 declare(strict_types=1);
 
-use Magento\Framework\App\Config\ScopeConfigInterface;
-use Magento\Framework\App\ObjectManager;
-use Magento\Framework\ObjectManagerInterface;
 use MyParcelNL\Magento\Model\Settings\AccountSettings;
 use MyParcelNL\Magento\Model\Settings\AccountSettingsFactory;
 use MyParcelNL\Magento\Service\AccountSettings\MailboxInternational;
-use MyParcelNL\Magento\Service\Hash\Fingerprint;
-use Psr\Log\LoggerInterface;
 
-/**
 /** AccountSettings reads the stored row through the static ObjectManager, so the row is seeded there. */
 function mailboxInternationalFor(array $rowsByPath): MailboxInternational
 {
-    $objectManager = Mockery::mock(ObjectManagerInterface::class);
-    $objectManager->shouldReceive('get')->with(ScopeConfigInterface::class)->andReturn(mockScopeConfig($rowsByPath));
-    $objectManager->shouldReceive('get')->with(Fingerprint::class)->andReturn(new Fingerprint());
-    $objectManager->shouldReceive('get')->with(LoggerInterface::class)
-                  ->andReturn(Mockery::mock(LoggerInterface::class)->shouldIgnoreMissing());
-    ObjectManager::setInstance($objectManager);
+    stubAccountSettingsReader($rowsByPath);
 
     $accountSettingsFactory = Mockery::mock(AccountSettingsFactory::class);
     $accountSettingsFactory->shouldReceive('create')

@@ -15,7 +15,8 @@ use MyParcelNL\Magento\Service\Weight;
  *
  * @param CapabilitySet|array<string,CapabilitySet> $capabilities
  * @param int                                       $orderWeightGrams what the weight service converts the order weight to
- * @param int                                       $defaultStampWeight the configured digital stamp default weight
+ * @param int|array<string,int>                     $defaultStampWeight the configured digital stamp default weight, one
+ *                                                                      for every carrier or one per carrier name
  * @param int                                       $defaultInsurance   the configured default insurance amount
  * @param string[]                                  $contracted v2 carrier names in the order store's
  *                                                              stored contract; none reads permissive
@@ -24,7 +25,7 @@ function createFormDataWith(
     $capabilities,
     array $orderOverrides = [],
     int $orderWeightGrams = 0,
-    int $defaultStampWeight = 0,
+    $defaultStampWeight = 0,
     int $defaultInsurance = 0,
     array $contracted = []
 ): FormData {
@@ -35,7 +36,11 @@ function createFormDataWith(
 
     $defaults = Mockery::mock(DefaultOptions::class);
     $defaults->shouldReceive('getDefaultInsurance')->andReturn($defaultInsurance)->byDefault();
-    $defaults->shouldReceive('getDigitalStampDefaultWeight')->andReturn($defaultStampWeight)->byDefault();
+    $defaults->shouldReceive('getDigitalStampDefaultWeight')->andReturnUsing(
+        static fn (string $carrierName): int => is_array($defaultStampWeight)
+            ? $defaultStampWeight[$carrierName] ?? 0
+            : $defaultStampWeight
+    )->byDefault();
 
     $weight = Mockery::mock(Weight::class);
     $weight->shouldReceive('convertToGramsOrZero')->with((float) $order->getWeight())->andReturn($orderWeightGrams);

@@ -74,6 +74,17 @@ function importerFor(
     );
 }
 
+/** Create a config writer that puts each saved value in $saved, keyed by path. */
+function createCapturingConfigWriter(array &$saved): WriterInterface
+{
+    $writer = Mockery::mock(WriterInterface::class);
+    $writer->shouldReceive('save')->andReturnUsing(static function (string $path, string $value) use (&$saved): void {
+        $saved[$path] = $value;
+    });
+
+    return $writer;
+}
+
 /**
  * Imports 'live-key' for account 7 with shop 42, and returns the row the import saved, decoded.
  *
@@ -81,13 +92,9 @@ function importerFor(
  */
 function importedRow(array $rowsByPath, ?Client $client = null, ?LoggerInterface $logger = null): array
 {
-    $saved  = [];
-    $writer = Mockery::mock(WriterInterface::class);
-    $writer->shouldReceive('save')->andReturnUsing(static function (string $path, string $value) use (&$saved): void {
-        $saved[$path] = $value;
-    });
+    $saved = [];
 
-    importerFor($rowsByPath, $client, $logger, $writer)->importFor('live-key');
+    importerFor($rowsByPath, $client, $logger, createCapturingConfigWriter($saved))->importFor('live-key');
 
     return json_decode($saved[settingsPathFor('live-key')], true);
 }
