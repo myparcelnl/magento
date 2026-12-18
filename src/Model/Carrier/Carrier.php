@@ -179,7 +179,8 @@ class Carrier extends AbstractCarrier implements CarrierInterface
     private function getMethodAmount(Quote $quote): float
     {
         $deliveryOptions = $this->getDeliveryOptionsFromQuote($quote);
-        $configPath      = Config::CARRIERS_XML_PATH_MAP[$deliveryOptions->getCarrier() ?? ''] ?? '';
+        $carrier         = $deliveryOptions->getCarrier();
+        $configPath      = null === $carrier ? '' : (Config::CARRIERS_XML_PATH_MAP[$carrier] ?? '');
         $shipmentOptions = $deliveryOptions->getShipmentOptions() ?? new ShipmentOptionsV3Adapter([]);
         $deliveryType    = $deliveryOptions->getDeliveryType();
         $shipmentFees    = [
@@ -221,8 +222,10 @@ class Carrier extends AbstractCarrier implements CarrierInterface
             $carrierHuman = $carrierName;
         }
 
-        $deliveryTypeTitle = PricedDeliveryType::TITLES[$deliveryOptions->getDeliveryType() ?? ''] ?? $deliveryOptions->getDeliveryType();
-        $packageTypeTitle  = self::PACKAGE_TYPE_TITLES[$deliveryOptions->getPackageType() ?? ''] ?? $deliveryOptions->getPackageType();
+        $deliveryType      = $deliveryOptions->getDeliveryType();
+        $packageType       = $deliveryOptions->getPackageType();
+        $deliveryTypeTitle = null === $deliveryType ? '' : (PricedDeliveryType::TITLES[$deliveryType] ?? $deliveryType);
+        $packageTypeTitle  = null === $packageType ? '' : (self::PACKAGE_TYPE_TITLES[$packageType] ?? $packageType);
 
         ob_start();
         echo $carrierHuman, ' ', __($deliveryTypeTitle), ', ', __($packageTypeTitle);

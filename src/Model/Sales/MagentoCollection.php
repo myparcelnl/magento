@@ -607,10 +607,13 @@ abstract class MagentoCollection implements MagentoCollectionInterface
         foreach ($shipments as $shipment) {
             $trackCollection = $shipment->getAllTracks();
             $apiKey          = $this->config->getGeneralConfig('api/key', (int) $shipment->getOrder()->getStoreId());
+            if (! $apiKey) {
+                continue;
+            }
             foreach ($trackCollection as $magentoTrack) {
                 $consignmentId = (int) $magentoTrack->getData('myparcel_consignment_id');
                 if ($consignmentId) {
-                    $consignmentIds[$apiKey ?? ''][] = $consignmentId;
+                    $consignmentIds[$apiKey][] = $consignmentId;
                 }
             }
         }
