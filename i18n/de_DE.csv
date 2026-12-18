@@ -520,4 +520,5 @@ Drop off at a postal point,Selbst an einer Annahmestelle abgeben
 "This carrier needs a module update before orders can ship with it.","Dieser Versanddienstleister benötigt ein Modul-Update, bevor Sendungen damit verschickt werden können."
 "MyParcel could not read the carriers of this account, so no carrier is shown. Check the API key.","MyParcel konnte die Versanddienstleister dieses Kontos nicht lesen. Daher wird kein Versanddienstleister angezeigt. Prüfen Sie den API-Schlüssel."
 "%1 needs a module update before orders can ship with it","%1 benötigt ein Modul-Update, bevor Sendungen damit verschickt werden können"
-"Reloading the page...","Die Seite wird neu geladen..."
+MyParcel Backoffice settings imported. Reload the page to see them. Save your other changes first: a reload does not keep them.,"MyParcel-Backoffice-Einstellungen importiert. Laden Sie die Seite neu, um sie zu sehen. Speichern Sie zuerst Ihre anderen Änderungen: Beim Neuladen gehen sie verloren."
+Reload the page,Seite neu laden
