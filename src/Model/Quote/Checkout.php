@@ -28,7 +28,8 @@ use MyParcelNL\Sdk\Services\CountryCodes;
  * The delivery options the checkout widget is offered for the current quote.
  *
  * The one place a package type is ruled out because an option the order forces cannot ride on it
- * (checkPackageType()); the API stays the validator. A permissive capability set restricts nothing.
+ * (checkPackageType()); the API stays the validator. A permissive capability set rules out no package
+ * type there, but it gives the checkout no carrier (ActiveCarriers).
  */
 class Checkout
 {
