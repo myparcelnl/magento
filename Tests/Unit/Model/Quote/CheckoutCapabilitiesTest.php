@@ -527,7 +527,6 @@ function widgetConfigWithActiveCarriers(array $activeCarriers): array
     $config = $collaborators['config'];
     $config->shouldReceive('getBoolConfig')->andReturn(false);
     $config->shouldReceive('getGeneralConfig')->andReturn(null);
-    $config->shouldReceive('getDefaultCarrierName')->andReturn('postnl');
     $config->shouldReceive('getVersion')->andReturn('1.0.0');
 
     $address = Mockery::mock();

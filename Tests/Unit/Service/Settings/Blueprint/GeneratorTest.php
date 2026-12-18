@@ -74,7 +74,7 @@ it('leaves the switches of a carrier the SDK knows enabled, a form shape or not'
     'discovered' => ['UPS_EXPRESS_SAVER', 'upsexpresssaver'],
 ]);
 
-it('takes the carriers from capabilities, in their order, and none when they could not be read', function () {
+it('takes the carriers from capabilities, in their order', function () {
     expect(sectionIds([
         contractDefinitionItem(['carrier' => 'BPOST']),
         contractDefinitionItem(['carrier' => 'POSTNL']),

@@ -77,7 +77,7 @@ final class CarrierShape
         return in_array($deliveryType, $this->deliveryTypes, true);
     }
 
-    /** @return string[] the options with an Automate toggle, insurance included */
+    /** @return string[] the default options: an Automate toggle each, except insurance, which gets its amount fields */
     public function defaultOptions(): array
     {
         return $this->defaultOptions;

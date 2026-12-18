@@ -636,7 +636,6 @@ function packageTypeQuoteItems(array $items, int $firstId = 1): array
     return $quoteItems;
 }
 
-/**
 /** Create a resolver over this config and these product rows. */
 function createPackageTypeResolver(Config $config, array $rows): PackageTypeResolver
 {

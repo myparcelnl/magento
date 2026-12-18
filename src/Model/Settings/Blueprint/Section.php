@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MyParcelNL\Magento\Model\Settings\Blueprint;
 
 /**
- * A tab on the settings form. A group without fields is dropped, so no tab shows an empty heading.
+ * A tab on the settings form. A group without fields is dropped, so the tab shows no empty group heading.
  */
 final class Section
 {

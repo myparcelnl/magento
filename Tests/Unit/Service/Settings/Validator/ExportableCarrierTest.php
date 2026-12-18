@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use MyParcelNL\Magento\Service\Settings\Validator\ExportableCarrier;
 use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Magento\Service\Settings\Validator\ExportableCarrier;
 
 it('claims only the activation toggles of a carrier', function (string $path, bool $handles) {
     expect((new ExportableCarrier())->handles($path))->toBe($handles);

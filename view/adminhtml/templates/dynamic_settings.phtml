@@ -24,248 +24,248 @@ $isDefaultScope = ScopeConfigInterface::SCOPE_TYPE_DEFAULT === $currentScopeName
         </div>
     <?php endif; ?>
     <!-- Inside Magento's own config form, so these post with it; ConfigChange reads them. -->
-        <input type="hidden" name="scope" value="<?= $escaper->escapeHtmlAttr($currentScopeName) ?>"/>
-        <input type="hidden" name="scope_id" value="<?= $escaper->escapeHtmlAttr((string) $currentScopeId) ?>"/>
+    <input type="hidden" name="scope" value="<?= $escaper->escapeHtmlAttr($currentScopeName) ?>"/>
+    <input type="hidden" name="scope_id" value="<?= $escaper->escapeHtmlAttr((string) $currentScopeId) ?>"/>
 
-        <!-- Tabs Navigation -->
-        <div class="myparcel-tabs" data-role="tabs">
-            <ul class="myparcel-tabs-nav" role="tablist">
-                <?php foreach ($sections as $index => $section): ?>
-                    <li class="myparcel-tab-item <?= $index === 0 ? 'active' : '' ?>"
-                        role="presentation">
-                        <a href="#section-<?= $escaper->escapeHtmlAttr($section['id']) ?>"
-                           role="tab"
-                           aria-selected="<?= $index === 0 ? 'true' : 'false' ?>"
-                           data-tab="<?= $escaper->escapeHtmlAttr($section['id']) ?>">
-                            <?= $escaper->escapeHtml(__($section['label'], ...$section['labelArguments'])) ?>
-                        </a>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
+    <!-- Tabs Navigation -->
+    <div class="myparcel-tabs" data-role="tabs">
+        <ul class="myparcel-tabs-nav" role="tablist">
+            <?php foreach ($sections as $index => $section): ?>
+                <li class="myparcel-tab-item <?= $index === 0 ? 'active' : '' ?>"
+                    role="presentation">
+                    <a href="#section-<?= $escaper->escapeHtmlAttr($section['id']) ?>"
+                       role="tab"
+                       aria-selected="<?= $index === 0 ? 'true' : 'false' ?>"
+                       data-tab="<?= $escaper->escapeHtmlAttr($section['id']) ?>">
+                        <?= $escaper->escapeHtml(__($section['label'], ...$section['labelArguments'])) ?>
+                    </a>
+                </li>
+            <?php endforeach; ?>
+        </ul>
 
-            <!-- Tab Content Panels -->
-            <div class="myparcel-tabs-content">
-                <?php foreach ($sections as $sectionIndex => $section): ?>
-                    <div id="section-<?= $escaper->escapeHtmlAttr($section['id']) ?>"
-                         class="myparcel-tab-panel <?= $sectionIndex === 0 ? 'active' : '' ?>"
-                         role="tabpanel"
-                         aria-hidden="<?= $sectionIndex === 0 ? 'false' : 'true' ?>">
+        <!-- Tab Content Panels -->
+        <div class="myparcel-tabs-content">
+            <?php foreach ($sections as $sectionIndex => $section): ?>
+                <div id="section-<?= $escaper->escapeHtmlAttr($section['id']) ?>"
+                     class="myparcel-tab-panel <?= $sectionIndex === 0 ? 'active' : '' ?>"
+                     role="tabpanel"
+                     aria-hidden="<?= $sectionIndex === 0 ? 'false' : 'true' ?>">
 
-                        <?php foreach ($section['groups'] ?? [] as $group): ?>
-                            <?php
-                            // Check if group has a frontend_model (like SupportTab)
-                            if (isset($group['frontend_model']) && empty($group['fields'])):
-                                ?>
-                                <div class="myparcel-group">
-                                    <?= $block->renderFrontendModel($group['frontend_model']) ?>
-                                </div>
-                            <?php else: ?>
-                                <fieldset class="myparcel-group admin__fieldset config"
-                                          data-group="<?= $escaper->escapeHtmlAttr($group['id']) ?>">
-                                    <h2><?= $escaper->escapeHtml(__($group['label'] ?? '')) ?></h2>
+                    <?php foreach ($section['groups'] ?? [] as $group): ?>
+                        <?php
+                        // Check if group has a frontend_model (like SupportTab)
+                        if (isset($group['frontend_model']) && empty($group['fields'])):
+                            ?>
+                            <div class="myparcel-group">
+                                <?= $block->renderFrontendModel($group['frontend_model']) ?>
+                            </div>
+                        <?php else: ?>
+                            <fieldset class="myparcel-group admin__fieldset config"
+                                      data-group="<?= $escaper->escapeHtmlAttr($group['id']) ?>">
+                                <h2><?= $escaper->escapeHtml(__($group['label'] ?? '')) ?></h2>
 
-                                    <?php if (! empty($group['comment'])): ?>
-                                        <div class="note">
-                                            <?= $escaper->escapeHtml(__($group['comment'])) ?>
-                                        </div>
-                                    <?php endif; ?>
+                                <?php if (! empty($group['comment'])): ?>
+                                    <div class="note">
+                                        <?= $escaper->escapeHtml(__($group['comment'])) ?>
+                                    </div>
+                                <?php endif; ?>
 
-                                    <div class="admin__fieldset-wrapper-content">
-                                        <?php foreach ($group['fields'] ?? [] as $field): ?>
-                                            <?php
-                                            $fieldHtmlId     = $block->getFieldHtmlId($field);
-                                            $fieldName       = $block->getFieldName($field);
-                                            $fieldValue      = $block->getFieldValue($field);
-                                            $hasOwnValue     = $block->hasOwnValue($field);
-                                            $hasDependencies = ! empty($field['depends']);
-                                            $dependenciesMet = $block->areDependenciesMet($field);
-                                            $isLocked        = ! empty($field['disabled']);
-                                            // Not posted while disabled, so nothing is written for it.
-                                            $controlDisabled = $isLocked || (! $isDefaultScope && ! $hasOwnValue);
-                                            // Filled by the frontend_model branch below, so it must reset per field.
-                                            $frontendModelNote = '';
-                                            ?>
+                                <div class="admin__fieldset-wrapper-content">
+                                    <?php foreach ($group['fields'] ?? [] as $field): ?>
+                                        <?php
+                                        $fieldHtmlId     = $block->getFieldHtmlId($field);
+                                        $fieldName       = $block->getFieldName($field);
+                                        $fieldValue      = $block->getFieldValue($field);
+                                        $hasOwnValue     = $block->hasOwnValue($field);
+                                        $hasDependencies = ! empty($field['depends']);
+                                        $dependenciesMet = $block->areDependenciesMet($field);
+                                        $isLocked        = ! empty($field['disabled']);
+                                        // Not posted while disabled, so nothing is written for it.
+                                        $controlDisabled = $isLocked || (! $isDefaultScope && ! $hasOwnValue);
+                                        // Filled by the frontend_model branch below, so it must reset per field.
+                                        $frontendModelNote = '';
+                                        ?>
 
-                                            <div class="admin__field field field-<?= $escaper->escapeHtmlAttr($field['id']) ?> <?= $hasDependencies && ! $dependenciesMet ? 'hidden-by-dependency' : '' ?>"
-                                                 id="row_<?= $escaper->escapeHtmlAttr($fieldHtmlId) ?>"
-                                                 data-field-id="<?= $escaper->escapeHtmlAttr($fieldHtmlId) ?>"
-                                                    <?php if ($hasDependencies): ?>
-                                                        data-dependencies='<?= $block->getDependenciesJson($field) ?>'
-                                                    <?php endif; ?>>
+                                        <div class="admin__field field field-<?= $escaper->escapeHtmlAttr($field['id']) ?> <?= $hasDependencies && ! $dependenciesMet ? 'hidden-by-dependency' : '' ?>"
+                                             id="row_<?= $escaper->escapeHtmlAttr($fieldHtmlId) ?>"
+                                             data-field-id="<?= $escaper->escapeHtmlAttr($fieldHtmlId) ?>"
+                                                <?php if ($hasDependencies): ?>
+                                                    data-dependencies='<?= $block->getDependenciesJson($field) ?>'
+                                                <?php endif; ?>>
 
-                                                <?php if (! empty($field['label'])): ?>
-                                                    <label class="admin__field-label"
-                                                           for="<?= $escaper->escapeHtmlAttr($fieldHtmlId) ?>">
-                                                        <span><?= $escaper->escapeHtml(__($field['label'] ?? '')) ?></span>
+                                            <?php if (! empty($field['label'])): ?>
+                                                <label class="admin__field-label"
+                                                       for="<?= $escaper->escapeHtmlAttr($fieldHtmlId) ?>">
+                                                    <span><?= $escaper->escapeHtml(__($field['label'] ?? '')) ?></span>
+                                                </label>
+                                            <?php endif; ?>
+
+                                            <?php if (! $isDefaultScope && ! $isLocked && 'button' !== $field['type']): ?>
+                                                <!-- Use Default checkbox -->
+                                                <div class="use-default">
+                                                    <input type="checkbox"
+                                                           id="<?= $escaper->escapeHtmlAttr($fieldHtmlId) ?>_inherit"
+                                                           name="<?= $escaper->escapeHtmlAttr($fieldName) ?>[inherit]"
+                                                           value="1"
+                                                           class="use-default-checkbox"
+                                                           data-field="<?= $escaper->escapeHtmlAttr($fieldHtmlId) ?>"
+                                                            <?= ! $hasOwnValue ? 'checked="checked"' : '' ?>/>
+                                                    <label for="<?= $escaper->escapeHtmlAttr($fieldHtmlId) ?>_inherit"
+                                                           class="admin__field-label use-default-label">
+                                                        <?= $escaper->escapeHtml(__('Use Default')) ?>
                                                     </label>
-                                                <?php endif; ?>
+                                                </div>
+                                            <?php endif; ?>
+                                            <div class="admin__field-control value<?php if (! empty($field['tooltip'])) {
+                                                echo ' with-tooltip';
+                                            } ?>">
 
-                                                <?php if (! $isDefaultScope && ! $isLocked && 'button' !== $field['type']): ?>
-                                                    <!-- Use Default checkbox -->
-                                                    <div class="use-default">
-                                                        <input type="checkbox"
-                                                               id="<?= $escaper->escapeHtmlAttr($fieldHtmlId) ?>_inherit"
-                                                               name="<?= $escaper->escapeHtmlAttr($fieldName) ?>[inherit]"
-                                                               value="1"
-                                                               class="use-default-checkbox"
-                                                               data-field="<?= $escaper->escapeHtmlAttr($fieldHtmlId) ?>"
-                                                                <?= ! $hasOwnValue ? 'checked="checked"' : '' ?>/>
-                                                        <label for="<?= $escaper->escapeHtmlAttr($fieldHtmlId) ?>_inherit"
-                                                               class="admin__field-label use-default-label">
-                                                            <?= $escaper->escapeHtml(__('Use Default')) ?>
-                                                        </label>
-                                                    </div>
-                                                <?php endif; ?>
-                                                <div class="admin__field-control value<?php if (! empty($field['tooltip'])) {
-                                                    echo ' with-tooltip';
-                                                } ?>">
-
-                                                    <?php if (isset($field['frontend_model'])): ?>
-                                                        <!-- Custom frontend model -->
-                                                        <?= $block->renderFrontendModel($field['frontend_model'], $field) ?>
-                                                        <?php $frontendModelNote = $block->getFrontendModelNote($field['frontend_model'], $field); ?>
-                                                        <?php if ('delivery_costs_ui' === $field['id']): ?>
-                                                            <!-- hidden default field for scoping -->
-                                                            <input type="hidden"
-                                                                   id="<?= $escaper->escapeHtmlAttr($fieldHtmlId) ?>"
-                                                                   name="<?= $escaper->escapeHtmlAttr($fieldName) ?>[value]"
-                                                                   value="<?= $escaper->escapeHtmlAttr((string) $fieldValue) ?>"/>
-                                                        <?php endif; ?>
-                                                    <?php elseif ($field['type'] === 'select'): ?>
-                                                        <!-- Select field -->
-                                                        <select id="<?= $escaper->escapeHtmlAttr($fieldHtmlId) ?>"
-                                                                name="<?= $escaper->escapeHtmlAttr($fieldName) ?>[value]"
-                                                                class="admin__control-select <?= $escaper->escapeHtmlAttr($field['frontend_class'] ?? '') ?>"
-                                                                <?= $controlDisabled ? 'disabled="disabled"' : '' ?>>
-                                                            <?php
-                                                            $selectOptions = $block->getFieldOptions($field);
-                                                            $selectedValue = $block->getSelectedValue($fieldValue, $selectOptions);
-                                                            ?>
-                                                            <?php foreach ($selectOptions as $option): ?>
-                                                                <?php if (isset($option['value']) && is_array($option['value'])): ?>
-                                                                    <optgroup
-                                                                            label="<?= $escaper->escapeHtmlAttr($option['label']) ?>">
-                                                                        <?php foreach ($option['value'] as $subOption): ?>
-                                                                            <option value="<?= $escaper->escapeHtmlAttr((string) $subOption['value']) ?>"
-                                                                                    <?= $selectedValue === (string) $subOption['value'] ? 'selected="selected"' : '' ?>>
-                                                                                <?= $escaper->escapeHtml($subOption['label']) ?>
-                                                                            </option>
-                                                                        <?php endforeach; ?>
-                                                                    </optgroup>
-                                                                <?php else: ?>
-                                                                    <option value="<?= $escaper->escapeHtmlAttr((string) ($option['value'] ?? '')) ?>"
-                                                                            <?= $selectedValue === (string) ($option['value'] ?? '') ? 'selected="selected"' : '' ?>>
-                                                                        <?= $escaper->escapeHtml($option['label'] ?? '') ?>
-                                                                    </option>
-                                                                <?php endif; ?>
-                                                            <?php endforeach; ?>
-                                                        </select>
-                                                    <?php elseif ($field['type'] === 'multiselect'): ?>
-                                                        <!-- Multiselect field -->
-                                                        <select id="<?= $escaper->escapeHtmlAttr($fieldHtmlId) ?>"
-                                                                name="<?= $escaper->escapeHtmlAttr($fieldName) ?>[value][]"
-                                                                class="admin__control-multiselect <?= $escaper->escapeHtmlAttr($field['frontend_class'] ?? '') ?>"
-                                                                multiple="multiple"
-                                                                <?= $controlDisabled ? 'disabled="disabled"' : '' ?>>
-                                                            <?php
-                                                            $selectedValues = is_string($fieldValue) ? explode(',', $fieldValue) : (array) $fieldValue;
-                                                            ?>
-                                                            <?php foreach ($block->getFieldOptions($field) as $option): ?>
-                                                                <option value="<?= $escaper->escapeHtmlAttr((string) ($option['value'] ?? '')) ?>"
-                                                                        <?= in_array((string) ($option['value'] ?? ''), $selectedValues) ? 'selected="selected"' : '' ?>>
-                                                                    <?= $escaper->escapeHtml($option['label'] ?? '') ?>
-                                                                </option>
-                                                            <?php endforeach; ?>
-                                                        </select>
-                                                    <?php elseif ($field['type'] === 'textarea'): ?>
-                                                        <!-- Textarea field -->
-                                                        <textarea id="<?= $escaper->escapeHtmlAttr($fieldHtmlId) ?>"
-                                                                  name="<?= $escaper->escapeHtmlAttr($fieldName) ?>[value]"
-                                                                  class="admin__control-textarea"
-                                                                  rows="5"
-                                                                  <?= $controlDisabled ? 'disabled="disabled"' : '' ?>><?= $escaper->escapeHtml((string) $fieldValue) ?></textarea>
-                                                    <?php elseif ($field['type'] === 'time'): ?>
-                                                        <!-- Time field -->
-                                                        <?php
-                                                        $timeValue = $fieldValue ? explode(',', (string) $fieldValue) : ['00', '00', '00'];
-                                                        ?>
-                                                        <div class="admin__control-time">
-                                                            <select name="<?= $escaper->escapeHtmlAttr($fieldName) ?>[value][0]"
-                                                                    class="admin__control-select"
-                                                                    <?= $controlDisabled ? 'disabled="disabled"' : '' ?>>
-                                                                <?php for ($h = 0; $h < 24; $h++): ?>
-                                                                    <option value="<?= sprintf('%02d', $h) ?>" <?= ($timeValue[0] ?? '00') == sprintf('%02d', $h) ? 'selected' : '' ?>>
-                                                                        <?= sprintf('%02d', $h) ?>
-                                                                    </option>
-                                                                <?php endfor; ?>
-                                                            </select>
-                                                            <span>:</span>
-                                                            <select name="<?= $escaper->escapeHtmlAttr($fieldName) ?>[value][1]"
-                                                                    class="admin__control-select"
-                                                                    <?= $controlDisabled ? 'disabled="disabled"' : '' ?>>
-                                                                <?php for ($m = 0; $m < 60; $m++): ?>
-                                                                    <option value="<?= sprintf('%02d', $m) ?>" <?= ($timeValue[1] ?? '00') == sprintf('%02d', $m) ? 'selected' : '' ?>>
-                                                                        <?= sprintf('%02d', $m) ?>
-                                                                    </option>
-                                                                <?php endfor; ?>
-                                                            </select>
-                                                            <span>:</span>
-                                                            <select name="<?= $escaper->escapeHtmlAttr($fieldName) ?>[value][2]"
-                                                                    class="admin__control-select"
-                                                                    <?= $controlDisabled ? 'disabled="disabled"' : '' ?>>
-                                                                <?php for ($s = 0; $s < 60; $s++): ?>
-                                                                    <option value="<?= sprintf('%02d', $s) ?>" <?= ($timeValue[2] ?? '00') == sprintf('%02d', $s) ? 'selected' : '' ?>>
-                                                                        <?= sprintf('%02d', $s) ?>
-                                                                    </option>
-                                                                <?php endfor; ?>
-                                                            </select>
-                                                        </div>
-                                                    <?php elseif ($field['type'] === 'button'): ?>
-                                                        <!-- Button field - handled by frontend_model -->
-                                                        <?php if (isset($field['frontend_model'])): ?>
-                                                            <?= $block->renderFrontendModel($field['frontend_model'], $field) ?>
-                                                        <?php endif; ?>
-                                                    <?php else: ?>
-                                                        <!-- Text/default field -->
-                                                        <input type="text"
+                                                <?php if (isset($field['frontend_model'])): ?>
+                                                    <!-- Custom frontend model -->
+                                                    <?= $block->renderFrontendModel($field['frontend_model'], $field) ?>
+                                                    <?php $frontendModelNote = $block->getFrontendModelNote($field['frontend_model'], $field); ?>
+                                                    <?php if ('delivery_costs_ui' === $field['id']): ?>
+                                                        <!-- hidden default field for scoping -->
+                                                        <input type="hidden"
                                                                id="<?= $escaper->escapeHtmlAttr($fieldHtmlId) ?>"
                                                                name="<?= $escaper->escapeHtmlAttr($fieldName) ?>[value]"
-                                                               value="<?= $escaper->escapeHtmlAttr((string) $fieldValue) ?>"
-                                                               class="admin__control-text <?= $escaper->escapeHtmlAttr($field['validate'] ?? '') ?>"
-                                                                <?= $controlDisabled ? 'disabled="disabled"' : '' ?>/>
+                                                               value="<?= $escaper->escapeHtmlAttr((string) $fieldValue) ?>"/>
                                                     <?php endif; ?>
-
-                                                    <?php if (! empty($field['tooltip'])): ?>
-                                                        <div class="tooltip">
-                                                            <span class="help"><span></span></span>
-                                                            <div class="tooltip-content">
-                                                                <?= $escaper->escapeHtml(__($field['tooltip'])) ?>
-                                                            </div>
-                                                        </div>
-                                                    <?php endif; ?>
-
+                                                <?php elseif ($field['type'] === 'select'): ?>
+                                                    <!-- Select field -->
+                                                    <select id="<?= $escaper->escapeHtmlAttr($fieldHtmlId) ?>"
+                                                            name="<?= $escaper->escapeHtmlAttr($fieldName) ?>[value]"
+                                                            class="admin__control-select <?= $escaper->escapeHtmlAttr($field['frontend_class'] ?? '') ?>"
+                                                            <?= $controlDisabled ? 'disabled="disabled"' : '' ?>>
+                                                        <?php
+                                                        $selectOptions = $block->getFieldOptions($field);
+                                                        $selectedValue = $block->getSelectedValue($fieldValue, $selectOptions);
+                                                        ?>
+                                                        <?php foreach ($selectOptions as $option): ?>
+                                                            <?php if (isset($option['value']) && is_array($option['value'])): ?>
+                                                                <optgroup
+                                                                        label="<?= $escaper->escapeHtmlAttr($option['label']) ?>">
+                                                                    <?php foreach ($option['value'] as $subOption): ?>
+                                                                        <option value="<?= $escaper->escapeHtmlAttr((string) $subOption['value']) ?>"
+                                                                                <?= $selectedValue === (string) $subOption['value'] ? 'selected="selected"' : '' ?>>
+                                                                            <?= $escaper->escapeHtml($subOption['label']) ?>
+                                                                        </option>
+                                                                    <?php endforeach; ?>
+                                                                </optgroup>
+                                                            <?php else: ?>
+                                                                <option value="<?= $escaper->escapeHtmlAttr((string) ($option['value'] ?? '')) ?>"
+                                                                        <?= $selectedValue === (string) ($option['value'] ?? '') ? 'selected="selected"' : '' ?>>
+                                                                    <?= $escaper->escapeHtml($option['label'] ?? '') ?>
+                                                                </option>
+                                                            <?php endif; ?>
+                                                        <?php endforeach; ?>
+                                                    </select>
+                                                <?php elseif ($field['type'] === 'multiselect'): ?>
+                                                    <!-- Multiselect field -->
+                                                    <select id="<?= $escaper->escapeHtmlAttr($fieldHtmlId) ?>"
+                                                            name="<?= $escaper->escapeHtmlAttr($fieldName) ?>[value][]"
+                                                            class="admin__control-multiselect <?= $escaper->escapeHtmlAttr($field['frontend_class'] ?? '') ?>"
+                                                            multiple="multiple"
+                                                            <?= $controlDisabled ? 'disabled="disabled"' : '' ?>>
+                                                        <?php
+                                                        $selectedValues = is_string($fieldValue) ? explode(',', $fieldValue) : (array) $fieldValue;
+                                                        ?>
+                                                        <?php foreach ($block->getFieldOptions($field) as $option): ?>
+                                                            <option value="<?= $escaper->escapeHtmlAttr((string) ($option['value'] ?? '')) ?>"
+                                                                    <?= in_array((string) ($option['value'] ?? ''), $selectedValues) ? 'selected="selected"' : '' ?>>
+                                                                <?= $escaper->escapeHtml($option['label'] ?? '') ?>
+                                                            </option>
+                                                        <?php endforeach; ?>
+                                                    </select>
+                                                <?php elseif ($field['type'] === 'textarea'): ?>
+                                                    <!-- Textarea field -->
+                                                    <textarea id="<?= $escaper->escapeHtmlAttr($fieldHtmlId) ?>"
+                                                              name="<?= $escaper->escapeHtmlAttr($fieldName) ?>[value]"
+                                                              class="admin__control-textarea"
+                                                              rows="5"
+                                                              <?= $controlDisabled ? 'disabled="disabled"' : '' ?>><?= $escaper->escapeHtml((string) $fieldValue) ?></textarea>
+                                                <?php elseif ($field['type'] === 'time'): ?>
+                                                    <!-- Time field -->
                                                     <?php
-                                                    $note = '' !== $frontendModelNote
-                                                        ? $frontendModelNote
-                                                        : ($block->getNoteFor($field)
-                                                            ?: (empty($field['comment']) ? '' : (string) __($field['comment'])));
+                                                    $timeValue = $fieldValue ? explode(',', (string) $fieldValue) : ['00', '00', '00'];
                                                     ?>
-                                                    <?php if ('' !== $note): ?>
-                                                        <div class="admin__field-note">
-                                                            <?= $escaper->escapeHtml($note) ?>
-                                                        </div>
+                                                    <div class="admin__control-time">
+                                                        <select name="<?= $escaper->escapeHtmlAttr($fieldName) ?>[value][0]"
+                                                                class="admin__control-select"
+                                                                <?= $controlDisabled ? 'disabled="disabled"' : '' ?>>
+                                                            <?php for ($h = 0; $h < 24; $h++): ?>
+                                                                <option value="<?= sprintf('%02d', $h) ?>" <?= ($timeValue[0] ?? '00') == sprintf('%02d', $h) ? 'selected' : '' ?>>
+                                                                    <?= sprintf('%02d', $h) ?>
+                                                                </option>
+                                                            <?php endfor; ?>
+                                                        </select>
+                                                        <span>:</span>
+                                                        <select name="<?= $escaper->escapeHtmlAttr($fieldName) ?>[value][1]"
+                                                                class="admin__control-select"
+                                                                <?= $controlDisabled ? 'disabled="disabled"' : '' ?>>
+                                                            <?php for ($m = 0; $m < 60; $m++): ?>
+                                                                <option value="<?= sprintf('%02d', $m) ?>" <?= ($timeValue[1] ?? '00') == sprintf('%02d', $m) ? 'selected' : '' ?>>
+                                                                    <?= sprintf('%02d', $m) ?>
+                                                                </option>
+                                                            <?php endfor; ?>
+                                                        </select>
+                                                        <span>:</span>
+                                                        <select name="<?= $escaper->escapeHtmlAttr($fieldName) ?>[value][2]"
+                                                                class="admin__control-select"
+                                                                <?= $controlDisabled ? 'disabled="disabled"' : '' ?>>
+                                                            <?php for ($s = 0; $s < 60; $s++): ?>
+                                                                <option value="<?= sprintf('%02d', $s) ?>" <?= ($timeValue[2] ?? '00') == sprintf('%02d', $s) ? 'selected' : '' ?>>
+                                                                    <?= sprintf('%02d', $s) ?>
+                                                                </option>
+                                                            <?php endfor; ?>
+                                                        </select>
+                                                    </div>
+                                                <?php elseif ($field['type'] === 'button'): ?>
+                                                    <!-- Button field - handled by frontend_model -->
+                                                    <?php if (isset($field['frontend_model'])): ?>
+                                                        <?= $block->renderFrontendModel($field['frontend_model'], $field) ?>
                                                     <?php endif; ?>
-                                                </div>
+                                                <?php else: ?>
+                                                    <!-- Text/default field -->
+                                                    <input type="text"
+                                                           id="<?= $escaper->escapeHtmlAttr($fieldHtmlId) ?>"
+                                                           name="<?= $escaper->escapeHtmlAttr($fieldName) ?>[value]"
+                                                           value="<?= $escaper->escapeHtmlAttr((string) $fieldValue) ?>"
+                                                           class="admin__control-text <?= $escaper->escapeHtmlAttr($field['validate'] ?? '') ?>"
+                                                            <?= $controlDisabled ? 'disabled="disabled"' : '' ?>/>
+                                                <?php endif; ?>
+
+                                                <?php if (! empty($field['tooltip'])): ?>
+                                                    <div class="tooltip">
+                                                        <span class="help"><span></span></span>
+                                                        <div class="tooltip-content">
+                                                            <?= $escaper->escapeHtml(__($field['tooltip'])) ?>
+                                                        </div>
+                                                    </div>
+                                                <?php endif; ?>
+
+                                                <?php
+                                                $note = '' !== $frontendModelNote
+                                                    ? $frontendModelNote
+                                                    : ($block->getNoteFor($field)
+                                                        ?: (empty($field['comment']) ? '' : (string) __($field['comment'])));
+                                                ?>
+                                                <?php if ('' !== $note): ?>
+                                                    <div class="admin__field-note">
+                                                        <?= $escaper->escapeHtml($note) ?>
+                                                    </div>
+                                                <?php endif; ?>
                                             </div>
-                                        <?php endforeach; ?>
-                                    </div>
-                                </fieldset>
-                            <?php endif; ?>
-                        <?php endforeach; ?>
-                    </div>
-                <?php endforeach; ?>
-            </div>
+                                        </div>
+                                    <?php endforeach; ?>
+                                </div>
+                            </fieldset>
+                        <?php endif; ?>
+                    <?php endforeach; ?>
+                </div>
+            <?php endforeach; ?>
         </div>
+    </div>
 </div>
 
 <script>
