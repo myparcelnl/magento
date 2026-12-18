@@ -136,3 +136,21 @@ it('stores shop, account and contract definitions and nothing else', function ()
         ->and($stored['account']['id'])->toBe(7)
         ->and($stored['contract_definitions'][0]['carrier'])->toBe('POSTNL');
 });
+
+it('reports whether the import changed the stored row', function () {
+    $client = importerClientAnswering([contractDefinitionItem()]);
+    $saved  = [];
+    $writer = createCapturingConfigWriter($saved);
+
+    $first  = importerFor([], $client, null, $writer)->importFor('live-key');
+    $stored = $saved;
+    $second = importerFor($stored, $client, null, $writer)->importFor('live-key');
+
+    // Only the shop name differs from what the account answers now. A JSON round trip would change
+    // more than that: an empty object comes back as an array.
+    $path    = settingsPathFor('live-key');
+    $renamed = str_replace('"Test Shop"', '"Old Shop"', $stored[$path]);
+    $third   = importerFor([$path => $renamed], $client, null, $writer)->importFor('live-key');
+
+    expect([$first, $second, $third])->toBe([true, false, true]);
+});
