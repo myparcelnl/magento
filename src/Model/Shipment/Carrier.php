@@ -33,7 +33,10 @@ class Carrier
         return strtolower(str_replace('_', '', $v2Name));
     }
 
-    /** Null for a carrier the SDK does not know. */
+    /**
+     * Null for a carrier the SDK does not know. Not the SDK's v2NameFromLegacyName(): a carrier with only
+     * a v2 name has no legacy name.
+     */
     public static function toV2Name(string $name): ?string
     {
         if (null === self::$v2Names) {
