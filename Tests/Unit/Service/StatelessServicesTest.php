@@ -20,6 +20,8 @@ use MyParcelNL\Magento\Service\TrackTrace\GridCell;
 use MyParcelNL\Magento\Service\TrackTrace\PpsBarcodeUpdate;
 use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
 use MyParcelNL\Magento\Service\TrackTrace\StatusOrderSelection;
+use MyParcelNL\Magento\Service\Dating;
+use MyParcelNL\Magento\Service\ShipmentOptions\OrderOptionsWriter;
 
 /** DI shares one instance of each of these services, so each may hold its injected collaborators only. */
 $statelessServices = [
@@ -41,6 +43,8 @@ $statelessServices = [
     GridCell::class                   => [GridCell::class],
     InsuranceAmountField::class       => [InsuranceAmountField::class],
     WeightTypeNoteText::class         => [WeightTypeNoteText::class],
+    OrderOptionsWriter::class         => [OrderOptionsWriter::class],
+    Dating::class                     => [Dating::class],
 ];
 
 it('holds no property that is not an injected collaborator', function (string $class) {
