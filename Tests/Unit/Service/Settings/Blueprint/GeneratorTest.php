@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use MyParcelNL\Magento\Model\Settings\Blueprint\Generator;
+use MyParcelNL\Magento\Service\Settings\Blueprint\Generator;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Service\Config;
 

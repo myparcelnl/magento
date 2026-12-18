@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
-namespace MyParcelNL\Magento\Model\Settings\Blueprint;
+namespace MyParcelNL\Magento\Service\Settings\Blueprint;
 
+use MyParcelNL\Magento\Model\Settings\Blueprint\Blueprint;
+use MyParcelNL\Magento\Model\Settings\Blueprint\CarrierShape;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\Carrier;
 

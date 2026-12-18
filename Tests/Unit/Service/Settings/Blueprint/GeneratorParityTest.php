@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Magento\Config\Model\Config\Source\Yesno;
 use MyParcelNL\Magento\Model\Settings\Blueprint\Blueprint;
-use MyParcelNL\Magento\Model\Settings\Blueprint\Generator;
+use MyParcelNL\Magento\Service\Settings\Blueprint\Generator;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
