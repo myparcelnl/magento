@@ -11,13 +11,15 @@ use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use MyParcelNL\Sdk\Model\Shipment\ShipmentOptions as SdkShipmentOptions;
 
-/**
+/*
  * Every toggle of the New Shipment form, and an option only capabilities name, from the POST to the
  * shipment the API receives.
  *
  * The form renders the options capabilities offer, or the toggles when they cannot be read. The
  * tests use NL, standard delivery and a package, where no rule turns an option off.
  */
+
+/** The SDK shipment options that the export builds from $posted, for a PostNL NL package. */
 function sdkOptionsFor(array $posted, ?array $storedDeliveryOptions = null, ?CapabilitySet $capabilities = null): SdkShipmentOptions
 {
     $defaultOptions = Mockery::mock(DefaultOptions::class);

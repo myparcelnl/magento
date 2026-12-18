@@ -58,7 +58,8 @@ it('drops a dependency entry that is not an option the SDK knows', function () {
         ]]]),
     ]);
 
-    // The option stays offered: the merchant switches it off by hand until the SDK knows teleport.
+    // Signature stays offered. The module cannot enforce a rule on teleport until the SDK knows it,
+    // so the merchant avoids that combination by hand.
     expect($set->excludesFor(Carrier::POSTNL, null, ShipmentOption::SIGNATURE))->toBe([ShipmentOption::ONLY_RECIPIENT])
         ->and($set->requiresFor(Carrier::POSTNL, null, ShipmentOption::SIGNATURE))->toBe([])
         ->and($set->hasOption(Carrier::POSTNL, null, ShipmentOption::SIGNATURE))->toBeTrue();
