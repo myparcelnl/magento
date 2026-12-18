@@ -98,7 +98,6 @@ If age check is active then the evening delivery is not possible,Als de leeftijd
 If age check is active then the morning delivery is not possible,Als de leeftijdscontrole actief is dan is ochtendbezorging niet mogelijk
 Morning delivery fee,Ochtendlevering kosten
 Evening delivery active,Avondlevering ingeschakeld
-Monday delivery,Maandag levering
 Delivery on monday may require special conditions compared to other (week)days including but not limited to fee and cutoff time.,"Levering op maandag kan speciale voorwaarden vereisen in vergelijking met andere (week)dagen, waaronder maar niet beperkt tot kosten en laatste bestelmoment."
 Number of days,Aantal dagen
 Delivery enabled,Bezorging ingeschakeld
@@ -365,7 +364,6 @@ Pop-up map title,Titel pop-up kaart
 Pop-up map open button text,Tekst knop 'kaart openen' pop-up
 Pop-up map confirm button text,Tekst bevestigingsknop pop-up kaart
 Delivery options header,Bezorgopties koptekst
-Monday delivery title,Titel maandagbezorging
 Receipt code title,Titel ontvangstcode
 Exclude parcel lockers,Pakketkluizen uitsluiten
 Price shown in delivery options,Prijs getoond in bezorgopties
@@ -390,7 +388,6 @@ Insure orders up to (Local),Verzeker bestellingen tot (Lokaal)
 Insure orders up to (ROW),Verzeker bestellingen tot (Rest van wereld)
 International mailbox,Internationale brievenbus
 Mode,Modus
-Monday delivery fee,Maandag levering kosten
 Only recipient,Alleen ontvanger
 Only recipient fee,Alleen ontvanger kosten
 Only recipient from price (€),Alleen ontvanger vanaf prijs (€)
@@ -404,7 +401,6 @@ Priority delivery fee,Prio levering kosten
 Priority delivery title,Prio levering titel
 Receipt code from price (€),Ontvangstcode vanaf prijs (€)
 Saturday delivery,Zaterdag bezorging
-Saturday delivery fee,Zaterdag bezorging kosten
 Signature from price (€),Handtekening voor ontvangst vanaf prijs (€)
 Small Package settings,Klein pakket instellingen
 Small Package weight,Klein pakket gewicht

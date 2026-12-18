@@ -97,7 +97,6 @@ If age check is active then the evening delivery is not possible,"Hvis alderskon
 If age check is active then the morning delivery is not possible,"Hvis alderskontrol er aktiv, er morgenlevering ikke mulig"
 Morning delivery fee,Gebyr for morgenlevering
 Evening delivery active,Aftenlevering aktiv
-Monday delivery,Mandagslevering
 Delivery on monday may require special conditions compared to other (week)days including but not limited to fee and cutoff time.,"Levering om mandagen kan kræve særlige betingelser sammenlignet med andre (uge)dage, herunder, men ikke begrænset til, gebyr og deadline."
 Number of days,Antal dage
 Delivery enabled,Levering aktiveret
@@ -305,7 +304,6 @@ Packet,Lille pakke
 Signature,Underskrift ved modtagelse
 Priority delivery,Prioriteret levering
 Only Recipient,Kun modtager
-Monday delivery,Mandagslevering
 Saturday delivery,Lørdagslevering
 Load more,Indlæs flere
 Options,Muligheder
@@ -351,7 +349,6 @@ Pop-up map title,Titel for pop-up-kort
 Pop-up map open button text,Tekst for 'åbn kort'-knap i pop-up
 Pop-up map confirm button text,Tekst for bekræft-knap i pop-up
 Delivery options header,Header for leveringsmuligheder
-Monday delivery title,Titel for mandagslevering
 Receipt code title,Titel for modtagelseskode
 Exclude parcel lockers,Udeluk pakkebokse
 Price shown in delivery options,Pris vist i leveringsmuligheder
@@ -376,7 +373,6 @@ Insure orders up to (Local),Forsikr ordrer op til (Lokal)
 Insure orders up to (ROW),Forsikr ordrer op til (ROW)
 International mailbox,International postkasse
 Mode,Tilstand
-Monday delivery fee,Mandag leveringsgebyr
 Only recipient,Kun modtager
 Only recipient fee,Kun modtager gebyr
 Only recipient from price (€),Kun modtager fra pris (€)
@@ -389,7 +385,6 @@ PostNL settings,PostNL indstillinger
 Priority delivery fee,Prioritetsleveringsgebyr
 Priority delivery title,Prioritetsleveringstitel
 Receipt code from price (€),Kvitteringskode fra pris (€)
-Saturday delivery fee,Lørdag leveringsgebyr
 Signature from price (€),Underskrift fra pris (€)
 Small Package settings,Lille pakke indstillinger
 Small Package weight,Lille pakke vægt
