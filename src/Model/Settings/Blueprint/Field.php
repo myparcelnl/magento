@@ -142,13 +142,10 @@ final class Field
     public function toArray(): array
     {
         $field = [
-            'id'            => $this->id(),
-            'path'          => $this->path,
-            'type'          => $this->type,
-            'label'         => $this->label,
-            'showInDefault' => true,
-            'showInWebsite' => ! $this->defaultScopeOnly,
-            'showInStore'   => ! $this->defaultScopeOnly,
+            'id'    => $this->id(),
+            'path'  => $this->path,
+            'type'  => $this->type,
+            'label' => $this->label,
         ];
 
         foreach (self::ATTRIBUTES as $key) {

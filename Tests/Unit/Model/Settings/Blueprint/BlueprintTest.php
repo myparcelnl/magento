@@ -15,16 +15,13 @@ it('serialises a field to exactly the keys the template reads', function () {
         ->dependsOn($active);
 
     expect($fee->toArray())->toBe([
-        'id'            => 'fee',
-        'path'          => 'carrier/delivery/fee',
-        'type'          => 'text',
-        'label'         => 'Fee',
-        'showInDefault' => true,
-        'showInWebsite' => true,
-        'showInStore'   => true,
-        'tooltip'       => 'Added to the price',
-        'validate'      => 'validate-number',
-        'depends'       => [['field' => 'carrier/delivery/active', 'value' => '1']],
+        'id'       => 'fee',
+        'path'     => 'carrier/delivery/fee',
+        'type'     => 'text',
+        'label'    => 'Fee',
+        'tooltip'  => 'Added to the price',
+        'validate' => 'validate-number',
+        'depends'  => [['field' => 'carrier/delivery/active', 'value' => '1']],
     ]);
 });
 
@@ -43,14 +40,15 @@ it('leaves the field it was built from unchanged', function () {
     $field->withTooltip('tip')->asDisabled()->inDefaultScopeOnly();
 
     expect($field->toArray())->not->toHaveKeys(['tooltip', 'disabled'])
-        ->and($field->toArray()['showInStore'])->toBeTrue();
+        ->and($field->isShownAt('stores'))->toBeTrue();
 });
 
 it('marks a disabled field and a default-only field', function () {
-    $field = Field::select('a/b/active', 'Active', 'Yesno')->asDisabled()->inDefaultScopeOnly()->toArray();
+    $field = Field::select('a/b/active', 'Active', 'Yesno')->asDisabled()->inDefaultScopeOnly();
 
-    expect($field['disabled'])->toBeTrue()
-        ->and([$field['showInDefault'], $field['showInWebsite'], $field['showInStore']])->toBe([true, false, false]);
+    expect($field->toArray()['disabled'])->toBeTrue()
+        ->and([$field->isShownAt('default'), $field->isShownAt('websites'), $field->isShownAt('stores')])
+        ->toBe([true, false, false]);
 });
 
 it('returns the sections shape and every path', function () {

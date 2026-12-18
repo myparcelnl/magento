@@ -53,9 +53,6 @@ final class Section
             'id'             => $this->sectionId,
             'label'          => $this->label,
             'labelArguments' => $this->labelArguments,
-            'showInDefault'  => true,
-            'showInWebsite'  => true,
-            'showInStore'    => true,
             'groups'         => array_map(static function (Group $group): array {
                 return $group->toArray();
             }, $this->groups),

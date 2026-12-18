@@ -24,6 +24,7 @@ use MyParcelNL\Magento\Model\Source\PaperType;
 use MyParcelNL\Magento\Model\Source\PickupLocationsView;
 use MyParcelNL\Magento\Model\Source\PriceDeliveryOptionsView;
 use MyParcelNL\Magento\Model\Source\WeightType;
+use MyParcelNL\Magento\Service\ApiAccessToken\TokenService;
 use MyParcelNL\Magento\Service\Config;
 
 /**
@@ -121,7 +122,7 @@ final class Catalogue
         }
 
         if ($shape->hasDeliveryType(DeliveryType::PICKUP_NAME)) {
-            $groups[] = self::pickupGroup($path . 'pickup/', $exportable);
+            $groups[] = self::pickupGroup($path, $exportable);
         }
 
         return self::section($carrier, $groups);
@@ -141,9 +142,13 @@ final class Catalogue
 
     private static function deliveryGroup(string $carrier, CarrierShape $shape, bool $exportable): Group
     {
-        $path   = Config::getCarrierPath($carrier) . 'delivery/';
-        $active = self::activation(Field::select($path . 'active', 'Delivery enabled', Yesno::class), $exportable);
-        $fields = [$active];
+        $carrierPath = Config::getCarrierPath($carrier);
+        $path        = $carrierPath . 'delivery/';
+        $active      = self::activation(
+            Field::select($carrierPath . Config::CARRIER_DELIVERY_ACTIVE, 'Delivery enabled', Yesno::class),
+            $exportable
+        );
+        $fields      = [$active];
 
         foreach ($shape->checkoutOptions() as $option) {
             $label  = self::labelFor($option);
@@ -347,13 +352,16 @@ final class Catalogue
         ]);
     }
 
-    private static function pickupGroup(string $path, bool $exportable): Group
+    private static function pickupGroup(string $carrierPath, bool $exportable): Group
     {
-        $active = self::activation(Field::select($path . 'active', 'Pickup active', Yesno::class), $exportable);
+        $active = self::activation(
+            Field::select($carrierPath . Config::CARRIER_PICKUP_ACTIVE, 'Pickup active', Yesno::class),
+            $exportable
+        );
 
         return new Group('pickup', 'Pickup locations', [
             $active,
-            Field::text($path . 'fee', 'Pickup fee')
+            Field::text($carrierPath . 'pickup/fee', 'Pickup fee')
                 ->withTooltip(self::PICKUP_FEE_TOOLTIP)
                 ->dependsOn($active),
         ]);
@@ -382,7 +390,7 @@ final class Catalogue
         $path = Config::XML_PATH_GENERAL . 'api/';
 
         return new Group('api', 'API settings', [
-            Field::text($path . 'key', 'API key')
+            Field::text(Config::XML_PATH_API_KEY, 'API key')
                 ->withTooltip('The API Key'),
             Field::button($path . 'button_id', 'Import MyParcel Backoffice settings', SettingsButton::class)
                 ->withTooltip('Clicking this button will fetch settings from the MyParcel Backoffice and overwrite the current settings.'),
@@ -431,7 +439,7 @@ final class Catalogue
                 ->withTooltip('This country will appear on the international consignment labels. This is where your products are shipped from. You can use NL, BE, DE etc. This will be overridden by country of manufacture on product level.'),
             Field::select($path . 'create_concept_after_invoice', 'Create Concept', Yesno::class)
                 ->withTooltip('Enable create label concept, when invoice is printed.'),
-            Field::select($path . 'weight_indication', 'I use the following weight type', WeightType::class)
+            Field::select(Config::XML_PATH_WEIGHT_TYPE, 'I use the following weight type', WeightType::class)
                 ->withTooltip('This is the type of weight that I use with my products.')
                 ->withNoteModel(WeightTypeNote::class)
                 ->inDefaultScopeOnly(),
@@ -483,7 +491,7 @@ final class Catalogue
     private static function apiAccessGroup(): Group
     {
         return new Group('api_access', 'API Access', [
-            Field::button(Config::XML_PATH_GENERAL . 'api_access_token', 'API access token', ApiAccessTokenButton::class),
+            Field::button(TokenService::CONFIG_PATH, 'API access token', ApiAccessTokenButton::class),
         ], 'Generate a token for REST API access at this scope. The plaintext token is shown once, copy it before navigating away. Only its hash is stored. To rotate, click Generate again; the previous token at this scope stops working immediately. To clear a token (releasing its stores back to a parent-scope token if one exists), click Revoke.');
     }
 }

@@ -15,11 +15,14 @@ use MyParcelNL\Magento\Service\Config;
  */
 class ExportableCarrier implements SettingValidatorInterface
 {
-    private const FIELD = '#^[^/]+/(delivery|pickup)/active$#';
-
     public function handles(string $path): bool
     {
-        return null !== Config::getCarrierFromPath($path) && 1 === preg_match(self::FIELD, $path);
+        $carrier = Config::getCarrierFromPath($path);
+
+        return null !== $carrier && in_array($path, [
+            Config::getCarrierPath($carrier) . Config::CARRIER_DELIVERY_ACTIVE,
+            Config::getCarrierPath($carrier) . Config::CARRIER_PICKUP_ACTIVE,
+        ], true);
     }
 
     public function validate(string $path, $value, string $scopeName, int $scopeId): ?Phrase
