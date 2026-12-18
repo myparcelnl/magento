@@ -164,6 +164,7 @@ Installation and configuration manual,Instrukcja instalacji i konfiguracji
 Full changelog,Pełna lista zmian
 Installation and configuration instructions,Instrukcja instalacji i konfiguracji
 Do you want to know what they are doing in the near future? Below you can find the schedule for Magento 2. Do you have any suggestions or ideas? They are always welcome. That way we will continue to improve the extension together.,"Chcesz wiedzieć, nad czym pracują w najbliższym czasie? Poniżej znajdziesz harmonogram dla Magento 2. Masz sugestie lub pomysły? Są zawsze mile widziane. W ten sposób będziemy razem ulepszać rozszerzenie."
+API key,Klucz API
 API key is not known. Go to the settings in the backoffice to create an API key. Fill the API key in the settings.,"Klucz API nie jest znany. Przejdź do ustawień w backoffice, aby utworzyć klucz API. Wprowadź klucz API w ustawieniach."
 Basic settings,Ustawienia podstawowe
 Delivery settings,Dostawa
@@ -384,6 +385,7 @@ Pickup at DHL location,Odbiór w punkcie DHL
 Pickup at DPD location,Odbiór w punkcie DPD
 Pickup at GLS location,Odbiór w punkcie GLS
 PostNL settings,Ustawienia PostNL
+%1 settings,Ustawienia %1
 Priority delivery fee,Koszt dostawy priorytetowej
 Priority delivery title,Tytuł dostawy priorytetowej
 Receipt code from price (€),Kod odbioru od ceny (€)

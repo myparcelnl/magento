@@ -61,7 +61,11 @@ class Settings
             foreach ($section['groups'] ?? [] as $group) {
                 foreach ($group['fields'] ?? [] as $field) {
                     if ($path === ($field['path'] ?? null)) {
-                        return sprintf('%s, %s', __($section['label'] ?? ''), __($field['label'] ?? ''));
+                        return sprintf(
+                            '%s, %s',
+                            __($section['label'] ?? '', ...($section['labelArguments'] ?? [])),
+                            __($field['label'] ?? '')
+                        );
                     }
                 }
             }

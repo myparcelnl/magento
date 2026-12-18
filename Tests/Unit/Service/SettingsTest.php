@@ -74,7 +74,7 @@ function settingsOver(array $rows, array $declared, ?int &$queries): Settings
     $fields     = array_map(static fn (string $path) => Field::text($path, 'Insure orders up to (EU)'), $declared);
     $blueprints = Mockery::mock(ScopeBlueprints::class);
     $blueprints->shouldReceive('forScope')->andReturn(
-        new Blueprint([new Section('postnl', 'PostNL settings', [new Group('options', 'Options', $fields)])])
+        new Blueprint([new Section('postnl', '%1 settings', [new Group('options', 'Options', $fields)], ['PostNL'])])
     );
 
     return new Settings($blueprints, $factory);

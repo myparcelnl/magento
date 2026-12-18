@@ -136,7 +136,7 @@ final class Catalogue
     /** @param Group[] $groups */
     private static function section(string $carrier, array $groups): Section
     {
-        return new Section(rtrim(Config::getCarrierPath($carrier), '/'), Carrier::humanFor($carrier) . ' settings', $groups);
+        return new Section(rtrim(Config::getCarrierPath($carrier), '/'), '%1 settings', $groups, [Carrier::humanFor($carrier)]);
     }
 
     private static function deliveryGroup(string $carrier, CarrierShape $shape, bool $exportable): Group

@@ -13,15 +13,22 @@ final class Section
 
     private string $label;
 
+    /** @var string[] */
+    private array $labelArguments;
+
     /** @var Group[] */
     private array $groups;
 
-    /** @param Group[] $groups */
-    public function __construct(string $sectionId, string $label, array $groups)
+    /**
+     * @param Group[]  $groups
+     * @param string[] $labelArguments the values of the %1, %2 placeholders in the label
+     */
+    public function __construct(string $sectionId, string $label, array $groups, array $labelArguments = [])
     {
-        $this->sectionId = $sectionId;
-        $this->label     = $label;
-        $this->groups    = array_values(array_filter($groups, static function (Group $group): bool {
+        $this->sectionId      = $sectionId;
+        $this->label          = $label;
+        $this->labelArguments = $labelArguments;
+        $this->groups         = array_values(array_filter($groups, static function (Group $group): bool {
             return ! $group->isEmpty();
         }));
     }
@@ -37,18 +44,19 @@ final class Section
     {
         return new self($this->sectionId, $this->label, array_map(static function (Group $group) use ($scopeName): Group {
             return $group->shownAt($scopeName);
-        }, $this->groups));
+        }, $this->groups), $this->labelArguments);
     }
 
     public function toArray(): array
     {
         return [
-            'id'            => $this->sectionId,
-            'label'         => $this->label,
-            'showInDefault' => true,
-            'showInWebsite' => true,
-            'showInStore'   => true,
-            'groups'        => array_map(static function (Group $group): array {
+            'id'             => $this->sectionId,
+            'label'          => $this->label,
+            'labelArguments' => $this->labelArguments,
+            'showInDefault'  => true,
+            'showInWebsite'  => true,
+            'showInStore'    => true,
+            'groups'         => array_map(static function (Group $group): array {
                 return $group->toArray();
             }, $this->groups),
         ];
