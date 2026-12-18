@@ -102,6 +102,8 @@ function(
 
       Model.compute.subscribe(_.debounce(Model.hideShippingMethods));
       Model.allowedShippingMethods.subscribe(_.debounce(updateHasDeliveryOptions));
+      // The server leaves the MyParcel rate out when no carrier is offered, so new rates can switch the widget.
+      Model.rates.subscribe(_.debounce(updateHasDeliveryOptions));
 
       Model.countryId(quote.shippingAddress().countryId);
       doRequest(Model.getDeliveryOptionsConfig, {onSuccess: Model.onInitializeSuccess});

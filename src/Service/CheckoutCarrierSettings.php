@@ -24,6 +24,7 @@ class CheckoutCarrierSettings
     private PackageTypeResolver $packageTypeResolver;
     private CartShippingRules   $cartRules;
     private CapabilitiesLookup  $capabilityLookup;
+    private DropOffSettings     $dropOffSettings;
 
     public function __construct(
         Tax                 $tax,
@@ -31,7 +32,8 @@ class CheckoutCarrierSettings
         DeliveryCosts       $deliveryCosts,
         PackageTypeResolver $packageTypeResolver,
         CartShippingRules   $cartRules,
-        CapabilitiesLookup  $capabilityLookup
+        CapabilitiesLookup  $capabilityLookup,
+        DropOffSettings     $dropOffSettings
     )
     {
         $this->tax                 = $tax;
@@ -40,6 +42,7 @@ class CheckoutCarrierSettings
         $this->packageTypeResolver = $packageTypeResolver;
         $this->cartRules           = $cartRules;
         $this->capabilityLookup    = $capabilityLookup;
+        $this->dropOffSettings     = $dropOffSettings;
     }
 
     /**
@@ -54,13 +57,25 @@ class CheckoutCarrierSettings
         $showTotalPrice  = ! $this->config->isPriceShownAsSurcharge();
 
         $items           = $quote->getAllItems();
-        $capabilities    = $this->capabilityLookup->forRequest($storeId, $country, $packageType);
-        $hidesForProduct = $this->cartRules->hidesDeliveryOptions($items);
         // once per request: every delivery type of every carrier compares the same amount
         $orderAmount     = $this->deliveryCosts->getOrderAmount($quote);
 
         foreach ($carrierNames as $carrierName) {
-            $carrierPath = Config::getCarrierPath($carrierName);
+            if (! $this->isCarrierOffered($quote, $storeId, $carrierName, $packageType, $country)) {
+                // Widget v7 ignores allowDeliveryOptions; a carrier missing from carrierSettings is not shown.
+                continue;
+            }
+
+            $carrierPath  = Config::getCarrierPath($carrierName);
+            // Per carrier: the carrier's own default option setting can force an option.
+            $capabilities = $this->capabilityLookup->forRequest(
+                $storeId,
+                $country,
+                $packageType,
+                null,
+                null,
+                $this->cartRules->getForcedCheckoutOptions($items, $carrierName, $storeId)
+            );
 
             $basePrices          = [];
             $canHaveDeliveryType = [];
@@ -79,10 +94,6 @@ class CheckoutCarrierSettings
             $canHaveReceiptCode      = $capabilities->hasOption($carrierName, $packageType, ShipmentOption::RECEIPT_CODE);
             $canHavePriorityDelivery = $capabilities->hasOption($carrierName, $packageType, ShipmentOption::PRIORITY_DELIVERY);
             $canHaveOnlyRecipient    = $capabilities->hasOption($carrierName, $packageType, ShipmentOption::ONLY_RECIPIENT);
-            $canHaveAgeCheck         = $capabilities->hasOption($carrierName, $packageType, ShipmentOption::AGE_CHECK);
-
-            $forcedOptions       = $this->cartRules->getForcedOptions($items, $carrierName, $storeId);
-            $isAgeCheckActive    = $canHaveAgeCheck && in_array(ShipmentOption::AGE_CHECK, $forcedOptions, true);
 
             $optionPrices = [];
             foreach (ShipmentOption::feePaths() as $option => $feePath) {
@@ -105,26 +116,11 @@ class CheckoutCarrierSettings
 
             $allowPickup           = $this->config->getBoolConfig($carrierPath, Config::CARRIER_PICKUP_ACTIVE);
             $allowStandardDelivery = $this->config->getBoolConfig($carrierPath, Config::CARRIER_DELIVERY_ACTIVE);
-            $allowMorningDelivery  = ! $isAgeCheckActive && $canHaveDeliveryType[DeliveryType::MORNING_NAME] && $this->config->getBoolConfig($carrierPath, 'morning/active');
-            $allowEveningDelivery  = ! $isAgeCheckActive && $canHaveDeliveryType[DeliveryType::EVENING_NAME] && $this->config->getBoolConfig($carrierPath, 'evening/active');
+            $allowMorningDelivery  = $canHaveDeliveryType[DeliveryType::MORNING_NAME] && $this->config->getBoolConfig($carrierPath, 'morning/active');
+            $allowEveningDelivery  = $canHaveDeliveryType[DeliveryType::EVENING_NAME] && $this->config->getBoolConfig($carrierPath, 'evening/active');
             $allowExpressDelivery  = $canHaveExpress && $this->config->getBoolConfig($carrierPath, 'express/active');
-            // one package type serves the whole checkout, so check that this carrier can carry the forced options on it
-            $canCarryForced        = $capabilities->hasEveryOption($carrierName, $packageType, $forcedOptions);
-            $allowDeliveryOptions  = $canCarryForced
-                                     && ! $hidesForProduct
-                                     && ($allowPickup || $allowStandardDelivery || $allowMorningDelivery || $allowEveningDelivery);
-
-            if ($allowDeliveryOptions && $packageType === PackageType::MAILBOX_NAME) {
-                $allowDeliveryOptions = $this->packageTypeResolver->fitsMailboxWeight(
-                    $items,
-                    $carrierName,
-                    $capabilities->getWeightRangeFor($carrierName, PackageType::MAILBOX_NAME),
-                    $storeId
-                );
-            }
-
             $carrierSettings[$carrierName] = [
-                'allowDeliveryOptions'  => $allowDeliveryOptions,
+                'allowDeliveryOptions'  => true,
                 'allowStandardDelivery' => $allowStandardDelivery,
                 'allowSignature'        => $canHaveSignature && $this->config->getBoolConfig($carrierPath, 'delivery/signature_active'),
                 'allowReceiptCode'      => $canHaveReceiptCode && $this->config->getBoolConfig($carrierPath, 'delivery/receipt_code_active'),
@@ -132,14 +128,14 @@ class CheckoutCarrierSettings
                 'allowPriorityDelivery' => $canHavePriorityDelivery && $this->cartRules->allowsPriorityDelivery($items, $carrierName, $storeId),
                 'allowMorningDelivery'  => $allowMorningDelivery,
                 'allowEveningDelivery'  => $allowEveningDelivery,
-                'allowPickupLocations'  => $canHaveDeliveryType[DeliveryType::PICKUP_NAME] && $allowPickup && ! $hidesForProduct,
+                'allowPickupLocations'  => $canHaveDeliveryType[DeliveryType::PICKUP_NAME] && $allowPickup,
                 // Not a capability the API reports, so never offered, whatever a stored row says.
                 'allowMondayDelivery'   => false,
                 // @TODO INT-1464: no admin field switches it on and the export has no same day time check.
                 'allowSameDayDelivery'  => false,
                 'allowExpressDelivery'  => $allowExpressDelivery,
 
-                'dropOffDays' => $this->getDropOffDays($carrierName),
+                'dropOffDays' => $this->dropOffSettings->dropOffDays($carrierName),
 
                 // because of how the delivery options work, we need to put the correctly calculated price in separate keys:
                 'pricePackageTypeMailbox'      => $basePrice,
@@ -150,6 +146,53 @@ class CheckoutCarrierSettings
         }
 
         return $carrierSettings;
+    }
+
+    /**
+     * Check whether the carrier offers delivery options for this cart: no product hides them, the
+     * capabilities filtered by the forced options carry the package type, one delivery type is on,
+     * and a mailbox cart fits the carrier's mailbox maximum.
+     */
+    public function isCarrierOffered(Quote $quote, int $storeId, string $carrierName, string $packageType, string $country): bool
+    {
+        $items = $quote->getAllItems();
+
+        if ($this->cartRules->hidesDeliveryOptions($items)) {
+            return false;
+        }
+
+        $carrierPath  = Config::getCarrierPath($carrierName);
+        $capabilities = $this->capabilityLookup->forRequest(
+            $storeId,
+            $country,
+            $packageType,
+            null,
+            null,
+            $this->cartRules->getForcedCheckoutOptions($items, $carrierName, $storeId)
+        );
+
+        if (! $capabilities->hasPackageType($carrierName, $packageType)) {
+            return false;
+        }
+
+        $hasDeliveryType = $this->config->getBoolConfig($carrierPath, 'pickup/active')
+            || $this->config->getBoolConfig($carrierPath, 'delivery/active')
+            || ($capabilities->hasDeliveryType($carrierName, $packageType, DeliveryType::MORNING_NAME)
+                && $this->config->getBoolConfig($carrierPath, 'morning/active'))
+            || ($capabilities->hasDeliveryType($carrierName, $packageType, DeliveryType::EVENING_NAME)
+                && $this->config->getBoolConfig($carrierPath, 'evening/active'));
+
+        if (! $hasDeliveryType) {
+            return false;
+        }
+
+        return PackageType::MAILBOX_NAME !== $packageType
+               || $this->packageTypeResolver->fitsMailboxWeight(
+                   $items,
+                   $carrierName,
+                   $capabilities->getWeightRangeFor($carrierName, PackageType::MAILBOX_NAME),
+                   $storeId
+               );
     }
 
     /**
@@ -189,21 +232,5 @@ class CheckoutCarrierSettings
 
         // the difference first, so equal base prices leave the fee exactly as it was
         return max(-$standard, $basePrices[$deliveryType] - $standard + $fee);
-    }
-
-    private function getDropOffDays(string $carrierName): array
-    {
-        $carrierPath = Config::getCarrierPath($carrierName);
-        $dropOffDays = [];
-        for ($weekday = 0; $weekday < 7; $weekday++) {
-            if ($this->config->getBoolConfig($carrierPath, "drop_off_days/day_{$weekday}_active")) {
-                $dropOffDays[] = (object) [
-                    'weekday'    => $weekday,
-                    'cutoffTime' => $this->config->getTimeConfig($carrierPath, "drop_off_days/cutoff_time_$weekday"),
-                ];
-            }
-        }
-
-        return $dropOffDays;
     }
 }
