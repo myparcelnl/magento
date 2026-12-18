@@ -92,7 +92,7 @@ class CarrierConfigurationImport extends Action implements HttpPostActionInterfa
         $this->reloadConfig();
         // After the reload, because it reads config.
         $this->accountSettingsMaintenance->reconcile();
-        // The page reloads when the row changed, so the message waits in the session.
+        // The admin reloads to see the changed sections, so the message waits in the session for that page.
         if ($changed) {
             $this->messageManager->addSuccessMessage(__('MyParcel Backoffice settings imported.'));
         }
