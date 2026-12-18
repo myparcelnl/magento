@@ -207,7 +207,7 @@ class ShipmentOption
         return strtolower((string) preg_replace('/(?<!^)[A-Z]/', '_$0', $v2Name));
     }
 
-    /** Whether the option holds an amount, not on/off. */
+    /** Whether the export fills the option with an amount of its own, not on/off. */
     public static function isAmount(string $option): bool
     {
         return in_array($option, self::AMOUNT_OPTIONS, true);

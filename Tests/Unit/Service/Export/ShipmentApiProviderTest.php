@@ -7,7 +7,7 @@ use MyParcelNL\Magento\Service\Export\ShipmentApiClientFactory;
 use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Api\ShipmentApi;
 
-it('sends the API feature flags on every request of the ShipmentApi client', function () {
+it('passes the API feature flags to the ShipmentApi client', function () {
     $factory = Mockery::mock(ShipmentApiClientFactory::class);
     // Without it the API refuses no_tracking on a shipment and still offers the deprecated tracked.
     $factory->shouldReceive('create')
@@ -25,7 +25,7 @@ it('builds one client per api key', function () {
         ->and($provider->clientFor('other-key'))->not->toBe($provider->clientFor('test-key'));
 });
 
-it('sends the API feature flags on the label and return requests too', function () {
+it('configures the label and return HTTP client with the API feature flags', function () {
     $di = simplexml_load_file(dirname(__DIR__, 4) . '/etc/di.xml');
     $headers = $di->xpath(
         "//virtualType[@name='MyParcelNL\\Magento\\Service\\Export\\HttpClient']/arguments/argument[@name='config']/item[@name='headers']"

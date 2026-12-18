@@ -131,7 +131,8 @@ class CapabilitySet
     }
 
     /**
-     * Get every option offered that a shipment can take, in the order of ShipmentOption::DEFINITIONS.
+     * Get every option offered that a shipment can take: the rows of ShipmentOption::DEFINITIONS in
+     * their order, then the rest.
      *
      * @return string[] module option names
      */

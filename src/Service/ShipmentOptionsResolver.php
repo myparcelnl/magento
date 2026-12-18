@@ -100,9 +100,6 @@ class ShipmentOptionsResolver
     /**
      * The insured amount for this shipment, in whole euros, bounded by what the account's contract
      * allows for this destination and package type.
-     *
-     * This is the **only** clamp. Both inputs pass through it: an amount posted from the
-     * admin New Shipment form and the amount the merchant's configuration resolves to.
      */
     private function getInsurance(): int
     {
@@ -112,6 +109,7 @@ class ShipmentOptionsResolver
     }
 
     /**
+     * The only clamp: the posted, the configured and the required insurance amount all pass through it.
      * Falls open: bounds we cannot resolve leave the amount alone and let the API decide, rather than
      * shipping a parcel less insured than the merchant asked for.
      */
@@ -436,6 +434,7 @@ class ShipmentOptionsResolver
         }
 
         // The position breaks ties, because usort() is not stable before PHP 8.
+        // @TODO INT-2124: drop the position when PHP 8 is the minimum.
         usort($ranked, static function (array $left, array $right): int {
             return [$left[0], $left[1]] <=> [$right[0], $right[1]];
         });
