@@ -1112,7 +1112,7 @@ class UpgradeData implements UpgradeDataInterface
             $this->renameUpsSettingsPath->run();
             $this->removePickupMailboxRows->run();
             if ('' !== (string) $context->getVersion()) {
-                // The checkout offers only contracted carriers, and no row imported before 6.0.0 holds the contract.
+                // The settings form takes its carriers from the stored contract, and no row before 6.0.0 holds one.
                 $this->importAccountSettings->run();
             }
         }
