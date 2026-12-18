@@ -58,8 +58,9 @@ it('offers a reported carrier the SDK knows, and ignores one it does not', funct
 });
 
 it('falls back to the exportable carriers of the stored contract when capabilities could not be reached', function () {
-    // The live lookup answers permissive on any API failure. The stored contract is what the checkout
-    // and the settings form read, so the three agree and a blip does not block label creation.
+    // The live lookup answers permissive on any API failure. The settings form reads the same stored
+    // contract, so the two forms agree and a blip does not block label creation. The checkout has no
+    // such fallback: it offers no carrier until capabilities answer.
     $formData = createFormDataWith(CapabilitySet::permissive(), [], 0, 0, 0, ['DPD', 'HOOPLA', 'POSTNL']);
 
     expect(getFormCarrierNames($formData))->toBe(['dpd', 'postnl'])
