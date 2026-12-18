@@ -164,6 +164,7 @@ Installation and configuration manual,Installations- og konfigurationsvejledning
 Full changelog,Komplet ændringslog
 Installation and configuration instructions,Installations- og konfigurationsvejledning
 Do you want to know what they are doing in the near future? Below you can find the schedule for Magento 2. Do you have any suggestions or ideas? They are always welcome. That way we will continue to improve the extension together.,"Vil du vide, hvad de arbejder på i den nærmeste fremtid? Nedenfor finder du planen for Magento 2. Har du forslag eller idéer? De er altid velkomne. På den måde forbedrer vi udvidelsen sammen."
+API key,API-nøgle
 API key is not known. Go to the settings in the backoffice to create an API key. Fill the API key in the settings.,API-nøglen er ikke kendt. Gå til indstillingerne i backoffice for at oprette en API-nøgle. Indtast API-nøglen i indstillingerne.
 Basic settings,Grundlæggende indstillinger
 Delivery settings,Levering
@@ -384,6 +385,7 @@ Pickup at DHL location,Afhentning på DHL-lokation
 Pickup at DPD location,Afhentning på DPD-lokation
 Pickup at GLS location,Afhentning på GLS-lokation
 PostNL settings,PostNL indstillinger
+%1 settings,%1 indstillinger
 Priority delivery fee,Prioritetsleveringsgebyr
 Priority delivery title,Prioritetsleveringstitel
 Receipt code from price (€),Kvitteringskode fra pris (€)

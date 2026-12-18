@@ -81,6 +81,15 @@ it('takes the carriers from capabilities, in their order, and none when they cou
     ]))->toBe(['myparcelnl_magento_general', 'myparcelnl_magento_bpost_settings', 'myparcelnl_magento_postnl_settings']);
 });
 
+it('titles each carrier tab with one msgid and the carrier name as its argument', function () {
+    $sections = Generator::for(CapabilitySet::fromContractDefinitionItems([
+        contractDefinitionItem(['carrier' => 'BPOST']),
+    ]))->toArray()['sections'];
+
+    expect([$sections[1]['label'], $sections[1]['labelArguments']])->toBe(['%1 settings', ['bpost']])
+        ->and($sections[0]['labelArguments'])->toBe([]);
+});
+
 it('offers the international mailbox only for a carrier the account flag names', function () {
     $items = [
         contractDefinitionItem(['carrier' => 'POSTNL', 'packageTypes' => ['PACKAGE', 'MAILBOX']]),

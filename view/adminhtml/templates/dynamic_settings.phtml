@@ -37,7 +37,7 @@ $isDefaultScope = ScopeConfigInterface::SCOPE_TYPE_DEFAULT === $currentScopeName
                            role="tab"
                            aria-selected="<?= $index === 0 ? 'true' : 'false' ?>"
                            data-tab="<?= $escaper->escapeHtmlAttr($section['id']) ?>">
-                            <?= $escaper->escapeHtml(__($section['label'])) ?>
+                            <?= $escaper->escapeHtml(__($section['label'], ...$section['labelArguments'])) ?>
                         </a>
                     </li>
                 <?php endforeach; ?>
