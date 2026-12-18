@@ -206,7 +206,7 @@ class ConfigChange implements ObserverInterface
     {
         if ([] !== $paths) {
             Logger::notice(sprintf(
-                'MyParcel settings: not saved, because the form at %s %d does not offer them: %s',
+                'MyParcel settings: not saved, because the form at %s %d does not accept them: %s',
                 $scope,
                 $scopeId,
                 implode(', ', $paths)
