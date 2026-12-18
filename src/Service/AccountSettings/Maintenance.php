@@ -6,14 +6,11 @@ namespace MyParcelNL\Magento\Service\AccountSettings;
 
 use Magento\Config\Model\ResourceModel\Config\Data\CollectionFactory;
 use Magento\Framework\App\Cache\TypeListInterface;
-use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\Config\Storage\WriterInterface;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\StoredAnswers;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Hash\Fingerprint;
-use MyParcelNL\Magento\Service\LogContext;
 use Psr\Log\LoggerInterface;
-use Throwable;
 
 /**
  * Deletes stored account settings rows and stored capabilities answers whose api key is configured
@@ -21,36 +18,30 @@ use Throwable;
  *
  * Invariants:
  *  - Idempotent, so calling it after every config save costs nothing when there is nothing to do.
- *  - Never deletes when the live key set is empty: that means a fresh install or a failed read.
+ *  - Never deletes when the live key set is empty: that means a fresh install.
  */
 class Maintenance
 {
     private const CONFIG_CACHE_TYPE = 'config';
 
-    private CollectionFactory    $collectionFactory;
-    private WriterInterface      $configWriter;
-    private TypeListInterface    $cacheTypeList;
-    private ScopeConfigInterface $scopeConfig;
-    private Config               $config;
-    private Fingerprint          $fingerprint;
-    private LoggerInterface      $logger;
-    private StoredAnswers        $storedAnswers;
+    private CollectionFactory $collectionFactory;
+    private WriterInterface   $configWriter;
+    private TypeListInterface $cacheTypeList;
+    private Fingerprint       $fingerprint;
+    private LoggerInterface   $logger;
+    private StoredAnswers     $storedAnswers;
 
     public function __construct(
-        CollectionFactory    $collectionFactory,
-        WriterInterface      $configWriter,
-        TypeListInterface    $cacheTypeList,
-        ScopeConfigInterface $scopeConfig,
-        Config               $config,
-        Fingerprint          $fingerprint,
-        LoggerInterface      $logger,
-        StoredAnswers        $storedAnswers
+        CollectionFactory $collectionFactory,
+        WriterInterface   $configWriter,
+        TypeListInterface $cacheTypeList,
+        Fingerprint       $fingerprint,
+        LoggerInterface   $logger,
+        StoredAnswers     $storedAnswers
     ) {
         $this->collectionFactory = $collectionFactory;
         $this->configWriter      = $configWriter;
         $this->cacheTypeList     = $cacheTypeList;
-        $this->scopeConfig       = $scopeConfig;
-        $this->config            = $config;
         $this->fingerprint       = $fingerprint;
         $this->logger            = $logger;
         $this->storedAnswers     = $storedAnswers;
@@ -106,9 +97,8 @@ class Maintenance
     }
 
     /**
-     * Get every configured api key. Reads twice on purpose: the database rows see a write made earlier
-     * in this request (reconcile() runs right after one), and the scoped reads see a key locked
-     * into app/etc/env.php, which has no row.
+     * Get every api key stored in a config row. Reads the rows, not ScopeConfig: reconcile() runs right
+     * after a write in this request. A key that only app/etc/env.php holds is not supported.
      *
      * @return string[]
      */
@@ -118,24 +108,6 @@ class Maintenance
 
         foreach ($this->configRows(Config::XML_PATH_API_KEY) as $row) {
             $this->collectKey($keys, (string) $row->getData('value'));
-        }
-
-        try {
-            $coordinates = $this->config->getScopeCoordinates();
-        } catch (Throwable $e) {
-            $this->logger->warning(
-                'Could not enumerate scopes while reconciling MyParcel account settings',
-                LogContext::of($e)
-            );
-            return [];
-        }
-
-        foreach ($coordinates as [$scope, $scopeId]) {
-            $value = ScopeConfigInterface::SCOPE_TYPE_DEFAULT === $scope
-                ? $this->scopeConfig->getValue(Config::XML_PATH_API_KEY)
-                : $this->scopeConfig->getValue(Config::XML_PATH_API_KEY, $scope, $scopeId);
-
-            $this->collectKey($keys, (string) $value);
         }
 
         return array_keys($keys);
