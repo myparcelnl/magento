@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use MyParcelNL\Magento\Service\AccountSettings\AccountLookup;
-use MyParcelNL\Magento\Service\AccountSettings\PostnlMailboxInternational;
+use MyParcelNL\Magento\Service\AccountSettings\MailboxInternational;
 use MyParcelNL\Magento\Service\CartShippingRules;
 use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
 use MyParcelNL\Magento\Service\Export\FulfilmentExport;
@@ -36,7 +36,7 @@ $statelessServices = [
     StatusOrderSelection::class       => [StatusOrderSelection::class],
     PpsBarcodeUpdate::class           => [PpsBarcodeUpdate::class],
     FulfilmentOrders::class           => [FulfilmentOrders::class],
-    PostnlMailboxInternational::class => [PostnlMailboxInternational::class],
+    MailboxInternational::class       => [MailboxInternational::class],
     AccountLookup::class              => [AccountLookup::class],
     GridCell::class                   => [GridCell::class],
     InsuranceAmountField::class       => [InsuranceAmountField::class],

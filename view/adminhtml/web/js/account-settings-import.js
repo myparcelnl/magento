@@ -3,7 +3,8 @@ define(['jquery', 'mage/loader'], function ($) {
 
     /**
      * Bound via data-mage-init on the settings_button.phtml root div. config keys: ajaxUrl, buttonId,
-     * apiKeyFieldId, scopeName, scopeId, successLabel, failurePrefix, failureLabel, unsavedLabel.
+     * apiKeyFieldId, scopeName, scopeId, successLabel, changedLabel, reloadLabel, failurePrefix,
+     * failureLabel, unsavedLabel.
      *
      * The button is disabled while the api key field is disabled (the scope inherits the key) and while
      * the request runs. fetch() does not pass through loaderAjax, so the overlay is started by hand.
@@ -23,6 +24,19 @@ define(['jquery', 'mage/loader'], function ($) {
             notice.className = 'message ' + className;
             notice.textContent = message;
             notice.hidden = false;
+        }
+
+        function reloadLink() {
+            const link = document.createElement('a');
+
+            link.href = '#';
+            link.textContent = config.reloadLabel;
+            link.addEventListener('click', function (event) {
+                event.preventDefault();
+                window.location.reload();
+            });
+
+            return link;
         }
 
         function messageFrom(answer, fallback) {
@@ -65,7 +79,16 @@ define(['jquery', 'mage/loader'], function ($) {
                         return;
                     }
 
-                    report('message-success', config.successLabel);
+                    if (!answer.changed) {
+                        report('message-success', config.successLabel);
+
+                        return;
+                    }
+
+                    // The carrier sections come from the imported contract, so only a reload shows them.
+                    // The admin reloads: a reload at once would lose the unsaved changes in the form.
+                    report('message-success', config.changedLabel);
+                    notice.append(' ', reloadLink());
                 });
             }).catch(function () {
                 // A non-JSON body or a dropped connection: the log is the only place left to look.

@@ -15,8 +15,12 @@ name from the capabilities response key (`noTracking` becomes `no_tracking`). Th
 renders it under a label read from that name, and `MagentoCollection` reads its checkbox through
 `mypa_rendered_options[]`. `ShipmentOptionsResolver::resolve()` decides it, and
 `OrderShipmentOptions` sends it. Combination rules come from the capabilities `requires` and
-`excludes`, which `resolve()` applies. Only the label needs work: add its translation to every
-locale file in `i18n/` except `en_US.csv`.
+`excludes`, which `resolve()` applies. The settings form adds an `Automate '<label>'` toggle for it.
+
+The option's label and each settings form text is a msgid with a row in every locale file in `i18n/`
+except `en_US.csv`. The form builds some msgids from the label, so a new label needs a row for each of
+them; the facts below say which. `SettingsFormTranslationsTest` fails when an option in
+`ShipmentOption::DEFINITIONS` lacks a row.
 
 Add code only for what capabilities cannot say.
 
@@ -28,10 +32,17 @@ what each fact does.
 
 - **A label of its own:** `label`, and its translation in `i18n/`. Without one, the label is the
   name with spaces and a capital (`no_tracking` is "No tracking"), translated through `i18n/`. The shipping method title shows the label when the option is on.
-- **A checkout fee:** `checkout`. The rate adds the fee from `delivery/<name>_fee`, and the checkout
-  widget shows it as `price<Name>` (`only_recipient` is `priceOnlyRecipient`).
-- **A mailbox option:** `mailbox`. The same, with the fee from `mailbox/<name>_fee`. Add that
-  setting to `etc/dynamic_settings.json`.
+  `settingsLabel` and `tooltip` give the settings form its own label and tooltip. Each one is a
+  msgid. Where the settings form builds a msgid from `<label>`, it uses `settingsLabel` when that is
+  set.
+- **A fee or a from-price:** `checkout` for an option with a checkout fee, `fromPrice` (and
+  `fromPriceTooltip`) for one that the settings automate above an order total. The rate adds the fee
+  from `delivery/<name>_fee`, and the checkout widget shows it as `price<Name>` (`only_recipient` is
+  `priceOnlyRecipient`). `checkout` adds the msgids `<label>` and `<label> fee` to the delivery
+  group, and `fromPriceTooltip` adds `'<label>' operates above a certain order total amount`.
+- **A mailbox option:** `mailbox`. Its settings then go in the mailbox group, not in the default
+  options group, and its fee is `mailbox/<name>_fee`. It adds the msgids `<label>` and
+  `<label> fee` to the mailbox group.
 - **A place in the fail-open form:** `toggle`. The New Shipment form shows these options when
   capabilities could not be read. Each toggle is also a key stored on every order.
   `Tests/Unit/Model/Shipment/ShipmentOptionParityTest.php` fails when a toggle does not reach the
@@ -42,10 +53,10 @@ form.
 
 ### An option in the checkout
 
-`checkout` gives the fee to the rate and to the widget. The checkout widget must support the option,
-and `Service\CheckoutCarrierSettings::getCarrierSettings()` must switch it on: add its `allow<Name>`
-key, from `hasOption()` and `delivery/<name>_active`. Add `delivery/<name>_active` and `delivery/<name>_fee` to
-`etc/dynamic_settings.json` for each carrier that offers the option, as `signature` does.
+`checkout` adds the settings fields, the fee in the rate and the price in the widget. The checkout
+widget must support the option, and `Service\CheckoutCarrierSettings::getCarrierSettings()` must
+switch it on: add its `allow<Name>` key, from `hasOption()` and `delivery/<name>_active`, as
+`signature` does.
 
 ### A rule that capabilities do not give
 

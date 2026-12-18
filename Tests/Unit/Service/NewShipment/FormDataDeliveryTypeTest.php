@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use MyParcelNL\Magento\Service\NewShipment\FormData;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
-use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
@@ -12,7 +11,7 @@ use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 /** Check whether the form offers receipt code, which only standard delivery takes, for PostNL package. */
 function hasFormReceiptCode(FormData $formData): bool
 {
-    return in_array(ShipmentOption::RECEIPT_CODE, getFormOptions($formData, Carrier::POSTNL, PackageType::PACKAGE_NAME), true);
+    return in_array(ShipmentOption::RECEIPT_CODE, getFormOptions($formData, 'postnl', PackageType::PACKAGE_NAME), true);
 }
 
 function createFormDataFor(?string $deliveryTypeName, string $incrementId = '100000042'): FormData
@@ -22,7 +21,7 @@ function createFormDataFor(?string $deliveryTypeName, string $incrementId = '100
         'deliveryOptions' => json_encode(
             null === $deliveryTypeName ? [] : ['deliveryType' => $deliveryTypeName]
         ),
-    ]);
+    ], 0, 0, 0, ['POSTNL']);
 }
 
 it('resolves a known delivery type without logging', function () {
@@ -58,7 +57,7 @@ it('withholds the receipt code option when the delivery type is unrecognised', f
     // beating the capability answer rather than agreeing with it.
     $formData = createFormDataFor('teleport');
 
-    expect(getFormOptions($formData, Carrier::POSTNL, PackageType::PACKAGE_NAME))
+    expect(getFormOptions($formData, 'postnl', PackageType::PACKAGE_NAME))
         ->not->toContain(ShipmentOption::RECEIPT_CODE)
         ->toContain(ShipmentOption::SIGNATURE);
 });
@@ -76,7 +75,7 @@ it('reads the delivery type of the legacy time shape', function () {
 
     $formData = createFormDataWith(CapabilitySet::permissive(), [
         'deliveryOptions' => json_encode(['carrier' => 'postnl', 'time' => [['type' => DeliveryType::EVENING]]]),
-    ]);
+    ], 0, 0, 0, ['POSTNL']);
 
     // A standard read would offer receipt code.
     expect(hasFormReceiptCode($formData))->toBeFalse();

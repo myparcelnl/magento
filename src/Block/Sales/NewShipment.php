@@ -68,9 +68,9 @@ class NewShipment extends AbstractItems
     }
 
     /** Get the order weight in grams, or the digital stamp default weight for a weightless order. */
-    public function getDigitalStampWeight(): int
+    public function getDigitalStampWeight(string $carrierName): int
     {
-        return $this->formData->getDigitalStampWeight();
+        return $this->formData->getDigitalStampWeight($carrierName);
     }
 
     /** Get the package type name to pre-select; see FormData::getPackageTypeName(). */

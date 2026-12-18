@@ -71,7 +71,6 @@ Automate 'Insurance € 500',Automatiser 'Forsikret op til € 500'
 Automate 'Insure shipments to Belgium',Automatiser 'Forsikr forsendelser til Belgien'
 Automate Priority delivery (mailbox),Automatiser prioriteret levering (brevkasse)
 Automatically enable priority delivery for mailbox packages during export,Aktivér automatisk prioriteret levering for brevkassepakker under eksport
-Note: Monday delivery is only possible when the package is delivered before 15.00 on Saturday at the designated PostNL locations.,"Bemærk: Mandagslevering er kun mulig, når pakken afleveres inden kl. 15:00 lørdag på de udpegede PostNL-steder."
 'Signature on receipt' operates above a certain order total amount,"'Underskrift ved modtagelse' aktiveres, når det samlede beløb overstiger beløbet ovenfor"
 The age check is intended for parcel shipments for which the recipient must show 18+ by means of a proof of identity. With this shipping option Signature on receipt and Only recipient are included. The age 18+ is further excluded from the delivery options morning and evening delivery.,"Alderskontrollen er beregnet til pakteforsendelser, hvor modtageren skal vise 18+ ved hjælp af et identitetsdokument. Med denne forsendelsesmulighed er underskrift ved modtagelse og kun modtager inkluderet. Aldersgrænse 18+ er desuden udelukket fra leveringsmulighederne morgen- og aftenlevering."
 'Insurance € 500' operates above a certain order total amount.,"'Forsikret op til € 500' aktiveres, når det samlede beløb overstiger beløbet ovenfor."
@@ -97,8 +96,6 @@ If age check is active then the evening delivery is not possible,"Hvis alderskon
 If age check is active then the morning delivery is not possible,"Hvis alderskontrol er aktiv, er morgenlevering ikke mulig"
 Morning delivery fee,Gebyr for morgenlevering
 Evening delivery active,Aftenlevering aktiv
-Monday delivery,Mandagslevering
-Delivery on monday may require special conditions compared to other (week)days including but not limited to fee and cutoff time.,"Levering om mandagen kan kræve særlige betingelser sammenlignet med andre (uge)dage, herunder, men ikke begrænset til, gebyr og deadline."
 Number of days,Antal dage
 Delivery enabled,Levering aktiveret
 Receipt code,Modtagelseskode
@@ -164,6 +161,7 @@ Installation and configuration manual,Installations- og konfigurationsvejledning
 Full changelog,Komplet ændringslog
 Installation and configuration instructions,Installations- og konfigurationsvejledning
 Do you want to know what they are doing in the near future? Below you can find the schedule for Magento 2. Do you have any suggestions or ideas? They are always welcome. That way we will continue to improve the extension together.,"Vil du vide, hvad de arbejder på i den nærmeste fremtid? Nedenfor finder du planen for Magento 2. Har du forslag eller idéer? De er altid velkomne. På den måde forbedrer vi udvidelsen sammen."
+API key,API-nøgle
 API key is not known. Go to the settings in the backoffice to create an API key. Fill the API key in the settings.,API-nøglen er ikke kendt. Gå til indstillingerne i backoffice for at oprette en API-nøgle. Indtast API-nøglen i indstillingerne.
 Basic settings,Grundlæggende indstillinger
 Delivery settings,Levering
@@ -304,7 +302,6 @@ Packet,Lille pakke
 Signature,Underskrift ved modtagelse
 Priority delivery,Prioriteret levering
 Only Recipient,Kun modtager
-Monday delivery,Mandagslevering
 Saturday delivery,Lørdagslevering
 Load more,Indlæs flere
 Options,Muligheder
@@ -350,7 +347,6 @@ Pop-up map title,Titel for pop-up-kort
 Pop-up map open button text,Tekst for 'åbn kort'-knap i pop-up
 Pop-up map confirm button text,Tekst for bekræft-knap i pop-up
 Delivery options header,Header for leveringsmuligheder
-Monday delivery title,Titel for mandagslevering
 Receipt code title,Titel for modtagelseskode
 Exclude parcel lockers,Udeluk pakkebokse
 Price shown in delivery options,Pris vist i leveringsmuligheder
@@ -375,7 +371,6 @@ Insure orders up to (Local),Forsikr ordrer op til (Lokal)
 Insure orders up to (ROW),Forsikr ordrer op til (ROW)
 International mailbox,International postkasse
 Mode,Tilstand
-Monday delivery fee,Mandag leveringsgebyr
 Only recipient,Kun modtager
 Only recipient fee,Kun modtager gebyr
 Only recipient from price (€),Kun modtager fra pris (€)
@@ -384,10 +379,10 @@ Pickup at DHL location,Afhentning på DHL-lokation
 Pickup at DPD location,Afhentning på DPD-lokation
 Pickup at GLS location,Afhentning på GLS-lokation
 PostNL settings,PostNL indstillinger
+%1 settings,%1 indstillinger
 Priority delivery fee,Prioritetsleveringsgebyr
 Priority delivery title,Prioritetsleveringstitel
 Receipt code from price (€),Kvitteringskode fra pris (€)
-Saturday delivery fee,Lørdag leveringsgebyr
 Signature from price (€),Underskrift fra pris (€)
 Small Package settings,Lille pakke indstillinger
 Small Package weight,Lille pakke vægt
@@ -439,7 +434,7 @@ A token is currently configured at this scope.,Der er i øjeblikket konfigureret
 "Covers only this store. Issuing this token removes this store from the default-scope token's view and from any parent-website token's view: it is now exclusively owned by this store-view-scoped token.",Dækker kun denne butik. Udstedelse af dette token fjerner denne butik fra standardomfangstokenets visning og fra enhver overordnet webstedstokens visning: det ejes nu udelukkende af dette butiksvisningsomfangstoken.
 "Covers every store-view in this website not tokened separately at store-view scope. Issuing this token removes these stores from the default-scope token's view; any store-view in this website with its own dedicated token remains invisible to this token.","Dækker alle butiksvisninger i dette websted, der ikke er tokenet separat i butiksvisningsomfang. Udstedelse af dette token fjerner disse butikker fra standardomfangstokenets visning; en butiksvisning med sit eget dedikerede token forbliver usynligt for dette token."
 Covers every store not tokened separately at website or store-view scope.,Dækker alle butikker der ikke er tokenet separat i websted- eller butiksvisningsomfang.
-"Your API key was saved, but the MyParcel account settings could not be imported: %1. Check the API key, then use the Import MyParcel Backoffice settings button.","Din API-nøgle blev gemt, men MyParcel-kontoindstillingerne kunne ikke importeres: %1. Kontrollér API-nøglen, og brug derefter knappen Importer MyParcel Backoffice-indstillinger."
+"Your API key was saved, but the MyParcel account settings could not be imported: %1. Check the API key.","Din API-nøgle blev gemt, men MyParcel-kontoindstillingerne kunne ikke importeres: %1. Kontrollér API-nøglen."
 "MyParcel could not confirm which options this account has, so every option is shown. An option the account does not carry is refused when the shipment is exported.","MyParcel kunne ikke bekræfte, hvilke muligheder denne konto har, så alle muligheder vises. En mulighed, som kontoen ikke har, afvises, når forsendelsen eksporteres."
 No standard weight,Ingen standardvægt
 Create MyParcel consignment,Opret MyParcel forsendelse
@@ -488,7 +483,7 @@ An unexpected error occurred. Please check the log.,Der opstod en uventet fejl. 
 Configuration scope id must be a number.,Id'et for konfigurationsområdet skal være et tal.
 "Configuration scope ""%1"" has no id %2.","Konfigurationsområdet ""%1"" har intet id %2."
 Customs declaration: %1,Toldangivelse: %1
-"carrier ""%1"" is not one this module knows","transportøren ""%1"" er ikke kendt af dette modul"
+"carrier ""%1"" is not one the SDK knows","transportøren ""%1"" er ikke kendt af SDK'et"
 This order is a pickup but its pickup location cannot be read (%1),"Denne ordre er en afhentning, men afhentningsstedet kan ikke læses (%1)"
 this order is a pickup but carries no pickup location,"denne ordre er en afhentning, men har intet afhentningssted"
 %1 label file(s) could not be merged. Please check the log.,%1 labelfil(er) kunne ikke flettes. Tjek loggen.
@@ -504,3 +499,15 @@ this order is a pickup but carries no pickup location,"denne ordre er en afhentn
 "Careful: product weight is not a global attribute in this installation, so a product can weigh a different number per scope. MyParcel still reads every one of them with the unit above.","Pas på: produktvægt er ikke en global attribut i denne installation, så et produkt kan veje et andet tal per omfang. MyParcel læser dem stadig alle med enheden ovenfor."
 Additional insurance,Ekstra forsikring
 Drop off at a postal point,Indlever selv på et posthus
+"Automate 'Fresh food'","Automatiser 'Friske fødevarer'"
+"Automate 'Frozen'","Automatiser 'Frossen'"
+"Automate 'Same day delivery'","Automatiser 'Samme dag-levering'"
+"Automate 'Additional insurance'","Automatiser 'Ekstra forsikring'"
+"Automate 'Drop off at a postal point'","Automatiser 'Indlever selv på et posthus'"
+"Automate 'No tracking'","Automatiser 'Ingen sporing'"
+"Automate 'Saturday delivery'","Automatiser 'Lørdagslevering'"
+"This carrier needs a module update before orders can ship with it.","Denne transportør kræver en modulopdatering, før der kan sendes forsendelser med den."
+"MyParcel could not read the carriers of this account, so no carrier is shown. Check the API key.","MyParcel kunne ikke læse denne kontos transportører, så ingen transportør vises. Kontrollér API-nøglen."
+"%1 needs a module update before orders can ship with it","%1 kræver en modulopdatering, før der kan sendes forsendelser med den"
+MyParcel Backoffice settings imported. Reload the page to see them. Save your other changes first: a reload does not keep them.,MyParcel Backoffice-indstillinger importeret. Genindlæs siden for at se dem. Gem dine andre ændringer først: en genindlæsning bevarer dem ikke.
+Reload the page,Genindlæs siden

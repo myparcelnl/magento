@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MyParcelNL\Magento\Service\NewShipment;
 
 use Magento\Sales\Model\Order;
+use Magento\Store\Model\ScopeInterface;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptionsFactory;
 use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
@@ -15,6 +16,7 @@ use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Model\Shipment\TypeValue;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
+use MyParcelNL\Magento\Service\AccountSettings\ContractDefinitions;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\DigitalStampWeight;
@@ -43,22 +45,26 @@ class FormData
 
     private DefaultOptions $defaultOptions;
 
+    private ContractDefinitions $contractDefinitions;
+
     private bool $deliveryTypeRead = false;
 
     private ?int $deliveryType = null;
 
     public function __construct(
-        Order              $order,
-        CapabilitiesLookup $capabilityLookup,
-        DigitalStampWeight $digitalStampWeight,
-        Weight             $weightService,
-        DefaultOptions     $defaultOptions
+        Order               $order,
+        CapabilitiesLookup  $capabilityLookup,
+        DigitalStampWeight  $digitalStampWeight,
+        Weight              $weightService,
+        DefaultOptions      $defaultOptions,
+        ContractDefinitions $contractDefinitions
     ) {
-        $this->order              = $order;
-        $this->capabilityLookup   = $capabilityLookup;
-        $this->digitalStampWeight = $digitalStampWeight;
-        $this->weightService      = $weightService;
-        $this->defaultOptions     = $defaultOptions;
+        $this->order               = $order;
+        $this->capabilityLookup    = $capabilityLookup;
+        $this->digitalStampWeight  = $digitalStampWeight;
+        $this->weightService       = $weightService;
+        $this->defaultOptions      = $defaultOptions;
+        $this->contractDefinitions = $contractDefinitions;
     }
 
     /** Check whether the carrier's settings turn this option ('signature', 'only_recipient') on by default. */
@@ -68,13 +74,13 @@ class FormData
     }
 
     /** Get the order weight in grams, or the digital stamp default weight for a weightless order. */
-    public function getDigitalStampWeight(): int
+    public function getDigitalStampWeight(string $carrierName): int
     {
         // Not convertToGrams(): it gives DEFAULT_WEIGHT for a weightless order, never 0.
         $weight = $this->weightService->convertToGramsOrZero((float) $this->order->getWeight());
 
         if (0 === $weight) {
-            $weight = $this->defaultOptions->getDigitalStampDefaultWeight();
+            $weight = $this->defaultOptions->getDigitalStampDefaultWeight($carrierName);
         }
 
         return $weight;
@@ -172,14 +178,24 @@ class FormData
     }
 
     /**
-     * Get the carriers to offer. A carrier without settings in this module has no fee, no active flag
-     * and no drop-off days, so it is not offered.
+     * Get the carriers to offer: those the account has a contract for that the module can export. The
+     * settings form lists every contracted carrier; a shipment on a carrier the module cannot export
+     * would fail at label time.
+     *
+     * The live lookup answers permissive on any API failure. Then the stored contract of the order's
+     * store answers instead, so a blip does not block label creation. With neither there is no
+     * carrier, and the form says so.
      *
      * @return string[]
      */
     private function getCarriers(): array
     {
-        return $this->getCapabilities()->configuredCarriers();
+        $capabilities = $this->getCapabilities();
+        $carriers     = $capabilities->isPermissive()
+            ? $this->contractDefinitions->forScope(ScopeInterface::SCOPE_STORES, (int) $this->order->getStoreId())->carriers()
+            : $capabilities->carriers();
+
+        return array_values(array_filter($carriers, [Carrier::class, 'isExportable']));
     }
 
     /**
@@ -274,7 +290,7 @@ class FormData
                         ? $this->getInsuranceField($carrierName, $packageTypeName)
                         : null,
                     'weights'   => PackageType::DIGITAL_STAMP === $packageTypeId
-                        ? $this->getDigitalStampWeightOptions()
+                        ? $this->getDigitalStampWeightOptions($carrierName)
                         : null,
                 ];
             }
@@ -296,9 +312,9 @@ class FormData
      *
      * @return array<int,array{value:int,label:\Magento\Framework\Phrase,selected:bool}>
      */
-    private function getDigitalStampWeightOptions(): array
+    private function getDigitalStampWeightOptions(string $carrierName): array
     {
-        $selected = $this->digitalStampWeight->valueFor($this->getDigitalStampWeight());
+        $selected = $this->digitalStampWeight->valueFor($this->getDigitalStampWeight($carrierName));
 
         return array_map(
             static function (array $option) use ($selected): array {

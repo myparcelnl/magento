@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 use MyParcelNL\Magento\Service\NewShipment\FormData;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
-use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Source\DigitalStampWeightOptions;
-use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\DigitalStampWeight;
 
 /*
@@ -19,20 +17,27 @@ use MyParcelNL\Magento\Service\DigitalStampWeight;
 function createFormDataWeighing(int $orderWeightGrams): FormData
 {
     // The configured default weight stays at zero, so the weightless case stays weightless.
-    return createFormDataWith(CapabilitySet::permissive(), ['getWeight' => (float) $orderWeightGrams], $orderWeightGrams);
+    return createFormDataWith(
+        CapabilitySet::permissive(),
+        ['getWeight' => (float) $orderWeightGrams],
+        $orderWeightGrams,
+        0,
+        0,
+        ['POSTNL']
+    );
 }
 
-/** Get the weight options of PostNL digital stamp on the form. */
-function getFormStampWeights(FormData $formData): array
+/** Get the weight options of the carrier's digital stamp on the form. */
+function getFormStampWeights(FormData $formData, string $carrier = 'postnl'): array
 {
-    return getFormPackageType($formData, Carrier::POSTNL, PackageType::DIGITAL_STAMP_NAME)['weights'];
+    return getFormPackageType($formData, $carrier, PackageType::DIGITAL_STAMP_NAME)['weights'];
 }
 
 /** @return int[] values of the selected buckets */
-function getSelectedWeights(FormData $formData): array
+function getSelectedWeights(FormData $formData, string $carrier = 'postnl'): array
 {
     return array_column(
-        array_filter(getFormStampWeights($formData), static fn (array $option): bool => $option['selected']),
+        array_filter(getFormStampWeights($formData, $carrier), static fn (array $option): bool => $option['selected']),
         'value'
     );
 }
@@ -46,16 +51,30 @@ it('selects exactly one option, and "No standard weight" for a weightless order'
 });
 
 it('uses the configured default weight for a weightless order', function () {
-    $formData = createFormDataWith(CapabilitySet::permissive(), [], 0, 50);
+    $formData = createFormDataWith(CapabilitySet::permissive(), [], 0, 50, 0, ['POSTNL']);
 
-    expect($formData->getDigitalStampWeight())->toBe(50)
+    expect($formData->getDigitalStampWeight('postnl'))->toBe(50)
         ->and(getSelectedWeights($formData))->toBe([50]);
+});
+
+it('uses the configured default weight of the asked carrier', function () {
+    $formData = createFormDataWith(
+        CapabilitySet::permissive(),
+        [],
+        0,
+        ['dpd' => 50, 'postnl' => 20],
+        0,
+        ['DPD', 'POSTNL']
+    );
+
+    expect([$formData->getDigitalStampWeight('dpd'), $formData->getDigitalStampWeight('postnl')])->toBe([50, 20])
+        ->and(getSelectedWeights($formData, 'dpd'))->toBe([50]);
 });
 
 it('uses the order weight, not the configured default weight, for an order with a weight', function () {
     $formData = createFormDataWith(CapabilitySet::permissive(), ['getWeight' => 0.3], 300, 50);
 
-    expect($formData->getDigitalStampWeight())->toBe(300);
+    expect($formData->getDigitalStampWeight('postnl'))->toBe(300);
 });
 
 it('selects nothing above the heaviest range rather than guessing', function () {
@@ -73,7 +92,7 @@ it('offers the no-standard-weight option first, unselected for an order with a w
 });
 
 it('offers the admin setting and the form the identical set of weights', function () {
-    $setting = new DigitalStampWeightOptions(Mockery::mock(Config::class), new DigitalStampWeight());
+    $setting = new DigitalStampWeightOptions(new DigitalStampWeight());
 
     expect(array_column($setting->toOptionArray(), 'value'))
         ->toBe(array_column(getFormStampWeights(createFormDataWeighing(0)), 'value'));

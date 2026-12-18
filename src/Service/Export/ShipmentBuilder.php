@@ -94,7 +94,7 @@ class ShipmentBuilder
         $weight          = $this->weight->getShipmentWeightInGrams(
             $magentoTrack,
             $packageType,
-            $this->getDigitalStampPreset($options)
+            $this->getDigitalStampPreset($options, $shipmentOptions->carrierName())
         );
 
         $shipment = (new Shipment())
@@ -184,9 +184,9 @@ class ShipmentBuilder
      * Get the digital stamp weight posted with the export, else the configured default; 0 when neither
      * is set. Read for every package type; Weight uses it for a digital stamp only.
      */
-    private function getDigitalStampPreset(array $options): int
+    private function getDigitalStampPreset(array $options, string $carrierName): int
     {
-        return (int) (($options['digital_stamp_weight'] ?? null) ?: $this->defaultOptions->getDigitalStampDefaultWeight());
+        return (int) (($options['digital_stamp_weight'] ?? null) ?: $this->defaultOptions->getDigitalStampDefaultWeight($carrierName));
     }
 
     /** @throws \RuntimeException with the problems, so one bad shipment does not fail the batch */

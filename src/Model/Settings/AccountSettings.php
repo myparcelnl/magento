@@ -15,8 +15,8 @@ use MyParcelNL\Sdk\Model\BaseModel;
 /**
  * The account and its general settings, from a stored account settings row.
  *
- * getAccount() answers null for a row it cannot use: the order grid reads it while it renders, and the
- * SDK's Account throws on a missing key.
+ * getAccount() answers null for a row it cannot use, because the order grid reads it and a throw
+ * there is a 500.
  */
 class AccountSettings extends BaseModel
 {
