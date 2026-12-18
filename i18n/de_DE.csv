@@ -97,7 +97,6 @@ If age check is active then the evening delivery is not possible,"Wenn die Alter
 If age check is active then the morning delivery is not possible,"Wenn die Altersprüfung aktiv ist, ist die Morgenzustellung nicht möglich"
 Morning delivery fee,Morgenzustellung Kosten
 Evening delivery active,Abendzustellung aktiviert
-Monday delivery,Montagszustellung
 Delivery on monday may require special conditions compared to other (week)days including but not limited to fee and cutoff time.,"Die Zustellung am Montag kann besondere Bedingungen erfordern, die sich von anderen (Wochen-)Tagen unterscheiden, einschließlich, aber nicht beschränkt auf Kosten und Bestellschluss."
 Number of days,Anzahl der Tage
 Delivery enabled,Zustellung aktiviert
@@ -305,7 +304,6 @@ Packet,Kleines Paket
 Signature,Unterschrift bei Empfang
 Priority delivery,Prio-Lieferung
 Only Recipient,Nur Empfänger
-Monday delivery,Montagslieferung
 Saturday delivery,Samstagslieferung
 Load more,Mehr laden
 Options,Optionen
@@ -351,7 +349,6 @@ Pop-up map title,Titel Pop-up-Karte
 Pop-up map open button text,Buttontext 'Karte öffnen' im Pop-up
 Pop-up map confirm button text,Buttontext Bestätigung im Pop-up
 Delivery options header,Lieferoptionen-Header
-Monday delivery title,Titel Montagszustellung
 Receipt code title,Titel Empfangscode
 Exclude parcel lockers,Paketautomaten ausschließen
 Price shown in delivery options,Preis in Lieferoptionen angezeigt
@@ -376,7 +373,6 @@ Insure orders up to (Local),Bestellungen bis versichern (Lokal)
 Insure orders up to (ROW),Bestellungen bis versichern (ROW)
 International mailbox,Internationale Mailbox
 Mode,Modus
-Monday delivery fee,Montagszustellungsgebühr
 Only recipient,Nur Empfänger
 Only recipient fee,Nur-Empfänger-Gebühr
 Only recipient from price (€),Nur Empfänger ab Preis (€)
@@ -389,7 +385,6 @@ PostNL settings,PostNL Einstellungen
 Priority delivery fee,Prioritätszustellungsgebühr
 Priority delivery title,Titel Prioritätszustellung
 Receipt code from price (€),Empfangscode ab Preis (€)
-Saturday delivery fee,Samstagslieferungsgebühr
 Signature from price (€),Unterschrift ab Preis (€)
 Small Package settings,Kleines Paket Einstellungen
 Small Package weight,Kleines Paket Gewicht

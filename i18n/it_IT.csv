@@ -97,7 +97,6 @@ If age check is active then the evening delivery is not possible,"Se il controll
 If age check is active then the morning delivery is not possible,"Se il controllo dell'età è attivo, la consegna mattutina non è possibile"
 Morning delivery fee,Costo consegna mattutina
 Evening delivery active,Consegna serale attiva
-Monday delivery,Consegna del lunedì
 Delivery on monday may require special conditions compared to other (week)days including but not limited to fee and cutoff time.,"La consegna del lunedì può richiedere condizioni particolari rispetto agli altri giorni (della settimana), inclusi a titolo esemplificativo costi e orario limite."
 Number of days,Numero di giorni
 Delivery enabled,Consegna abilitata
@@ -305,7 +304,6 @@ Packet,Piccolo pacco
 Signature,Firma alla consegna
 Priority delivery,Consegna prioritaria
 Only Recipient,Solo destinatario
-Monday delivery,Consegna del lunedì
 Saturday delivery,Consegna del sabato
 Load more,Carica altro
 Options,Opzioni
@@ -351,7 +349,6 @@ Pop-up map title,Titolo mappa pop-up
 Pop-up map open button text,Testo pulsante 'apri mappa' del pop-up
 Pop-up map confirm button text,Testo pulsante conferma del pop-up
 Delivery options header,Intestazione opzioni di consegna
-Monday delivery title,Titolo consegna del lunedì
 Receipt code title,Titolo codice di ricezione
 Exclude parcel lockers,Escludi locker per pacchi
 Price shown in delivery options,Prezzo mostrato nelle opzioni di consegna
@@ -376,7 +373,6 @@ Insure orders up to (Local),Assicura gli ordini fino a (Locale)
 Insure orders up to (ROW),Assicura gli ordini fino a (ROW)
 International mailbox,Cassetta postale internazionale
 Mode,Modalità
-Monday delivery fee,Costo di consegna il lunedì
 Only recipient,Solo destinatario
 Only recipient fee,Costo solo destinatario
 Only recipient from price (€),Solo destinatario dal prezzo (€)
@@ -389,7 +385,6 @@ PostNL settings,Impostazioni PostNL
 Priority delivery fee,Costo di consegna prioritaria
 Priority delivery title,Titolo consegna prioritaria
 Receipt code from price (€),Codice di ricezione dal prezzo (€)
-Saturday delivery fee,Costo di consegna il sabato
 Signature from price (€),Firma dal prezzo (€)
 Small Package settings,Impostazioni pacchetto piccolo
 Small Package weight,Peso del pacchetto piccolo

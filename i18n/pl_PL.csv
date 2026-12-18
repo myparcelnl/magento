@@ -97,7 +97,6 @@ If age check is active then the evening delivery is not possible,"Jeśli weryfik
 If age check is active then the morning delivery is not possible,"Jeśli weryfikacja wieku jest aktywna, dostawa poranna nie jest możliwa"
 Morning delivery fee,Koszt dostawy porannej
 Evening delivery active,Dostawa wieczorna aktywna
-Monday delivery,Dostawa w poniedziałek
 Delivery on monday may require special conditions compared to other (week)days including but not limited to fee and cutoff time.,"Dostawa w poniedziałek może wymagać specjalnych warunków w porównaniu do innych dni (tygodnia), w tym między innymi opłat i godziny granicznej."
 Number of days,Liczba dni
 Delivery enabled,Dostawa włączona
@@ -305,7 +304,6 @@ Packet,Mała paczka
 Signature,Podpis przy odbiorze
 Priority delivery,Dostawa priorytetowa
 Only Recipient,Tylko odbiorca
-Monday delivery,Dostawa w poniedziałek
 Saturday delivery,Dostawa w sobotę
 Load more,Załaduj więcej
 Options,Opcje
@@ -351,7 +349,6 @@ Pop-up map title,Tytuł mapy pop-up
 Pop-up map open button text,Tekst przycisku 'otwórz mapę' pop-up
 Pop-up map confirm button text,Tekst przycisku potwierdzenia pop-up
 Delivery options header,Nagłówek opcji dostawy
-Monday delivery title,Tytuł dostawy w poniedziałek
 Receipt code title,Tytuł kodu odbioru
 Exclude parcel lockers,Wyklucz paczkomaty
 Price shown in delivery options,Cena widoczna w opcjach dostawy
@@ -376,7 +373,6 @@ Insure orders up to (Local),Ubezpieczaj zamówienia do (Lokalny)
 Insure orders up to (ROW),Ubezpieczaj zamówienia do (ROW)
 International mailbox,Międzynarodowa skrzynka pocztowa
 Mode,Tryb
-Monday delivery fee,Koszt dostawy w poniedziałek
 Only recipient,Tylko odbiorca
 Only recipient fee,Koszt tylko odbiorca
 Only recipient from price (€),Tylko odbiorca od ceny (€)
@@ -389,7 +385,6 @@ PostNL settings,Ustawienia PostNL
 Priority delivery fee,Koszt dostawy priorytetowej
 Priority delivery title,Tytuł dostawy priorytetowej
 Receipt code from price (€),Kod odbioru od ceny (€)
-Saturday delivery fee,Koszt dostawy w sobotę
 Signature from price (€),Podpis od ceny (€)
 Small Package settings,Ustawienia małego pakietu
 Small Package weight,Waga małego pakietu
