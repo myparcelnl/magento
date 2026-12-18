@@ -129,12 +129,12 @@ the SDK needs an update.
 `mapToCoreApi()`: the key the module reads from a capabilities response must be the key the SDK
 writes in a request.
 
-**The REST transformers keep their own maps.** `Model\Rest\Transformer\{Carrier,PackageType,
+**The REST transformers answer in Order API names.** `Model\Rest\Transformer\{Carrier,PackageType,
 DeliveryType}Transformer` bind to **Order API** enums while capabilities is **Core API**. The strings
-match today, but they are two generated contracts that can diverge. There is also a live difference:
-`CarrierTransformer::LEGACY_NAME_MAP` maps `ups` but not `upsstandard`, the name the settings
-paths use, so sharing the map would change a shipped versioned response.
-Merging them needs a test for that difference first.
+match today, but they are two generated contracts that can diverge, so each transformer checks its
+answer against the Order API enum. `CarrierTransformer` reads the SDK's carrier table through
+`Carrier::toV2Name()`, and its `LEGACY_NAME_MAP` holds only the stored names without a v2 name there.
+The other two do not use the maps in `src/Model/Shipment/`.
 
 ## Money scales
 
