@@ -7,21 +7,24 @@ use MyParcelNL\Magento\Service\DigitalStampWeight;
 use MyParcelNL\Magento\Model\Source\DigitalStampWeightOptions;
 
 /*
- * The weight buckets the New Shipment form offers, and the admin setting that must offer the
+ * The weight buckets the shipment options form offers, and the admin setting that must offer the
  * same ones.
  */
 
 /**
- * @param int $orderWeightGrams what the order weighs
- * @param int $defaultWeight    the configured default digital stamp weight; 0 is not set
+ * @param int                    $orderWeightGrams what the order weighs
+ * @param int|array<string, int> $defaultWeight    the configured default digital stamp weight, one for
+ *                                                 every carrier or one per carrier name; 0 is not set
  */
-function createOptionsFormWeighing(int $orderWeightGrams, int $defaultWeight = 0): ShipmentOptionsForm
+function createOptionsFormWeighing(int $orderWeightGrams, $defaultWeight = 0): ShipmentOptionsForm
 {
     $weight = Mockery::mock(\MyParcelNL\Magento\Service\Weight::class);
     $weight->shouldReceive('convertToGramsOrZero')->andReturn($orderWeightGrams);
 
     $defaults = Mockery::mock(\MyParcelNL\Magento\Model\Source\DefaultOptions::class);
-    $defaults->shouldReceive('getDigitalStampDefaultWeight')->andReturn($defaultWeight);
+    $defaults->shouldReceive('getDigitalStampDefaultWeight')->andReturnUsing(
+        static fn (string $carrierName): int => is_array($defaultWeight) ? $defaultWeight[$carrierName] ?? 0 : $defaultWeight
+    );
     $defaults->shouldReceive('getSavedDigitalStampWeight')->andReturn(null);
 
     return createShipmentOptionsFormWith(
@@ -34,10 +37,10 @@ function createOptionsFormWeighing(int $orderWeightGrams, int $defaultWeight = 0
 }
 
 /** @return int[] values of the selected buckets */
-function selectedWeights(ShipmentOptionsForm $block): array
+function selectedWeights(ShipmentOptionsForm $block, string $carrier = 'postnl'): array
 {
     return array_column(
-        array_filter($block->getDigitalStampWeightOptions('postnl'), static fn (array $o): bool => $o['selected']),
+        array_filter($block->getDigitalStampWeightOptions($carrier), static fn (array $o): bool => $o['selected']),
         'value'
     );
 }
@@ -55,6 +58,13 @@ it('uses the configured default weight for a weightless order', function () {
 
     expect($block->getDigitalStampWeight('postnl'))->toBe(50)
         ->and(selectedWeights($block))->toBe([50]);
+});
+
+it('uses the configured default weight of the asked carrier', function () {
+    $block = createOptionsFormWeighing(0, ['dpd' => 50, 'postnl' => 20]);
+
+    expect([$block->getDigitalStampWeight('dpd'), $block->getDigitalStampWeight('postnl')])->toBe([50, 20])
+        ->and(selectedWeights($block, 'dpd'))->toBe([50]);
 });
 
 it('uses the order weight, not the configured default weight, for an order with a weight', function () {
