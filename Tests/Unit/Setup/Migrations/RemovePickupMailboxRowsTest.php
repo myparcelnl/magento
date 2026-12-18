@@ -73,7 +73,7 @@ it('is a no-op on a second run', function () {
         ->and($harness->rowAt(Config::getCarrierPath('postnl') . 'mailbox/active'))->not->toBeNull();
 });
 
-it('leaves a path that matches only because `_` is a LIKE wildcard', function () {
+it('removes only the exact pickup mailbox paths', function () {
     $harness = new MyParcelTokenLifecycleHarness();
     $harness->save('myparcelnlXmagentoYfooZsettings/mailbox/pickup_mailbox', '1', 'default', 0);
     $harness->save('myparcelnl_magento_postnl_settings/mailbox/pickupXmailbox', '1', 'default', 0);
