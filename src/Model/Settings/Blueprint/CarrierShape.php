@@ -16,6 +16,11 @@ use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
  */
 final class CarrierShape
 {
+    /** Prefixes of the strings that facts() returns; Catalogue offers a delivery title on them. */
+    public const FACT_PACKAGE_TYPE  = 'packageType:';
+    public const FACT_DELIVERY_TYPE = 'deliveryType:';
+    public const FACT_OPTION        = 'option:';
+
     /** @var string[] */
     private array $packageTypes;
 
@@ -106,15 +111,15 @@ final class CarrierShape
         $facts = [];
 
         foreach ($this->packageTypes as $packageType) {
-            $facts[] = Catalogue::FACT_PACKAGE_TYPE . $packageType;
+            $facts[] = self::FACT_PACKAGE_TYPE . $packageType;
         }
 
         foreach ($this->deliveryTypes as $deliveryType) {
-            $facts[] = Catalogue::FACT_DELIVERY_TYPE . $deliveryType;
+            $facts[] = self::FACT_DELIVERY_TYPE . $deliveryType;
         }
 
         foreach (array_merge($this->defaultOptions, $this->checkoutOptions, $this->mailboxOptions) as $option) {
-            $facts[] = Catalogue::FACT_OPTION . $option;
+            $facts[] = self::FACT_OPTION . $option;
         }
 
         return array_values(array_unique($facts));

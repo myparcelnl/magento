@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace MyParcelNL\Magento\Model\Settings\Blueprint;
+namespace MyParcelNL\Magento\Service\Settings\Blueprint;
 
 use Magento\Config\Model\Config\Source\Yesno;
 use MyParcelNL\Magento\Block\System\Config\Form\ApiAccessTokenButton;
@@ -10,6 +10,10 @@ use MyParcelNL\Magento\Block\System\Config\Form\DeliveryCostsMatrix;
 use MyParcelNL\Magento\Block\System\Config\Form\InsuranceAmount;
 use MyParcelNL\Magento\Block\System\Config\Form\SettingsButton;
 use MyParcelNL\Magento\Block\System\Config\Form\WeightTypeNote;
+use MyParcelNL\Magento\Model\Settings\Blueprint\CarrierShape;
+use MyParcelNL\Magento\Model\Settings\Blueprint\Field;
+use MyParcelNL\Magento\Model\Settings\Blueprint\Group;
+use MyParcelNL\Magento\Model\Settings\Blueprint\Section;
 use MyParcelNL\Magento\Model\Settings\InsuranceAmountSetting;
 use MyParcelNL\Magento\Model\Shipment\Carrier;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
@@ -36,25 +40,21 @@ use MyParcelNL\Magento\Service\Config;
  */
 final class Catalogue
 {
-    public const FACT_PACKAGE_TYPE  = 'packageType:';
-    public const FACT_DELIVERY_TYPE = 'deliveryType:';
-    public const FACT_OPTION        = 'option:';
-
     /** Each title, and the facts that bring it in. No facts means always. */
     private const TITLES = [
         'delivery_title'                 => ['Delivery title', null, []],
         'standard_delivery_title'        => ['Standard delivery Title', self::TIMES_TOOLTIP, []],
-        'signature_title'                => ['Signature on receipt title', null, [self::FACT_OPTION . ShipmentOption::SIGNATURE]],
-        'receipt_code_title'             => ['Receipt code title', null, [self::FACT_OPTION . ShipmentOption::RECEIPT_CODE]],
-        'hide_sender_title'              => ['Hide sender title', null, [self::FACT_OPTION . ShipmentOption::HIDE_SENDER]],
-        'only_recipient_title'           => ['Only recipient title', null, [self::FACT_OPTION . ShipmentOption::ONLY_RECIPIENT]],
-        'priority_delivery_title'        => ['Priority delivery title', null, [self::FACT_OPTION . ShipmentOption::PRIORITY_DELIVERY]],
-        'morning_title'                  => ['Morning title', self::TIMES_TOOLTIP, [self::FACT_DELIVERY_TYPE . DeliveryType::MORNING_NAME]],
-        'evening_title'                  => ['Evening title', self::TIMES_TOOLTIP, [self::FACT_DELIVERY_TYPE . DeliveryType::EVENING_NAME]],
-        'mailbox_title'                  => ['Mailbox title', null, [self::FACT_PACKAGE_TYPE . PackageType::MAILBOX_NAME]],
-        'digital_stamp_title'            => ['Digital stamp title', null, [self::FACT_PACKAGE_TYPE . PackageType::DIGITAL_STAMP_NAME]],
-        'package_small_title'            => ['Packet title', null, [self::FACT_PACKAGE_TYPE . PackageType::PACKAGE_SMALL_NAME]],
-        'pickup_title'                   => ['Pickup title', null, [self::FACT_DELIVERY_TYPE . DeliveryType::PICKUP_NAME]],
+        'signature_title'                => ['Signature on receipt title', null, [CarrierShape::FACT_OPTION . ShipmentOption::SIGNATURE]],
+        'receipt_code_title'             => ['Receipt code title', null, [CarrierShape::FACT_OPTION . ShipmentOption::RECEIPT_CODE]],
+        'hide_sender_title'              => ['Hide sender title', null, [CarrierShape::FACT_OPTION . ShipmentOption::HIDE_SENDER]],
+        'only_recipient_title'           => ['Only recipient title', null, [CarrierShape::FACT_OPTION . ShipmentOption::ONLY_RECIPIENT]],
+        'priority_delivery_title'        => ['Priority delivery title', null, [CarrierShape::FACT_OPTION . ShipmentOption::PRIORITY_DELIVERY]],
+        'morning_title'                  => ['Morning title', self::TIMES_TOOLTIP, [CarrierShape::FACT_DELIVERY_TYPE . DeliveryType::MORNING_NAME]],
+        'evening_title'                  => ['Evening title', self::TIMES_TOOLTIP, [CarrierShape::FACT_DELIVERY_TYPE . DeliveryType::EVENING_NAME]],
+        'mailbox_title'                  => ['Mailbox title', null, [CarrierShape::FACT_PACKAGE_TYPE . PackageType::MAILBOX_NAME]],
+        'digital_stamp_title'            => ['Digital stamp title', null, [CarrierShape::FACT_PACKAGE_TYPE . PackageType::DIGITAL_STAMP_NAME]],
+        'package_small_title'            => ['Packet title', null, [CarrierShape::FACT_PACKAGE_TYPE . PackageType::PACKAGE_SMALL_NAME]],
+        'pickup_title'                   => ['Pickup title', null, [CarrierShape::FACT_DELIVERY_TYPE . DeliveryType::PICKUP_NAME]],
         'pickup_list_button_title'       => ['Pickup list button text', null, []],
         'pickup_map_button_title'        => ['Pickup map button text', null, []],
         'header_delivery_options'        => ['Delivery options header', 'Leave empty to hide the header above the delivery options.', []],
