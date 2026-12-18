@@ -71,7 +71,6 @@ Automate 'Insurance € 500',Automatiser 'Forsikret op til € 500'
 Automate 'Insure shipments to Belgium',Automatiser 'Forsikr forsendelser til Belgien'
 Automate Priority delivery (mailbox),Automatiser prioriteret levering (brevkasse)
 Automatically enable priority delivery for mailbox packages during export,Aktivér automatisk prioriteret levering for brevkassepakker under eksport
-Note: Monday delivery is only possible when the package is delivered before 15.00 on Saturday at the designated PostNL locations.,"Bemærk: Mandagslevering er kun mulig, når pakken afleveres inden kl. 15:00 lørdag på de udpegede PostNL-steder."
 'Signature on receipt' operates above a certain order total amount,"'Underskrift ved modtagelse' aktiveres, når det samlede beløb overstiger beløbet ovenfor"
 The age check is intended for parcel shipments for which the recipient must show 18+ by means of a proof of identity. With this shipping option Signature on receipt and Only recipient are included. The age 18+ is further excluded from the delivery options morning and evening delivery.,"Alderskontrollen er beregnet til pakteforsendelser, hvor modtageren skal vise 18+ ved hjælp af et identitetsdokument. Med denne forsendelsesmulighed er underskrift ved modtagelse og kun modtager inkluderet. Aldersgrænse 18+ er desuden udelukket fra leveringsmulighederne morgen- og aftenlevering."
 'Insurance € 500' operates above a certain order total amount.,"'Forsikret op til € 500' aktiveres, når det samlede beløb overstiger beløbet ovenfor."
@@ -97,7 +96,6 @@ If age check is active then the evening delivery is not possible,"Hvis alderskon
 If age check is active then the morning delivery is not possible,"Hvis alderskontrol er aktiv, er morgenlevering ikke mulig"
 Morning delivery fee,Gebyr for morgenlevering
 Evening delivery active,Aftenlevering aktiv
-Delivery on monday may require special conditions compared to other (week)days including but not limited to fee and cutoff time.,"Levering om mandagen kan kræve særlige betingelser sammenlignet med andre (uge)dage, herunder, men ikke begrænset til, gebyr og deadline."
 Number of days,Antal dage
 Delivery enabled,Levering aktiveret
 Receipt code,Modtagelseskode
