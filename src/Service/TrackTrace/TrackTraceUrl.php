@@ -8,7 +8,7 @@ use MyParcelNL\Magento\Model\Settings\Proposition;
 
 /**
  * The fallback track & trace URL, for a barcode that has no link from the API: a shipment stored
- * before the module read that link, a PPS track without a shipment id, or a barcode on the order row.
+ * before the module read that link, an Order v1 track without a shipment id, or a barcode on the order row.
  *
  * The host is the proposition's own: a Belgian account's consumer portal is not myparcel.me.
  */

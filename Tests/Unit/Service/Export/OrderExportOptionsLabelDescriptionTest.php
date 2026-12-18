@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use MyParcelNL\Magento\Service\Export\OrderShipmentOptions;
+use MyParcelNL\Magento\Service\Export\OrderExportOptions;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 
@@ -16,13 +16,13 @@ function labelDescriptionFor(string $description): string
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::PACKAGE);
 
-    $subject = createOrderShipmentOptions([], null, $defaultOptions, ['print/label_description' => $description], 'DE');
+    $subject = createOrderExportOptions([], null, $defaultOptions, ['print/label_description' => $description], 'DE');
 
-    return (string) $subject->shipmentOptions()->getLabelDescription();
+    return (string) $subject->sdkShipmentOptions()->getLabelDescription();
 }
 
 it('leaves a description that already fits exactly alone', function () {
-    $exact = str_repeat('a', OrderShipmentOptions::LABEL_DESCRIPTION_MAX_LENGTH);
+    $exact = str_repeat('a', OrderExportOptions::LABEL_DESCRIPTION_MAX_LENGTH);
 
     expect(labelDescriptionFor($exact))->toBe($exact);
 });
@@ -31,7 +31,7 @@ it('uses all 45 characters when it truncates', function () {
     // Str::limit puts the ellipsis inside the 45 characters.
     $result = labelDescriptionFor(str_repeat('a', 200));
 
-    expect(mb_strlen($result))->toBe(OrderShipmentOptions::LABEL_DESCRIPTION_MAX_LENGTH);
+    expect(mb_strlen($result))->toBe(OrderExportOptions::LABEL_DESCRIPTION_MAX_LENGTH);
 });
 
 it('says it truncated rather than cutting silently', function () {

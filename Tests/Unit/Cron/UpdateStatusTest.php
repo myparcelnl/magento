@@ -52,7 +52,7 @@ function runCron(): array
 }
 
 it('runs the barcode pass and the status poll on every tick, whatever the accounts export', function () {
-    // An account that moved off order v1 still has PPS orders awaiting a barcode, and a PPS order
+    // An account that moved off order v1 still has Order v1 orders awaiting a barcode, and an Order v1 order
     // needs the poll after its barcode pass, or its myparcel_status stays where that pass left it.
     // The barcode pass goes first: loadRecentOrders() replaces the orders it loaded into the shared collection.
     expect(runCron())->toBe(['pps', 'load', 'poll']);

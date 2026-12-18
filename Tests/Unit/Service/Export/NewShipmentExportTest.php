@@ -18,12 +18,12 @@ use MyParcelNL\Magento\Service\OrderGridColumns;
 use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
 
 // Export from the New Shipment page. Magento saves $shipment->getOrder() once more after the
-// observer, so the uuid setFulfilment() stores has to land on that same instance. Exporting a
+// observer, so the uuid exportAsOrderV1() stores has to land on that same instance. Exporting a
 // reload of the order puts it on a copy, and the later save writes myparcel_uuid back to null.
 
 /**
  * The service for an account with order v1, with the grid writes recorded. Only the stored account
- * and the grid columns answer, so a label build for a PPS export fails the test.
+ * and the grid columns answer, so a label build for an Order v1 export fails the test.
  *
  * @param array<string,string> $columns what the tracks add up to
  */
@@ -54,7 +54,7 @@ function ppsShipmentExport(
     );
 }
 
-/** A collection that exports in PPS mode; $exported receives the orders it was given. */
+/** A collection that exports in Order v1 mode; $exported receives the orders it was given. */
 function ppsOrderCollection(?array &$exported = null): MagentoOrderCollection
 {
     $collection = Mockery::mock(MagentoOrderCollection::class);
@@ -65,7 +65,7 @@ function ppsOrderCollection(?array &$exported = null): MagentoOrderCollection
 
                    return $collection;
                });
-    $collection->shouldReceive('setFulfilment')->once()->andReturnSelf();
+    $collection->shouldReceive('exportAsOrderV1')->once()->andReturnSelf();
 
     return $collection;
 }
@@ -93,7 +93,7 @@ it('exports the order instance the shipment holds, not a reload of it', function
     expect($exported)->toBe([$order]);
 });
 
-/** Runs the PPS export; the order's uuid goes from $uuidBefore to $uuidAfter. */
+/** Runs the Order v1 export; the order's uuid goes from $uuidBefore to $uuidAfter. */
 function ppsExportGridWrites(?string $uuidBefore, ?string $uuidAfter): array
 {
     $set     = [];
@@ -107,14 +107,14 @@ function ppsExportGridWrites(?string $uuidBefore, ?string $uuidAfter): array
     return array_column($written, 1);
 }
 
-it('exports a PPS order without building a label shipment and marks it exported', function () {
+it('exports an Order v1 order without building a label shipment and marks it exported', function () {
     $written = ppsExportGridWrites(null, 'uuid-1');
 
     expect($written)->toHaveCount(1)
         ->and($written[0]['track_status'])->toBe(Config::ORDER_STATUS_EXPORTED);
 });
 
-it('leaves the grid alone when the PPS export did not confirm the order', function () {
+it('leaves the grid alone when the Order v1 export did not confirm the order', function () {
     expect(ppsExportGridWrites(null, null))->toBe([])
         ->and(ppsExportGridWrites('uuid-1', 'uuid-1'))->toBe([]);
 });
@@ -122,7 +122,7 @@ it('leaves the grid alone when the PPS export did not confirm the order', functi
 /**
  * Runs a shipments-mode export and records what reaches each seam.
  *
- * A new track has no consignment id; createConcepts() stores one per built shipment, from
+ * A new track has no MyParcel shipment id; createConcepts() stores one per built shipment, from
  * $run['storedIds'] by position (null: the API refused it), else 11, 12, ...
  *
  * @param int|null $labelAmount the label amount in the order's delivery options; null stores none
@@ -150,7 +150,7 @@ function labelExportRun(
         public array $set = [];
         public $order = null;
     };
-    $consignmentIdOf = new SplObjectStorage();
+    $shipmentIdOf = new SplObjectStorage();
 
     $storedAccount = Mockery::mock(StoredAccount::class);
     $storedAccount->shouldReceive('hasOrderV1ForExport')->andReturn(false);
@@ -177,11 +177,11 @@ function labelExportRun(
 
     $shipmentTracks = Mockery::mock(ShipmentTracks::class);
     $shipmentTracks->shouldReceive('createTrack')->with($shipment)->andReturnUsing(
-        static function () use ($consignmentIdOf) {
+        static function () use ($shipmentIdOf) {
             $track = createShipmentTrack();
             $track->shouldReceive('getData')
-                  ->with('myparcel_consignment_id')
-                  ->andReturnUsing(static fn() => $consignmentIdOf[$track] ?? null);
+                  ->with('myparcel_shipment_id')
+                  ->andReturnUsing(static fn() => $shipmentIdOf[$track] ?? null);
 
             return $track;
         }
@@ -210,11 +210,11 @@ function labelExportRun(
 
     $exportService = Mockery::mock(ShipmentExportService::class);
     $exportService->shouldReceive('createConcepts')->andReturnUsing(
-        static function (array $builtShipments) use ($did, $run, $consignmentIdOf) {
+        static function (array $builtShipments) use ($did, $run, $shipmentIdOf) {
             $did->concepts[] = $builtShipments;
 
             foreach (array_values($builtShipments) as $index => $built) {
-                $consignmentIdOf[$built->getTrack()] = array_key_exists($index, $run['storedIds'] ?? [])
+                $shipmentIdOf[$built->getTrack()] = array_key_exists($index, $run['storedIds'] ?? [])
                     ? $run['storedIds'][$index]
                     : 11 + $index;
             }
@@ -270,7 +270,7 @@ it('builds one label per collo for the order', function () {
         ->and(array_column($did->written, 0))->toBe([7]);
 });
 
-it('adds a track only for the shipments the API gave a consignment id', function () {
+it('adds a track only for the shipments the API gave a MyParcel shipment id', function () {
     $did = labelExportRun(['track_status' => '', 'track_number' => ''], 3, ['storedIds' => [11, null, 13]]);
 
     $tracks = array_map(static fn($built) => $built->getTrack(), $did->concepts[0]);
