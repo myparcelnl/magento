@@ -75,7 +75,10 @@ class StoredAccount
         return ($this->propositionForStore($storeId) ?? Proposition::default())->getCountryCode();
     }
 
-    /** The country of a quote without one: the home country, else the store default until the import. */
+    /**
+     * Get the country of a quote without one: the home country, else the store default, else NL. The store
+     * default applies while the store has no listed proposition: no account, no import yet, or an unknown id.
+     */
     public function fallbackCountryForStore(?int $storeId): string
     {
         $proposition = $this->propositionForStore($storeId);

@@ -35,8 +35,8 @@ class AccountFeatures
     }
 
     /**
-     * Get the feature values of a whoami principal. No list is not an empty list: an empty one would
-     * read as "known, without order v1", so it throws, and the importer keeps the stored features.
+     * Get the feature values of a whoami principal. Throws when the principal has no feature list, so the
+     * importer keeps the stored features. An empty list comes back as is: known, without order v1.
      *
      * @return string[]
      */

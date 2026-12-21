@@ -5,7 +5,7 @@ declare(strict_types=1);
 use MyParcelNL\Magento\Model\Settings\InsuranceAmountSetting;
 use MyParcelNL\Magento\Model\Settings\Proposition;
 
-/** Belgium is a zone of its own only for an account at home in NL, and without a listed proposition (the default is NL). */
+/** Belgium is a zone of its own only for an account at home in NL. A store without a listed proposition counts as NL. */
 
 it('gives a Dutch account and one without a listed proposition four zones, every other one three', function (?int $propositionId, array $zones) {
     expect(InsuranceAmountSetting::zonesFor(Proposition::forId($propositionId)))->toBe($zones);

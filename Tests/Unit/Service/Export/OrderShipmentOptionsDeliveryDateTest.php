@@ -5,7 +5,7 @@ declare(strict_types=1);
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
 
-/** The delivery date goes with every package type, to every country. */
+/** The delivery date is not limited to package type package or to NL. */
 
 it('sends the delivery date with a package small', function () {
     $defaultOptions = Mockery::mock(DefaultOptions::class);
