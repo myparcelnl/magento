@@ -83,7 +83,7 @@ class DeliveryCosts
         $packageType = PackageType::NAMES_IDS_MAP[$packageTypeName] ?? $defaultOptions->getPackageType();
         $countryCode = $countryCode
             ?? $quote->getShippingAddress()->getCountryId()
-            ?? $this->storedAccount->homeCountryForStore((int) $quote->getStoreId());
+            ?? $this->storedAccount->fallbackCountryForStore((int) $quote->getStoreId());
         $weight      = $this->weight->getItemsParcelWeightInGrams($quote->getAllItems(), $packageType);
 
         return $this->matrix->getPrice(

@@ -163,7 +163,7 @@ it('asks the parcel locker rule with no carrier when none is active', function (
         ->and(widgetConfigOf($checkoutSetup['checkout'])['excludeParcelLockers'])->toBeTrue();
 });
 
-it('falls back to the home country of the account for a quote without a country', function () {
+it('asks the fallback country of the store for a quote without a country', function () {
     $overrides = widgetCollaborators();
 
     $quote = Mockery::mock(Quote::class);
@@ -184,7 +184,7 @@ it('falls back to the home country of the account for a quote without a country'
     $checkoutSetup = createCheckoutWith(['' => CapabilitySet::permissive()], 'BE', [], array_merge($overrides, [
         'quote'           => $quote,
         'carrierSettings' => $carrierSettings,
-        'storedAccount'   => Mockery::mock(StoredAccount::class, ['propositionForStore' => null, 'homeCountryForStore' => 'BE']),
+        'storedAccount'   => Mockery::mock(StoredAccount::class, ['propositionForStore' => null, 'fallbackCountryForStore' => 'BE']),
     ]));
     $checkoutSetup['cartRules']->shouldReceive('getDropOffDelay')->andReturn(0)->byDefault();
     $checkoutSetup['cartRules']->shouldReceive('excludesParcelLockers')->andReturn(false);

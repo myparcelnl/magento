@@ -19,6 +19,7 @@ class Config extends AbstractHelper
 {
     public const MODULE_NAME                        = 'MyParcelNL_Magento';
     public const XML_PATH_MAGENTO_CARRIER           = 'carriers/' . Carrier::CODE . '/';
+    public const XML_PATH_MAGENTO_DEFAULT_COUNTRY   = 'general/country/default';
     public const XML_PATH_GENERAL                   = 'myparcelnl_magento_general/';
     public const XML_PATH_API_KEY                   = self::XML_PATH_GENERAL . 'api/key';
     /** Default scope only: product weight is a global attribute. */

@@ -199,8 +199,9 @@ function accountSettingsFor(string $apiKey, array $rowsByPath, ?callable $reader
  *
  * @param array<int, string|null> $keysByStore store id => its api key; also the store views the store manager lists
  * @param int|null                $keyLookups  the store key lookups to expect; null for any number
+ * @param array<int, string>      $storeDefaultCountries store id => its general/country/default
  */
-function storedAccountForStores(array $keysByStore, ?int $keyLookups = null): StoredAccount
+function storedAccountForStores(array $keysByStore, ?int $keyLookups = null, array $storeDefaultCountries = []): StoredAccount
 {
     $provider = Mockery::mock(ShipmentApiProvider::class);
     $lookup   = $provider->shouldReceive('apiKeyForStoreOrNull')
@@ -212,5 +213,10 @@ function storedAccountForStores(array $keysByStore, ?int $keyLookups = null): St
 
     $stores = array_map(static fn(int $id) => new DataObject(['id' => $id]), array_keys($keysByStore));
 
-    return new StoredAccount($provider, Mockery::mock(StoreManagerInterface::class, ['getStores' => $stores]));
+    $scopeConfig = Mockery::mock(ScopeConfigInterface::class);
+    $scopeConfig->shouldReceive('getValue')
+        ->with(Config::XML_PATH_MAGENTO_DEFAULT_COUNTRY, 'stores', Mockery::any())
+        ->andReturnUsing(static fn(string $path, string $scope, ?int $storeId) => $storeDefaultCountries[$storeId] ?? null);
+
+    return new StoredAccount($provider, Mockery::mock(StoreManagerInterface::class, ['getStores' => $stores]), $scopeConfig);
 }

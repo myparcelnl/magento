@@ -70,6 +70,23 @@ it('gives the home country of the store its proposition, or the default one', fu
         ->and($account->homeCountryForStore(2))->toBe('NL');
 });
 
+it('gives a quote without a country the home country, then the store default, then the default proposition', function () {
+    stubAccountSettingsReader([
+        settingsPathFor('be-key') => accountSettingsRow([], ['account' => ['id' => 7, 'proposition_id' => 3]]),
+    ]);
+
+    $account = storedAccountForStores(
+        [1 => 'be-key', 2 => 'unimported-key', 3 => null, 4 => null],
+        null,
+        [1 => 'US', 2 => 'DE', 3 => 'FR', 4 => '']
+    );
+
+    expect($account->fallbackCountryForStore(1))->toBe('BE')
+        ->and($account->fallbackCountryForStore(2))->toBe('DE')
+        ->and($account->fallbackCountryForStore(3))->toBe('FR')
+        ->and($account->fallbackCountryForStore(4))->toBe('NL');
+});
+
 it('reads the proposition and home country of an api key without asking for a store', function () {
     stubAccountSettingsReader([
         settingsPathFor('be-key') => accountSettingsRow([], ['account' => ['id' => 7, 'proposition_id' => 3]]),

@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace MyParcelNL\Magento\Service\AccountSettings;
 
+use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Model\Settings\AccountSettings;
 use MyParcelNL\Magento\Model\Settings\Proposition;
+use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
 use MyParcelNL\Magento\Service\LogContext;
 use MyParcelNL\Sdk\Client\Generated\IamApi\Model\Feature;
@@ -27,6 +30,7 @@ class StoredAccount
 
     private ShipmentApiProvider   $apiProvider;
     private StoreManagerInterface $storeManager;
+    private ScopeConfigInterface  $scopeConfig;
 
     /** @var array<string, AccountSettings|null> */
     private array $settings = [];
@@ -34,10 +38,14 @@ class StoredAccount
     /** @var array<string, Proposition|null> */
     private array $propositions = [];
 
-    public function __construct(ShipmentApiProvider $apiProvider, StoreManagerInterface $storeManager)
-    {
+    public function __construct(
+        ShipmentApiProvider   $apiProvider,
+        StoreManagerInterface $storeManager,
+        ScopeConfigInterface  $scopeConfig
+    ) {
         $this->apiProvider  = $apiProvider;
         $this->storeManager = $storeManager;
+        $this->scopeConfig  = $scopeConfig;
     }
 
     public function propositionForApiKey(string $apiKey): ?Proposition
@@ -65,6 +73,20 @@ class StoredAccount
     public function homeCountryForStore(?int $storeId): string
     {
         return ($this->propositionForStore($storeId) ?? Proposition::default())->getCountryCode();
+    }
+
+    /** The country of a quote without one: the home country, else the store default until the import. */
+    public function fallbackCountryForStore(?int $storeId): string
+    {
+        $proposition = $this->propositionForStore($storeId);
+
+        if ($proposition) {
+            return $proposition->getCountryCode();
+        }
+
+        $storeDefault = (string) $this->scopeConfig->getValue(Config::XML_PATH_MAGENTO_DEFAULT_COUNTRY, ScopeInterface::SCOPE_STORES, $storeId);
+
+        return $storeDefault ?: Proposition::default()->getCountryCode();
     }
 
     /**

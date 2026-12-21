@@ -62,7 +62,7 @@ function parityTax(): Tax
 
 function parityStoredAccount(string $homeCountry = 'NL'): StoredAccount
 {
-    return Mockery::mock(StoredAccount::class, ['homeCountryForStore' => $homeCountry]);
+    return Mockery::mock(StoredAccount::class, ['fallbackCountryForStore' => $homeCountry]);
 }
 
 function parityDeliveryCosts(Config $config, float $orderAmount, string $homeCountry = 'NL'): DeliveryCosts
