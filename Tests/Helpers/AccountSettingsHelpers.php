@@ -7,6 +7,7 @@ use Magento\Framework\App\Config\Storage\WriterInterface;
 use Magento\Framework\DataObject;
 use Magento\Store\Model\StoreManagerInterface;
 use MyParcelNL\Magento\Model\Settings\AccountSettings;
+use MyParcelNL\Magento\Model\Settings\AccountSettingsFactory;
 use MyParcelNL\Magento\Service\AccountSettings\AccountLookup;
 use MyParcelNL\Magento\Service\AccountSettings\AccountFeatures;
 use MyParcelNL\Magento\Service\AccountSettings\ContractDefinitions;
@@ -218,5 +219,14 @@ function storedAccountForStores(array $keysByStore, ?int $keyLookups = null, arr
         ->with(Config::XML_PATH_MAGENTO_DEFAULT_COUNTRY, 'stores', Mockery::any())
         ->andReturnUsing(static fn(string $path, string $scope, ?int $storeId) => $storeDefaultCountries[$storeId] ?? null);
 
-    return new StoredAccount($provider, Mockery::mock(StoreManagerInterface::class, ['getStores' => $stores]), $scopeConfig);
+    $factory = Mockery::mock(AccountSettingsFactory::class);
+    $factory->shouldReceive('create')
+        ->andReturnUsing(static fn(array $data) => new AccountSettings($data['apiKey']));
+
+    return new StoredAccount(
+        $provider,
+        Mockery::mock(StoreManagerInterface::class, ['getStores' => $stores]),
+        $scopeConfig,
+        $factory
+    );
 }

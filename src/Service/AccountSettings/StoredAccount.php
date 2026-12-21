@@ -10,6 +10,7 @@ use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Model\Settings\AccountSettings;
+use MyParcelNL\Magento\Model\Settings\AccountSettingsFactory;
 use MyParcelNL\Magento\Model\Settings\Proposition;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
@@ -30,7 +31,8 @@ class StoredAccount
 
     private ShipmentApiProvider   $apiProvider;
     private StoreManagerInterface $storeManager;
-    private ScopeConfigInterface  $scopeConfig;
+    private ScopeConfigInterface   $scopeConfig;
+    private AccountSettingsFactory $accountSettingsFactory;
 
     /** @var array<string, AccountSettings|null> */
     private array $settings = [];
@@ -39,13 +41,15 @@ class StoredAccount
     private array $propositions = [];
 
     public function __construct(
-        ShipmentApiProvider   $apiProvider,
-        StoreManagerInterface $storeManager,
-        ScopeConfigInterface  $scopeConfig
+        ShipmentApiProvider    $apiProvider,
+        StoreManagerInterface  $storeManager,
+        ScopeConfigInterface   $scopeConfig,
+        AccountSettingsFactory $accountSettingsFactory
     ) {
-        $this->apiProvider  = $apiProvider;
-        $this->storeManager = $storeManager;
-        $this->scopeConfig  = $scopeConfig;
+        $this->apiProvider            = $apiProvider;
+        $this->storeManager           = $storeManager;
+        $this->scopeConfig            = $scopeConfig;
+        $this->accountSettingsFactory = $accountSettingsFactory;
     }
 
     public function propositionForApiKey(string $apiKey): ?Proposition
@@ -150,7 +154,7 @@ class StoredAccount
     {
         if (! array_key_exists($apiKey, $this->settings)) {
             try {
-                $this->settings[$apiKey] = new AccountSettings($apiKey);
+                $this->settings[$apiKey] = $this->accountSettingsFactory->create(['apiKey' => $apiKey]);
             } catch (Throwable $e) {
                 Logger::warning('Could not read the stored account settings.', LogContext::of($e));
 
