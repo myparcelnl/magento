@@ -124,8 +124,8 @@ function mockExportObjectManager(Config $config, string $homeCountry = CountryCo
         ->andReturn(Mockery::mock(ManagerInterface::class));
 
     // DefaultOptions, constructed for real inside the builders, reaches for the static
-    // ObjectManager singleton rather than the instance injected above: for Config, and for the
-    // product age check attribute, which answers "no opinion" here.
+    // ObjectManager singleton rather than the instance injected above: for Config, for the
+    // account's proposition, and for the product age check attribute, which answers "no opinion" here.
     mockAttributeValueLookup('', [Config::class => $config, StoredAccount::class => $storedAccount]);
 
     return $objectManager;

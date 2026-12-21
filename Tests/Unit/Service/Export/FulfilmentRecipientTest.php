@@ -8,7 +8,7 @@ use MyParcelNL\Sdk\Model\Recipient;
 
 /**
  * Build a recipient. The SDK splits the street, so these tests cover only the wiring around it.
- * No case asserts a literal that the SDK's regex produced: the SDK can change those.
+ * Only the Belgian case asserts a number that the SDK's regex produced: it pins which split rule runs.
  */
 function recipientForAddress(
     array   $addressOverrides,

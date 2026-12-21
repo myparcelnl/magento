@@ -55,7 +55,8 @@ class Importer
 
     /**
      * Check whether this account's settings are cached in full. A row without features, or without a
-     * non-empty list of contract definitions, counts as missing, because the export reads both.
+     * non-empty list of contract definitions, counts as missing: the export reads the features, and the
+     * settings and New Shipment forms read the contract definitions.
      */
     public function hasSettingsFor(string $apiKey): bool
     {

@@ -177,7 +177,7 @@ class FulfilmentOrderBuilder
         return $datetime->format('Y-m-d H:i:s');
     }
 
-    /** Get the parcel weight in grams, of the same rows the customs declaration counts. */
+    /** Get the parcel weight in grams, of each shipped row: a configurable product counts by its parent row. */
     private function totalWeightInGrams(Order $magentoOrder, int $packageType): int
     {
         $totalWeight = 0.0;

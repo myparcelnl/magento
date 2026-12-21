@@ -257,6 +257,11 @@ The module stores what the merchant types, up to 18 characters, and sends digits
   parcel, not the items alone.
 - The checkout decides a forced age check as the export does: a product's own value first, the
   carrier default only when no product has one.
+- The insurance caps follow the account's home country. Only an account at home in NL has a
+  separate Belgian cap. For an account in another country, an order to its own country reads the
+  local cap, and an order to NL reads the EU cap.
+- The "Country of origin" setting has no default of NL. When it is empty, the export uses the
+  account's home country.
 
 **New**
 
