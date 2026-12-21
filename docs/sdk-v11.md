@@ -202,7 +202,8 @@ The module stores what the merchant types, up to 18 characters, and sends digits
 - The New Shipment form's digital stamp weights 100 and 350 gram. The form now offers the weights of
   the setting: 20, 50, 200 and 2000 gram.
 - The "Export mode" setting. An account with order v1 exports orders (PPS), every other account
-  exports shipments. A grid selection that mixes the two is refused.
+  exports shipments. A grid selection that mixes the two is refused. An account whose features are
+  not imported is refused until Import, because its export mode is not known.
 - PostNL Monday delivery and the GLS Saturday fields. Saturday delivery is the `saturday_delivery`
   option.
 - A carrier outside the account's contract leaves the checkout, also when its switch is on.
@@ -279,7 +280,8 @@ The module stores what the merchant types, up to 18 characters, and sends digits
   sent, a rejected chunk is re-sent once without the orders the API named, and failures are reported
   per order with the API's own sentence and field.
 - The export no longer navigates: the grid keeps its selection and reloads once the labels exist.
-- The track & trace link comes from the API. The fallback host follows the account's proposition.
+- The track & trace link comes from the API. The fallback host follows the account's proposition,
+  or the default proposition when the store has none.
 - A dedicated capabilities cache type, enabled once on upgrade when `env.php` does not mention it.
 - The shipping method title lists every option that is on, with the option labels of the options
   modal ("Signature on receipt", not "Signature").
