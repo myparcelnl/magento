@@ -270,8 +270,12 @@ abstract class MagentoCollection implements MagentoCollectionInterface
             ->setTitle(Config::MYPARCEL_TRACK_TITLE)
             ->setQty($shipment->getTotalQty())
             ->setTrackNumber(TrackAndTrace::VALUE_EMPTY)
-            ->save()
         ;
+        if ($shipment->getId()) {
+            $track->save();
+        } else {
+            $shipment->addTrack($track);
+        }
 
         return $track;
     }
@@ -285,6 +289,10 @@ abstract class MagentoCollection implements MagentoCollectionInterface
      */
     protected function getTrackByShipment($shipment)
     {
+        if (! $shipment->getId()) {
+            return $shipment->getTracksCollection();
+        }
+
         /* @var Collection $collection */
         $collection = $this->objectManager->create(self::PATH_ORDER_TRACK_COLLECTION);
         $collection
@@ -345,14 +353,33 @@ abstract class MagentoCollection implements MagentoCollectionInterface
             return $this;
         }
 
-        try {
-            $this->myParcelCollection->createConcepts();
-        } catch (Throwable $e) {
-            $this->messageManager->addErrorMessage($e->getMessage());
-            return $this;
+        $accepted = $this->myParcelCollection->filter(static function () {
+            return false;
+        });
+        $accepted->setUserAgents($this->myParcelCollection->getUserAgent());
+        foreach ($this->myParcelCollection->groupBy('reference_identifier') as $consignments) {
+            $consignments->setUserAgents($this->myParcelCollection->getUserAgent());
+            try {
+                $consignments->createConcepts();
+            } catch (Throwable $e) {
+                $this->messageManager->addErrorMessage($e->getMessage());
+                continue;
+            }
+            foreach ($consignments as $consignment) {
+                if ($consignment->getConsignmentId()) {
+                    $accepted->push($consignment);
+                }
+            }
         }
+        $this->myParcelCollection = $accepted;
 
-        $this->myParcelCollection->setLatestData();
+        if ($accepted->isNotEmpty()) {
+            try {
+                $accepted->setLatestData();
+            } catch (Throwable $e) {
+                $this->messageManager->addErrorMessage($e->getMessage());
+            }
+        }
 
         return $this;
     }
@@ -382,7 +409,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
                     continue;
                 }
 
-                $parentId = $magentoTrack->getData('parent_id');
+                $parentId = $this->getShipmentReference($shipment);
 
                 if (isset($multiColloConsignments[$parentId])) {
                     $multiColloConsignments[$parentId]['colli']++;
@@ -494,7 +521,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
         $shipments = $this->getShipmentsCollection();
 
         foreach ($shipments as $shipment) {
-            $consignments    = $this->myParcelCollection->getConsignmentsByReferenceId($shipment->getEntityId());
+            $consignments    = $this->myParcelCollection->getConsignmentsByReferenceId($this->getShipmentReference($shipment));
             $trackCollection = $this->getTrackByShipment($shipment)->getItems();
 
             foreach ($trackCollection as $magentoTrack) {
@@ -571,6 +598,11 @@ abstract class MagentoCollection implements MagentoCollectionInterface
         }
 
         return $this;
+    }
+
+    protected function getShipmentReference(Order\Shipment $shipment): string
+    {
+        return $shipment->getEntityId() ? (string) $shipment->getEntityId() : 'order-' . $shipment->getOrderId();
     }
 
     abstract protected function getShipmentsCollection(): ShipmentCollection;
