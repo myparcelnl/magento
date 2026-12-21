@@ -53,10 +53,10 @@ class CapabilitiesProvider
         StoredAnswers        $storedAnswers
     )
     {
-        $this->client      = $client;
-        $this->cache       = $cache;
-        $this->fingerprint = $fingerprint;
-        $this->lockManager = $lockManager;
+        $this->client        = $client;
+        $this->cache         = $cache;
+        $this->fingerprint   = $fingerprint;
+        $this->lockManager   = $lockManager;
         $this->storedAnswers = $storedAnswers;
     }
 
@@ -68,10 +68,10 @@ class CapabilitiesProvider
     {
         try {
             $body = $this->client->serialize($request);
-        } catch (Throwable $e) {
+        } catch (Throwable $exception) {
             return $this->failed(
                 $apiKey,
-                'could not build the request: ' . $e->getMessage(),
+                'could not build the request: ' . $exception->getMessage(),
                 CapabilitySet::permissive()
             );
         }
@@ -81,8 +81,8 @@ class CapabilitiesProvider
         // The cache and the lock can throw too, and the first rule above covers them as well.
         try {
             return $this->lookup($apiKey, $body, $requestKey);
-        } catch (Throwable $e) {
-            return $this->failed($apiKey, $e->getMessage(), $this->stored($apiKey, $requestKey));
+        } catch (Throwable $exception) {
+            return $this->failed($apiKey, $exception->getMessage(), $this->stored($apiKey, $requestKey));
         }
     }
 
@@ -121,10 +121,10 @@ class CapabilitiesProvider
 
         try {
             $results = $this->client->send($apiKey, $body);
-        } catch (Throwable $e) {
+        } catch (Throwable $exception) {
             $this->cache->save('1', $failureId, [], self::FAILURE_LIFETIME_SECONDS);
 
-            return $this->memo[$cacheId] = $this->failed($apiKey, $e->getMessage(), $this->stored($apiKey, $requestKey));
+            return $this->memo[$cacheId] = $this->failed($apiKey, $exception->getMessage(), $this->stored($apiKey, $requestKey));
         } finally {
             $this->lockManager->unlock($lockName);
         }
@@ -157,7 +157,7 @@ class CapabilitiesProvider
     {
         try {
             $results = $this->storedAnswers->load($apiKey, $requestKey);
-        } catch (Throwable $e) {
+        } catch (Throwable $exception) {
             $results = null;
         }
 
@@ -169,11 +169,11 @@ class CapabilitiesProvider
     {
         try {
             $this->storedAnswers->save($apiKey, $requestKey, $results);
-        } catch (Throwable $e) {
+        } catch (Throwable $exception) {
             Logger::warning(sprintf(
                 'Could not store the capabilities answer for account %s: %s',
                 $this->accountLabel($apiKey),
-                $e->getMessage()
+                $exception->getMessage()
             ));
         }
     }

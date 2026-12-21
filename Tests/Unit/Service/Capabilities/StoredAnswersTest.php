@@ -45,11 +45,11 @@ function storedAnswerCode(string $apiKey, string $requestKey = 'request-key'): s
 }
 
 it('names the flag by the key fingerprint and the request key, never the key itself', function () {
-    $s = makeStoredAnswers();
+    $fixture = makeStoredAnswers();
 
-    $s['answers']->save(STORED_ANSWERS_KEY, 'request-key', [['carrier' => 'POSTNL']]);
+    $fixture['answers']->save(STORED_ANSWERS_KEY, 'request-key', [['carrier' => 'POSTNL']]);
 
-    $s['flags']->shouldHaveReceived('saveFlag')->once()->with(
+    $fixture['flags']->shouldHaveReceived('saveFlag')->once()->with(
         Mockery::on(static fn (string $code): bool => storedAnswerCode(STORED_ANSWERS_KEY) === $code
             && false === strpos($code, STORED_ANSWERS_KEY)),
         [['carrier' => 'POSTNL']]
@@ -57,36 +57,36 @@ it('names the flag by the key fingerprint and the request key, never the key its
 });
 
 it('reads a flag that holds no answer as no answer', function ($data) {
-    $s = makeStoredAnswers();
-    $s['flags']->shouldReceive('getFlagData')->andReturn($data);
+    $fixture = makeStoredAnswers();
+    $fixture['flags']->shouldReceive('getFlagData')->andReturn($data);
 
-    expect($s['answers']->load(STORED_ANSWERS_KEY, 'request-key'))->toBeNull();
+    expect($fixture['answers']->load(STORED_ANSWERS_KEY, 'request-key'))->toBeNull();
 })->with([null, 'not an array']);
 
 it('deletes the answers of dead keys only, and leaves a lookalike code alone', function () {
-    $s = makeStoredAnswers([
+    $fixture = makeStoredAnswers([
         1 => storedAnswerCode('live-key'),
         2 => storedAnswerCode('dead-key'),
         3 => 'myparcelXcapabilities_other_module_flag',
     ]);
 
-    $s['answers']->deleteExcept([(new Fingerprint())->of('live-key')]);
+    $fixture['answers']->deleteExcept([(new Fingerprint())->of('live-key')]);
 
-    $s['connection']->shouldHaveReceived('delete')->once()->with('flag', ['flag_id IN (?)' => [2]]);
+    $fixture['connection']->shouldHaveReceived('delete')->once()->with('flag', ['flag_id IN (?)' => [2]]);
 });
 
 it('deletes nothing when every stored answer belongs to a live key', function () {
-    $s = makeStoredAnswers([1 => storedAnswerCode('live-key')]);
+    $fixture = makeStoredAnswers([1 => storedAnswerCode('live-key')]);
 
-    $s['answers']->deleteExcept([(new Fingerprint())->of('live-key')]);
+    $fixture['answers']->deleteExcept([(new Fingerprint())->of('live-key')]);
 
-    $s['connection']->shouldNotHaveReceived('delete');
+    $fixture['connection']->shouldNotHaveReceived('delete');
 });
 
 it('deletes every stored answer on uninstall', function () {
-    $s = makeStoredAnswers([1 => storedAnswerCode('one'), 2 => storedAnswerCode('two')]);
+    $fixture = makeStoredAnswers([1 => storedAnswerCode('one'), 2 => storedAnswerCode('two')]);
 
-    $s['answers']->deleteAll();
+    $fixture['answers']->deleteAll();
 
-    $s['connection']->shouldHaveReceived('delete')->once()->with('flag', ['flag_id IN (?)' => [1, 2]]);
+    $fixture['connection']->shouldHaveReceived('delete')->once()->with('flag', ['flag_id IN (?)' => [1, 2]]);
 });

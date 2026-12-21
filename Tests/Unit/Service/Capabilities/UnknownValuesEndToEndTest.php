@@ -64,14 +64,14 @@ it('caches and stores an answer with values the SDK does not know, and reads it 
 it('serves the stored answer with values the SDK does not know when the API fails', function () {
     mockLoggerFacade()->shouldReceive('notice', 'warning')->byDefault();
 
-    $r       = makeCapabilitiesProvider([new GuzzleResponse(200, [], capabilitiesBody([unknownValuesResult()]))]);
+    $fixture = makeCapabilitiesProvider([new GuzzleResponse(200, [], capabilitiesBody([unknownValuesResult()]))]);
     $request = CapabilitiesRequest::forCountry('NL');
 
-    $r['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
+    $fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
 
     // A new request on a fresh provider: no memo and no cache entry, the API fails, the stored answer remains.
     $again                  = makeCapabilitiesProvider([new GuzzleResponse(500, [], '')]);
-    $again['store']->stored = $r['store']->stored;
+    $again['store']->stored = $fixture['store']->stored;
 
     $set = $again['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
 

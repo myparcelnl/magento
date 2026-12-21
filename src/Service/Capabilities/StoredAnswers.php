@@ -54,11 +54,11 @@ class StoredAnswers
         $live = array_flip($liveKeyFingerprints);
         $dead = [];
 
-        foreach ($this->storedCodes() as $id => $code) {
+        foreach ($this->storedCodes() as $flagId => $code) {
             $keyFingerprint = substr($code, strlen(self::CODE_PREFIX), 64);
 
             if (! isset($live[$keyFingerprint])) {
-                $dead[] = $id;
+                $dead[] = $flagId;
             }
         }
 

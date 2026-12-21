@@ -156,12 +156,12 @@ class ShipmentExportService
                 foreach (array_chunk($shipmentIds, ShipmentQuery::CHUNK_SIZE) as $chunk) {
                     try {
                         $pdfs[] = $service->setPdfOfLabels($chunk, $positions);
-                    } catch (Throwable $e) {
-                        Logger::warning('MyParcel export: could not fetch labels for one chunk', LogContext::of($e));
+                    } catch (Throwable $exception) {
+                        Logger::warning('MyParcel export: could not fetch labels for one chunk', LogContext::of($exception));
                         $chunkErrors[] = (string) __(
                             '%1 labels could not be fetched. %2',
                             count($chunk),
-                            $e->getMessage()
+                            $exception->getMessage()
                         );
                     }
                 }

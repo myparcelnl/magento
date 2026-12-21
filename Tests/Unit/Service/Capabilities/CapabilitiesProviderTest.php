@@ -294,7 +294,7 @@ it('still answers when the copy cannot be stored', function () {
  * After a cache:clean or a Redis restart only the stored copy is left. Whatever stops the fetch, the
  * request gets its last answer rather than everything.
  */
-it('serves the stored answer when the cache is empty and it cannot fetch', function (Closure $cannotFetch) {
+it('serves the stored answer when the cache is empty and it cannot fetch', function (Closure $cannotFetch, int $apiCalls) {
     mockLoggerFacade()->shouldReceive('notice')->byDefault();
     mockLoggerFacade()->shouldReceive('warning')->byDefault();
 
@@ -309,21 +309,22 @@ it('serves the stored answer when the cache is empty and it cannot fetch', funct
     $set = $again['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
 
     expect($set->isPermissive())->toBeFalse()
-        ->and($set->carriers())->toBe(['postnl']);
+        ->and($set->carriers())->toBe(['postnl'])
+        ->and($again['history'])->toHaveCount($apiCalls);
 })->with([
-    'the fetch fails'          => [static function (): void {}],
+    'the fetch fails'          => [static function (): void {}, 1],
     'another request fetches'  => [static function (object $store): void {
         $store->lockHeld = true;
-    }],
+    }, 0],
     'a failure is remembered'  => [static function (object $store, CapabilitiesRequest $request): void {
         // A failed fetch of the same request leaves only its failure marker in the cache.
         $failed = makeCapabilitiesProvider([new GuzzleResponse(429, [], '')]);
         $failed['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, $request);
         $store->entries = $failed['store']->entries;
-    }],
+    }, 0],
     'the cache backend is down' => [static function (object $store): void {
         $store->throwOn = 'load';
-    }],
+    }, 0],
 ]);
 
 it('says in the log which answer a failed fetch served', function () {
