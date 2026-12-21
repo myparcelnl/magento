@@ -553,3 +553,4 @@ Reload the page,Genindlæs siden
 "These orders were already sent to MyParcel before, and are sent again: %1","Disse ordrer er allerede sendt til MyParcel og sendes igen: %1"
 "This store uses MyParcel order management: MyParcel makes the label in its backoffice. Change MyParcel options exports the order.","Denne butik bruger MyParcel-ordrestyring: MyParcel laver labelen i sin backoffice. Skift MyParcel-indstillinger eksporterer ordren."
 "%1 does not offer these options for this shipment, so the export leaves them off: %2","%1 tilbyder ikke disse indstillinger for denne forsendelse, så eksporten udelader dem: %2"
+"The delivery options cannot be read. Choose them again.","Leveringsmulighederne kan ikke læses. Vælg dem igen."

@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace MyParcelNL\Magento\Adapter\DeliveryOptions;
 
+use BadMethodCallException;
 use InvalidArgumentException;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Model\Shipment\TypeValue;
 use MyParcelNL\Sdk\Support\Str;
+use TypeError;
 
 /**
  * The delivery options stored on an order: carrier, date, delivery type, package type, shipment
@@ -190,16 +192,63 @@ class DeliveryOptions
         return $data;
     }
 
-    /** inheritUnticked() on stored JSON. Anything that does not decode to an array stays as it was. */
-    public static function inheritUntickedInJson(string $json): string
+    /**
+     * Read the delivery options a customer sent from the checkout widget, with unticked options as null.
+     *
+     * Only the widget's fields and on/off options are read, so a customer never sets an amount, such
+     * as the insurance or the label amount, or what else only the merchant saves.
+     *
+     * @throws \BadMethodCallException when the data is in no known shape
+     * @throws \InvalidArgumentException when a pickup has no location, or a type is not a name or an id
+     */
+    public static function fromWidgetOutput(array $data): self
+    {
+        $data = self::inheritUnticked($data);
+
+        foreach (['shipmentOptions', 'options'] as $optionsKey) {
+            if (array_key_exists($optionsKey, $data)) {
+                $data[$optionsKey] = self::widgetToggles($data[$optionsKey]);
+            }
+        }
+
+        $parsed = DeliveryOptionsFactory::create($data);
+
+        return new self(
+            $parsed->getCarrier(),
+            $parsed->getDate(),
+            $parsed->getDeliveryType(),
+            $parsed->getPackageType(),
+            $parsed->getShipmentOptions(),
+            $parsed->getPickupLocation()
+        );
+    }
+
+    /** Keep the on/off options: the widget sends nothing else, so neither does a customer. */
+    private static function widgetToggles($options): array
+    {
+        if (! is_array($options)) {
+            return [];
+        }
+
+        return array_filter($options, static function ($value, $name): bool {
+            return (null === $value || is_bool($value)) && ! ShipmentOption::isAmount(Str::snake((string) $name));
+        }, ARRAY_FILTER_USE_BOTH);
+    }
+
+    /** Run fromWidgetOutput() on JSON and encode it as toArray(); null when it cannot be read. */
+    public static function normaliseWidgetOutputJson(string $json): ?string
     {
         $data = json_decode($json, true);
 
         if (! is_array($data)) {
-            return $json;
+            return null;
         }
 
-        return json_encode(self::inheritUnticked($data), JSON_THROW_ON_ERROR);
+        try {
+            return json_encode(self::fromWidgetOutput($data)->toArray(), JSON_THROW_ON_ERROR);
+        } catch (BadMethodCallException|InvalidArgumentException|TypeError $exception) {
+            return null;
+        }
     }
 
     /** @return array<string,int> the positive whole length, width and height, in that order */
