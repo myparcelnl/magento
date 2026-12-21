@@ -10,7 +10,7 @@ use MyParcelNL\Sdk\Model\Consignment\AbstractConsignment;
  * The subset of AbstractConsignment::DELIVERY_TYPES_NAMES that the delivery costs matrix prices per type.
  *
  * Other delivery types take the standard price, see DeliveryCosts::calculate().
- * TITLES is the label of each type in the carrier's method title and in the matrix UI.
+ * TITLES is the label of each type in the matrix UI and the fallback in the carrier's method title when no delivery_titles setting has a value.
  */
 class PricedDeliveryType
 {
