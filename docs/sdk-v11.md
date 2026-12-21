@@ -9,7 +9,8 @@ shipments; every other account creates shipments. The code also
 calls this mode "fulfilment" and "Order v1".
 
 **Proposition** is the MyParcel brand an account belongs to, such as MyParcel or SendMyParcel. The
-module reads its id from the stored account settings (`Service\TrackTrace\AccountProposition`).
+module reads its id from the stored account settings (`Service\AccountSettings\StoredAccount`), and
+`Model\Settings\Proposition` lists what each id means.
 
 ## Why the module owns its shipment domain layer
 
