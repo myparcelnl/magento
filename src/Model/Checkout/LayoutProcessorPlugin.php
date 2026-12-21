@@ -47,7 +47,7 @@ class LayoutProcessorPlugin
         $form = $jsLayout['components']['checkout']['children']['steps']['children']['shipping-step']
             ['children']['shippingAddress']['children']['before-shipping-method-form'] ?? null;
 
-        // Another module, such as B2B's negotiable quote checkout, can remove the form.
+        // Another module can remove the form.
         if (! is_array($form)) {
             return $jsLayout;
         }
