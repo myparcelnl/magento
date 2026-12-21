@@ -57,7 +57,8 @@ it('hides the label actions of an exported order only for an order v1 account', 
     [$row] = trackActionsFor([['entity_id' => 9, 'store_id' => $storeId, ShippingStatus::NAME => 'exported']]);
 
     expect($row[TrackActions::NAME]['action-create_concept']['hidden'])->toBe(! $hidden)
-        ->and($row[TrackActions::NAME]['action-download_package_label']['hidden'])->toBe($hidden);
+        ->and($row[TrackActions::NAME]['action-download_package_label']['hidden'])->toBe($hidden)
+        ->and($row[TrackActions::NAME]['action-myparcel_send_return_mail']['hidden'])->toBe($hidden);
 })->with([
     'order v1 account' => [1, true],
     'other account'    => [2, false],
