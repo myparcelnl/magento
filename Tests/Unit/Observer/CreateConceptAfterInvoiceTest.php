@@ -81,7 +81,7 @@ function invoiceExportCollection(): MagentoOrderCollection
 it('exports the entire order after an invoice for an order v1 account', function () {
     $collection = invoiceExportCollection();
     $collection->shouldReceive('setFulfilment')->once()->andReturnSelf();
-    // Unstubbed: setMagentoTrack(), the first step of a shipment export, fails this test.
+    // Unstubbed: setMagentoTrack(), where the shipment export branches off, fails this test.
 
     $event = invoicedOrderEvent(true); // first: it binds what the observer's constructor reads
 

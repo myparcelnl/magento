@@ -18,8 +18,7 @@ it('tells the grid modal the export mode of the stores with an account', functio
         StoredAccount::class => Mockery::mock(StoredAccount::class, ['orderV1ByStore' => $orderV1ByStore]),
     ]);
 
-    // A partial mock, because the test bootstrap stubs Magento\Backend\Block\Template empty.
-    $block = Mockery::mock(OrdersAction::class, [Mockery::mock(Context::class)])->makePartial();
+    $block = new OrdersAction(Mockery::mock(Context::class));
 
     expect(json_decode($block->getPrintSettings(), true))->toBe(['paper_type' => 'A4', 'export_mode' => $mode]);
 })->with([

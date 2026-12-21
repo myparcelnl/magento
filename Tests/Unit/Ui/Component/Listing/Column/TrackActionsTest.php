@@ -53,7 +53,7 @@ it('offers the label downloads, the concept and the shipment for an order of ano
         ->and($row[TrackActions::NAME]['action-create_concept']['href'])->toContain('mypa_request_type=concept');
 });
 
-it('hides the label actions of an exported order only for an order v1 account', function (int $storeId, bool $hidden) {
+it('hides the label and return mail actions of an exported order only for an order v1 account', function (int $storeId, bool $hidden) {
     [$row] = trackActionsFor([['entity_id' => 9, 'store_id' => $storeId, ShippingStatus::NAME => 'exported']]);
 
     expect($row[TrackActions::NAME]['action-create_concept']['hidden'])->toBe(! $hidden)
