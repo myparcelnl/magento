@@ -98,9 +98,10 @@ function storedAccountAt(string $countryCode): StoredAccount
 
 /**
  * The object manager both export builders resolve their collaborators through, and the static
- * singleton their DefaultOptions reaches for. Returned so a caller can add its own expectations.
+ * singleton their DefaultOptions reaches for, for an account at home in $homeCountry. Returned so a
+ * caller can add its own expectations.
  */
-function mockExportObjectManager(Config $config): ObjectManagerInterface
+function mockExportObjectManager(Config $config, string $homeCountry = CountryCodes::CC_NL): ObjectManagerInterface
 {
     $objectManager = Mockery::mock(ObjectManagerInterface::class);
     $objectManager->shouldReceive('get')->with(Config::class)->andReturn($config);
@@ -109,7 +110,7 @@ function mockExportObjectManager(Config $config): ObjectManagerInterface
     $objectManager->shouldReceive('get')->with(ShipmentApiProvider::class)
         ->andReturn(createShipmentApiProvider($config));
     $objectManager->shouldReceive('get')->with(ShipmentValidator::class)->andReturn(new ShipmentValidator());
-    $storedAccount = storedAccountAt(CountryCodes::CC_NL);
+    $storedAccount = storedAccountAt($homeCountry);
     $objectManager->shouldReceive('get')->with(StoredAccount::class)->andReturn($storedAccount);
     $objectManager->shouldReceive('get')->with(RecipientFields::class)->andReturn(new RecipientFields());
     $objectManager->shouldReceive('get')->with(FulfilmentRecipients::class)

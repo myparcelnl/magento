@@ -6,6 +6,7 @@ use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\DataObject;
 use Magento\Sales\Model\Order;
 use MyParcelNL\Magento\Service\Export\FulfilmentOrderBuilder;
+use MyParcelNL\Sdk\Services\CountryCodes;
 
 /**
  * Fixtures for the PPS export path. The object manager and the config come from
@@ -20,10 +21,11 @@ use MyParcelNL\Magento\Service\Export\FulfilmentOrderBuilder;
 function createFulfilmentOrderBuilder(
     ?string $apiKey = 'test-api-key',
     ?int    $apiKeyStoreId = null,
-    array   $configValues = ['print/weight_indication' => 'gram']
+    array   $configValues = ['print/weight_indication' => 'gram'],
+    string  $homeCountry = CountryCodes::CC_NL
 ): FulfilmentOrderBuilder
 {
-    $objectManager = mockExportObjectManager(createExportConfig($apiKey, $apiKeyStoreId, $configValues));
+    $objectManager = mockExportObjectManager(createExportConfig($apiKey, $apiKeyStoreId, $configValues), $homeCountry);
 
     // No timezone configured, so the created-at string passes through unshifted.
     $scopeConfig = mockScopeConfig();
