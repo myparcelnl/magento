@@ -35,7 +35,7 @@ it('skips the export after an invoice and logs why when the account features are
     $event = Mockery::mock(Observer::class);
     $event->shouldReceive('getEvent')->andReturn(new DataObject(['invoice' => new DataObject(['order' => $order])]));
 
-    // Unstubbed: creating the Magento shipment, the first step of an export, fails this test.
+    // Unstubbed: any export step fails this test.
     $observer = new CreateConceptAfterInvoice(Mockery::mock(MagentoOrderCollection::class));
 
     expect($observer->execute($event))->toBe($observer);
