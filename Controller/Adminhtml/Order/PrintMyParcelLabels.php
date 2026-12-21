@@ -148,7 +148,7 @@ class PrintMyParcelLabels extends Action implements HttpPostActionInterface
      *
      * Partial failures go in a url-encoded header, because API error text is not header-safe.
      *
-     * @param string[] $errors one per account or chunk that returned no labels
+     * @param string[] $errors one per account or chunk that returned no labels, and one for a failed merge
      */
     private function pdfResponse(string $pdf, array $errors): ResultInterface
     {

@@ -214,10 +214,23 @@ it('keeps the stored capabilities answers of every live api key only', function 
     $stored  = Mockery::spy(StoredAnswers::class);
 
     $harness->save(Config::XML_PATH_API_KEY, 'live-key', 'default', 0);
+    $harness->save(Config::XML_PATH_API_KEY, 'store-key', ScopeInterface::SCOPE_STORES, 2);
 
-    accountSettingsMaintenance($harness, ['default' => 'live-key'], [], null, $stored)->reconcile();
+    accountSettingsMaintenance(
+        $harness,
+        ['default' => 'live-key', ScopeInterface::SCOPE_STORES . ':2' => 'store-key'],
+        [[ScopeInterface::SCOPE_STORES, 2]],
+        null,
+        $stored
+    )->reconcile();
 
-    $stored->shouldHaveReceived('deleteExcept')->once()->with([(new Fingerprint())->of('live-key')]);
+    $stored->shouldHaveReceived('deleteExcept')->once()->with(Mockery::on(static function (array $fingerprints): bool {
+        sort($fingerprints);
+        $expected = [(new Fingerprint())->of('live-key'), (new Fingerprint())->of('store-key')];
+        sort($expected);
+
+        return $fingerprints === $expected;
+    }));
 });
 
 it('keeps every stored capabilities answer when no api key is configured anywhere', function () {

@@ -55,7 +55,7 @@ class StoredAnswers
         $dead = [];
 
         foreach ($this->storedCodes() as $flagId => $code) {
-            $keyFingerprint = substr($code, strlen(self::CODE_PREFIX), 64);
+            $keyFingerprint = substr($code, strlen(self::CODE_PREFIX), Fingerprint::LENGTH);
 
             if (! isset($live[$keyFingerprint])) {
                 $dead[] = $flagId;

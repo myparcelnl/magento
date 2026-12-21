@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 use GuzzleHttp\Psr7\Response as GuzzleResponse;
 use Magento\Framework\App\Config\ScopeConfigInterface;
+use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Sdk\Model\Capabilities\CapabilitiesRequest;
 
-// A new carrier, package type, delivery type and option, through the real Client, cache and stored answers.
+// A new carrier, package type, delivery type and option, through the real Client, over cache and stored-answer doubles.
 
 function unknownValuesResult(): array
 {
@@ -54,6 +55,7 @@ it('caches and stores an answer with values the SDK does not know, and reads it 
                 'packageType'  => ['HOVERCRATE'],
                 'deliveryType' => ['DRONE_DELIVERY'],
             ])
+            ->and($set->packageTypesFor('hoopla'))->toBe([PackageType::PACKAGE_NAME])
             // Not offered until an SDK update: the module cannot send it.
             ->and($set->optionsFor('hoopla'))->not->toContain('teleport')
             ->and($set->hasOption('hoopla', null, ShipmentOption::SIGNATURE))->toBeTrue()

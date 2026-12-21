@@ -88,8 +88,8 @@ class CapabilitiesProvider
 
     private function lookup(string $apiKey, string $body, string $requestKey): CapabilitySet
     {
-        $cacheId    = self::CACHE_ID_PREFIX . $requestKey;
-        $failureId  = self::FAILURE_ID_PREFIX . $requestKey;
+        $cacheId   = self::CACHE_ID_PREFIX . $requestKey;
+        $failureId = self::FAILURE_ID_PREFIX . $requestKey;
 
         if (isset($this->memo[$cacheId])) {
             return $this->memo[$cacheId];

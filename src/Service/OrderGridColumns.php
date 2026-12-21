@@ -133,7 +133,7 @@ class OrderGridColumns
      *
      * @return array{track_status: string, track_number: string}
      */
-    public function columnsForTracks(iterable $tracks): array
+    private function columnsForTracks(iterable $tracks): array
     {
         $statuses = [];
         $numbers  = [];

@@ -134,7 +134,7 @@ class ShipmentExportService
      * @param array<string,int[]> $shipmentIdsByApiKey
      * @param int[]|null          $positions           the A4 positions, or null for A6
      *
-     * @return array{pdf: string, errors: string[]} errors: one per failed account or chunk
+     * @return array{pdf: string, errors: string[]} errors: one per failed account or chunk, and one when label files could not be merged
      */
     public function fetchLabelPdf(array $shipmentIdsByApiKey, ?array $positions): array
     {
