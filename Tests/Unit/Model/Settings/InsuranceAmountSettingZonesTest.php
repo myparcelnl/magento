@@ -5,15 +5,15 @@ declare(strict_types=1);
 use MyParcelNL\Magento\Model\Settings\InsuranceAmountSetting;
 use MyParcelNL\Magento\Model\Settings\Proposition;
 
-/** Belgium is a zone of its own only for an account at home in NL; every other account has three. */
+/** Belgium is a zone of its own only for an account at home in NL, and without a listed proposition (the default is NL). */
 
-it('gives a Dutch account four zones and every other one three', function (?int $propositionId, array $zones) {
+it('gives a Dutch account and one without a listed proposition four zones, every other one three', function (?int $propositionId, array $zones) {
     expect(InsuranceAmountSetting::zonesFor(Proposition::forId($propositionId)))->toBe($zones);
 })->with([
     [1, ['local', 'belgium', 'eu', 'row']],
     [3, ['local', 'eu', 'row']],
     [6, ['local', 'eu', 'row']],
-    [null, ['local', 'eu', 'row']],
+    [null, ['local', 'belgium', 'eu', 'row']],
 ]);
 
 it('reads the cap of the zone a destination falls in', function (?int $propositionId, ?string $destination, string $field) {
@@ -27,6 +27,6 @@ it('reads the cap of the zone a destination falls in', function (?int $propositi
     'belgian account, NL'       => [3, 'NL', 'insurance_eu_amount'],
     'italian account, home'     => [6, 'IT', 'insurance_local_amount'],
     'no proposition, NL'        => [null, 'NL', 'insurance_local_amount'],
-    'no proposition, belgium'   => [null, 'BE', 'insurance_eu_amount'],
+    'no proposition, belgium'   => [null, 'BE', 'insurance_belgium_amount'],
     'no destination'            => [3, null, 'insurance_local_amount'],
 ]);

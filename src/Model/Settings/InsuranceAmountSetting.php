@@ -23,9 +23,10 @@ class InsuranceAmountSetting
     private const ZONES_AT_HOME_IN_NL = ['local', 'belgium', 'eu', 'row'];
     private const ZONES               = ['local', 'eu', 'row'];
 
+    /** A store without a listed proposition has the zones of the default one. */
     public static function zonesFor(?Proposition $proposition): array
     {
-        return $proposition && CountryCodes::CC_NL === $proposition->getCountryCode()
+        return CountryCodes::CC_NL === ($proposition ?? Proposition::default())->getCountryCode()
             ? self::ZONES_AT_HOME_IN_NL
             : self::ZONES;
     }
@@ -33,7 +34,8 @@ class InsuranceAmountSetting
     /** Get the cap field a destination reads. No destination is the account's own country. */
     public static function fieldFor(?string $destination, ?Proposition $proposition): string
     {
-        $home = ($proposition ?? Proposition::default())->getCountryCode();
+        $proposition = $proposition ?? Proposition::default();
+        $home        = $proposition->getCountryCode();
 
         if (null === $destination || $home === $destination) {
             $zone = 'local';

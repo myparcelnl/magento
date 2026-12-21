@@ -115,15 +115,13 @@ it('offers no delivery day that is not a capability', function () {
     ]);
 });
 
-it('offers three insurance zones for every carrier when the proposition is unknown', function () {
+it('offers the insurance zones of the default proposition when the proposition is unknown', function () {
     $fields = generatedFields([contractDefinitionItem(['carrier' => 'UPS_STANDARD'])]);
     $path   = Config::getCarrierPath('upsstandard') . 'default_options/';
 
-    foreach (['local', 'eu', 'row'] as $zone) {
+    foreach (['local', 'belgium', 'eu', 'row'] as $zone) {
         expect($fields)->toHaveKey("{$path}insurance_{$zone}_amount");
     }
-
-    expect($fields)->not->toHaveKey("{$path}insurance_belgium_amount");
 });
 
 it('builds groups from package types and delivery types', function () {
