@@ -12,9 +12,9 @@ use MyParcelNL\Magento\Service\Hash\Fingerprint;
 /**
  * The last good capabilities answer per request, kept in Magento's flag table.
  *
- * Repository serves it when the cache has no answer and a fetch cannot run, so a cache:clean or a
- * Redis restart serves an old answer rather than everything. Not the config table: that one is
- * loaded whole into the config cache on every request.
+ * CapabilitiesProvider serves it when the cache has no answer and a fetch cannot run, so a
+ * cache:clean or a Redis restart serves an old answer rather than everything. Not the config table:
+ * that one is loaded whole into the config cache on every request.
  */
 class StoredAnswers
 {

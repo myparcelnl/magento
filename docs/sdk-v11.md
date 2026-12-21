@@ -52,8 +52,8 @@ These rules run through the result:
    module truth.
 
 **When capabilities cannot be had, the module serves the last answer, else everything**
-(`Capabilities\CapabilitiesProvider`). A cached answer lives three hours, which is the longest a capabilities
-change takes to reach a shop. To get it sooner, flush the "MyParcel carrier capabilities" cache type.
+(`Capabilities\CapabilitiesProvider`). A cached answer has no expiry. To get a new one, flush the
+"MyParcel carrier capabilities" cache type. `cache:clean`, an API key change and a settings import also flush it.
 
 **The SDK decides which options exist.** `Capabilities\Client` sends the request that the generated
 `ShipmentApi` builds, with a 2 s connect timeout, and returns the raw response entries.

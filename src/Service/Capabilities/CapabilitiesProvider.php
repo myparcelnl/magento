@@ -15,7 +15,8 @@ use Throwable;
 /**
  * Gets capabilities through the cache, per API key and request.
  *
- * - Fail open: any failure returns CapabilitySet::permissive(), so a lookup never stops a label.
+ * - Fail open: a failure serves the last stored answer, else CapabilitySet::permissive(), so a
+ *   lookup never stops a label.
  * - Cache forever: a success entry has no expiry. cache:clean, an API key change and a settings
  *   import clean the capabilities cache type, and only then is it fetched again.
  *   StoredAnswers keeps a copy outside the cache, so a failed fetch after a clean finds it.
@@ -60,8 +61,8 @@ class CapabilitiesProvider
     }
 
     /**
-     * Get the capabilities for this API key and request. Answers permissive when the request cannot
-     * be built or the lookup throws.
+     * Get the capabilities for this API key and request. When the lookup throws, serves the last stored
+     * answer. Answers permissive when the request cannot be built or was never answered.
      */
     public function forApiKey(string $apiKey, CapabilitiesRequest $request): CapabilitySet
     {

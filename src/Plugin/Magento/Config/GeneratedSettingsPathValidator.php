@@ -31,6 +31,9 @@ class GeneratedSettingsPathValidator
     }
 
     /**
+     * Around, because validate() throws for a path outside system.xml: only skipping $proceed() lets
+     * an offered path through.
+     *
      * @param  string $path
      * @return true
      */
