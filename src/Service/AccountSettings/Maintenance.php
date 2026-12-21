@@ -8,7 +8,7 @@ use Magento\Config\Model\ResourceModel\Config\Data\CollectionFactory;
 use Magento\Framework\App\Cache\TypeListInterface;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\Config\Storage\WriterInterface;
-use MyParcelNL\Magento\Model\Shipment\Capabilities\StoredAnswers;
+use MyParcelNL\Magento\Service\Capabilities\StoredAnswers;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Hash\Fingerprint;
 use MyParcelNL\Magento\Service\LogContext;

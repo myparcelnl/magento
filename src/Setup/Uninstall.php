@@ -10,7 +10,7 @@ use Magento\Framework\App\ObjectManager;
 use Magento\Framework\Setup\ModuleContextInterface;
 use Magento\Framework\Setup\SchemaSetupInterface;
 use Magento\Framework\Setup\UninstallInterface;
-use MyParcelNL\Magento\Model\Shipment\Capabilities\StoredAnswers;
+use MyParcelNL\Magento\Service\Capabilities\StoredAnswers;
 
 class Uninstall implements UninstallInterface
 {

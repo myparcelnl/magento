@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Magento\Framework\App\Cache\TypeListInterface;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Store\Model\ScopeInterface;
-use MyParcelNL\Magento\Model\Shipment\Capabilities\StoredAnswers;
+use MyParcelNL\Magento\Service\Capabilities\StoredAnswers;
 use MyParcelNL\Magento\Service\AccountSettings\Maintenance;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Hash\Fingerprint;

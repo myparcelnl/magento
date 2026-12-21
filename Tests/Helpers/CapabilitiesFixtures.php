@@ -16,7 +16,7 @@ use MyParcelNL\Magento\Service\Capabilities\CapabilitiesProvider;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\InsuranceRange;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
-use MyParcelNL\Magento\Model\Shipment\Capabilities\StoredAnswers;
+use MyParcelNL\Magento\Service\Capabilities\StoredAnswers;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Proxy\ProxyConfig;

@@ -6,7 +6,7 @@ use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
 use Magento\Framework\FlagManager;
-use MyParcelNL\Magento\Model\Shipment\Capabilities\StoredAnswers;
+use MyParcelNL\Magento\Service\Capabilities\StoredAnswers;
 use MyParcelNL\Magento\Service\Hash\Fingerprint;
 
 const STORED_ANSWERS_KEY = 'stored-answers-key-do-not-log';
