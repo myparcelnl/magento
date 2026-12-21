@@ -190,7 +190,7 @@ class DefaultOptions
 
         return InsuranceAmountSetting::fieldFor(
             $shippingAddress ? $shippingAddress->getCountryId() : null,
-            ObjectManager::getInstance()->get(StoredAccount::class)->propositionForStore((int) $this->quote->getStoreId())
+            $this->objectManager->get(StoredAccount::class)->propositionForStore((int) $this->quote->getStoreId())
         );
     }
 
