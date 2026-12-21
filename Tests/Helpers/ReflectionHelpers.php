@@ -6,7 +6,6 @@ declare(strict_types=1);
 function invokePrivateMethod(object $object, string $method, array $args = [])
 {
     $method = new ReflectionMethod($object, $method);
-    $method->setAccessible(true);
 
     return $method->invokeArgs($object, $args);
 }
@@ -18,7 +17,6 @@ function setPrivateProperty(object $object, string $property, $value): void
     for ($class = new ReflectionClass($object); $class; $class = $class->getParentClass()) {
         if ($class->hasProperty($property)) {
             $reflected = $class->getProperty($property);
-            $reflected->setAccessible(true);
             $reflected->setValue($object, $value);
 
             return;
