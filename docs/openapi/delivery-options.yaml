@@ -220,30 +220,30 @@ components:
         Shipment options. Boolean options follow ADR-0013: an empty object `{}`
         means enabled; the key is omitted when disabled. All properties are
         optional — omitted means not enabled. Boolean field shapes are sourced
-        from the Order API's `ShipmentOptionsCommon` schema. The `insurance`
+        from the Order API's `ShipmentOptionsCommonOutput` schema. The `insurance`
         field diverges intentionally: this API uses an integer-micro amount
         (Magento convention) instead of the Order API's Money object format.
       properties:
         requiresAgeVerification:
-          $ref: "https://order.api.myparcel.nl/openapi.yaml#/components/schemas/ShipmentOptionsCommon/properties/requiresAgeVerification"
+          $ref: "https://order.api.myparcel.nl/openapi.yaml#/components/schemas/ShipmentOptionsCommonOutput/properties/requiresAgeVerification"
         requiresSignature:
-          $ref: "https://order.api.myparcel.nl/openapi.yaml#/components/schemas/ShipmentOptionsCommon/properties/requiresSignature"
+          $ref: "https://order.api.myparcel.nl/openapi.yaml#/components/schemas/ShipmentOptionsCommonOutput/properties/requiresSignature"
         recipientOnlyDelivery:
-          $ref: "https://order.api.myparcel.nl/openapi.yaml#/components/schemas/ShipmentOptionsCommon/properties/recipientOnlyDelivery"
+          $ref: "https://order.api.myparcel.nl/openapi.yaml#/components/schemas/ShipmentOptionsCommonOutput/properties/recipientOnlyDelivery"
         oversizedPackage:
-          $ref: "https://order.api.myparcel.nl/openapi.yaml#/components/schemas/ShipmentOptionsCommon/properties/oversizedPackage"
+          $ref: "https://order.api.myparcel.nl/openapi.yaml#/components/schemas/ShipmentOptionsCommonOutput/properties/oversizedPackage"
         printReturnLabelAtDropOff:
-          $ref: "https://order.api.myparcel.nl/openapi.yaml#/components/schemas/ShipmentOptionsCommon/properties/printReturnLabelAtDropOff"
+          $ref: "https://order.api.myparcel.nl/openapi.yaml#/components/schemas/ShipmentOptionsCommonOutput/properties/printReturnLabelAtDropOff"
         hideSender:
-          $ref: "https://order.api.myparcel.nl/openapi.yaml#/components/schemas/ShipmentOptionsCommon/properties/hideSender"
+          $ref: "https://order.api.myparcel.nl/openapi.yaml#/components/schemas/ShipmentOptionsCommonOutput/properties/hideSender"
         priorityDelivery:
-          $ref: "https://order.api.myparcel.nl/openapi.yaml#/components/schemas/ShipmentOptionsCommon/properties/priorityDelivery"
+          $ref: "https://order.api.myparcel.nl/openapi.yaml#/components/schemas/ShipmentOptionsCommonOutput/properties/priorityDelivery"
         requiresReceiptCode:
-          $ref: "https://order.api.myparcel.nl/openapi.yaml#/components/schemas/ShipmentOptionsCommon/properties/requiresReceiptCode"
+          $ref: "https://order.api.myparcel.nl/openapi.yaml#/components/schemas/ShipmentOptionsCommonOutput/properties/requiresReceiptCode"
         sameDayDelivery:
-          $ref: "https://order.api.myparcel.nl/openapi.yaml#/components/schemas/ShipmentOptionsCommon/properties/sameDayDelivery"
+          $ref: "https://order.api.myparcel.nl/openapi.yaml#/components/schemas/ShipmentOptionsCommonOutput/properties/sameDayDelivery"
         scheduledCollection:
-          $ref: "https://order.api.myparcel.nl/openapi.yaml#/components/schemas/ShipmentOptionsCommon/properties/scheduledCollection"
+          $ref: "https://order.api.myparcel.nl/openapi.yaml#/components/schemas/ShipmentOptionsCommonOutput/properties/scheduledCollection"
         insurance:
           type: object
           description: Insurance details. Integer-micro amount (1 EUR = 1 000 000 units).
