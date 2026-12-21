@@ -84,8 +84,14 @@ it('constructs the belgian host from the store proposition', function () {
         ->toBe('https://sendmyparcel.me/track-trace/3STBJG123456789/2000/BE');
 });
 
-it('constructs no link when the store has no proposition the module lists', function () {
+it('links to the default portal when the store has no proposition the module lists', function () {
     $links = makeLinkResolver([trackRow()], null);
+
+    expect($links->forOrders([7])[7][0]['url'])->toBe('https://myparcel.me/track-trace/3STBJG123456789/2131BC/NL');
+});
+
+it('constructs no link for a proposition without a portal host', function () {
+    $links = makeLinkResolver([trackRow()], 6);
 
     expect($links->forOrders([7])[7][0]['url'])->toBe('');
 });

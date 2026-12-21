@@ -15,8 +15,8 @@ use MyParcelNL\Magento\Model\Settings\Proposition;
 class TrackTraceUrl
 {
     /**
-     * Build the consumer portal link for one barcode, on the host of the proposition. Null without a
-     * proposition, or for one that has no consumer portal host: no link beats a wrong host.
+     * Build the consumer portal link for one barcode, on the host of the proposition, or of the default
+     * one without a proposition. Null for a proposition without a portal host: no link beats a wrong host.
      */
     public function create(
         ?Proposition $proposition,
@@ -25,7 +25,7 @@ class TrackTraceUrl
         ?string      $countryCode = null
     ): ?string
     {
-        $baseUrl = $proposition ? $proposition->getTrackTraceUrl() : null;
+        $baseUrl = ($proposition ?? Proposition::default())->getTrackTraceUrl();
 
         if (null === $baseUrl) {
             return null;

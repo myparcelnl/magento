@@ -36,10 +36,13 @@ it('answers the belgian portal for a belgian account', function () {
         ->toBe('https://sendmyparcel.me/track-trace/3STBJG123456789/2000/BE');
 });
 
-it('constructs no url without a proposition, rather than guess a host', function () {
-    expect(trackTraceUrl('3STBJG123456789', '2131BC', 'NL', null))->toBeNull()
-        ->and(trackTraceUrl('3STBJG123456789', '2131BC', 'NL', 99))->toBeNull();
-});
+it('answers the portal of the default proposition without a listed proposition', function (?int $propositionId) {
+    expect(trackTraceUrl('3STBJG123456789', '2131BC', 'NL', $propositionId))
+        ->toBe('https://myparcel.me/track-trace/3STBJG123456789/2131BC/NL');
+})->with([
+    'no proposition'       => [null],
+    'unlisted proposition' => [99],
+]);
 
 it('constructs no url for a proposition without a portal host', function () {
     expect(trackTraceUrl('3STBJG123456789', '00100', 'IT', 6))->toBeNull();
