@@ -17,6 +17,8 @@ class DigitalStampWeight
     public const NO_STANDARD_WEIGHT = 0;
 
     /**
+     * @todo INT-1568 read the tiers from the API; capabilities give only one 0-2 kg weight range.
+     *
      * @return array<int,array{max:int|null,value:int,label:\Magento\Framework\Phrase}>
      */
     public function options(): array

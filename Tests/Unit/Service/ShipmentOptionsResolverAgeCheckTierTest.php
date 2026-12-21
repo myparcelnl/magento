@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Magento\Catalog\Model\ResourceModel\Product\Collection as ProductCollection;
 use Magento\Framework\App\ObjectManager;
 use Magento\Framework\ObjectManagerInterface;
+use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Service\ProductAttributes;
 use MyParcelNL\Magento\Service\ShipmentOptionsResolver;
 
@@ -20,35 +21,8 @@ use MyParcelNL\Magento\Service\ShipmentOptionsResolver;
  */
 function ageCheckProductTierQuote(array $values, ?array &$loads = null): array
 {
-    $loads    = [];
-    $filtered = [];
-
-    $collection = Mockery::mock(ProductCollection::class);
-    $collection->shouldReceive('addIdFilter')->andReturnUsing(
-        static function (array $ids) use (&$filtered, &$loads, $collection) {
-            $filtered = $ids;
-            $loads[]  = $ids;
-
-            return $collection;
-        }
-    );
-    $collection->shouldReceive('addAttributeToSelect')->andReturnSelf();
-    $collection->shouldReceive('getItems')->andReturnUsing(
-        static function () use (&$filtered, $values): array {
-            $products = [];
-
-            foreach ($filtered as $id) {
-                $product = Mockery::mock();
-                $product->shouldReceive('getId')->andReturn($id);
-                $product->shouldReceive('getData')->andReturnUsing(
-                    static fn(string $code) => 'myparcel_age_check' === $code ? ($values[$id] ?? null) : null
-                );
-                $products[] = $product;
-            }
-
-            return $products;
-        }
-    );
+    $rows       = array_map(static fn(string $value): array => ['myparcel_age_check' => $value], $values);
+    $collection = productCollectionFor($rows, $loads);
 
     $objectManager = Mockery::mock(ObjectManagerInterface::class);
     $objectManager->shouldReceive('create')->with(ProductCollection::class)->andReturn($collection);
@@ -60,21 +34,16 @@ function ageCheckProductTierQuote(array $values, ?array &$loads = null): array
 
     ObjectManager::setInstance($objectManager);
 
-    $items = [];
-
-    foreach (array_keys($values) as $productId) {
-        $items[] = ['product_id' => $productId];
-    }
-
-    return $items;
+    return array_map(static fn(int $productId) => quoteItemFor($productId), array_keys($values));
 }
 
 /** The tier's answer, through the shared reader that ageCheckProductTierQuote() registers. */
 function productAgeCheck(array $items): ?bool
 {
-    return ShipmentOptionsResolver::getAgeCheckFromProduct(
+    return ShipmentOptionsResolver::getOptionFromProducts(
         $items,
-        ObjectManager::getInstance()->get(ProductAttributes::class)
+        ObjectManager::getInstance()->get(ProductAttributes::class),
+        ShipmentOption::AGE_CHECK
     );
 }
 
@@ -108,4 +77,15 @@ it('reads the whole quote in one load', function () {
 
     expect($loads)->toHaveCount(1)
         ->and($loads[0])->toBe([7, 9, 11]);
+});
+
+it('has no opinion about an option that is not a forced option', function () {
+    // priority_delivery is a product attribute too, but no product forces it on the shipment.
+    $attributes = productAttributesFor([7 => ['myparcel_priority_delivery' => '1']]);
+
+    expect(ShipmentOptionsResolver::getOptionFromProducts(
+        [quoteItemFor(7)],
+        $attributes,
+        ShipmentOption::PRIORITY_DELIVERY
+    ))->toBeNull();
 });

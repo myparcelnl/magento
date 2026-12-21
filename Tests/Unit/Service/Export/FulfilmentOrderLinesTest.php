@@ -82,7 +82,7 @@ it('reads a price that the database gives as a string', function () {
         ->and($line->getVat())->toBe(420);
 });
 
-/** The product of the one order line, built with this weight unit. */
+/** The product of the one order line, built with this weight type. */
 function orderLineProduct(array $itemData, string $weightUnit = 'gram')
 {
     $order = createFulfilmentOrderBuilder('test-api-key', null, ['print/weight_indication' => $weightUnit])->build(
@@ -93,7 +93,7 @@ function orderLineProduct(array $itemData, string $weightUnit = 'gram')
     return $order->getOrderLines()->first()->getProduct();
 }
 
-it('sends the weight of the order row in grams, whatever the weight unit', function () {
+it('sends the weight of the order row in grams, whatever the weight type', function () {
     expect(orderLineProduct(['weight' => 2.5], 'kilo')->getWeight())->toBe(2500)
         ->and(orderLineProduct(['weight' => 0.3], 'kilo')->getWeight())->toBe(300)
         ->and(orderLineProduct(['weight' => 250.0])->getWeight())->toBe(250);

@@ -16,6 +16,7 @@ use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\RefCapabilitiesResponseCapabil
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\RefCapabilitiesSharedCarrierV2;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\RefShipmentPackageTypeV2;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\RefTypesDeliveryTypeV2;
+use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\RefTypesValueWithUnit;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\ObjectSerializer;
 use Throwable;
 
@@ -193,15 +194,77 @@ class CapabilitySet
         $max = null;
 
         foreach ($this->matching($carrier, $packageType) as $result) {
-            $collo    = $result->getCollo();
-            $colloMax = null === $collo ? null : $collo->getMax();
-
-            if (null !== $colloMax) {
-                $max = null === $max ? $colloMax : max($max, $colloMax);
-            }
+            $collo = $result->getCollo();
+            $max   = self::pickHigher($max, null === $collo ? null : $collo->getMax());
         }
 
         return $max;
+    }
+
+    /**
+     * Get the weight range for this carrier and package type: the lowest minimum and the highest
+     * maximum the results report. A bound no result reports is null (all of them when permissive):
+     * then the module sets no limit. Read it from an answer asked per package type; an answer
+     * without one merges the package types.
+     */
+    public function getWeightRangeFor(string $carrier, string $packageType): WeightRange
+    {
+        $min = null;
+        $max = null;
+
+        foreach ($this->matching($carrier, $packageType) as $result) {
+            // Contract definitions carry no physical properties.
+            $properties = $result instanceof RefCapabilitiesResponseCapabilityV2 ? $result->getPhysicalProperties() : null;
+            $weight     = null === $properties ? null : $properties->getWeight();
+
+            if (null === $weight) {
+                continue;
+            }
+
+            $min = self::pickLower($min, self::convertValueToGrams($weight->getMin()));
+            $max = self::pickHigher($max, self::convertValueToGrams($weight->getMax()));
+        }
+
+        return new WeightRange($min, $max);
+    }
+
+    /** Pick the higher of two bounds; a null bound was not reported and loses. */
+    private static function pickHigher(?int $bound, ?int $other): ?int
+    {
+        return null === $bound || null === $other ? $bound ?? $other : max($bound, $other);
+    }
+
+    /** Pick the lower of two bounds; a null bound was not reported and loses. */
+    private static function pickLower(?int $bound, ?int $other): ?int
+    {
+        return null === $bound || null === $other ? $bound ?? $other : min($bound, $other);
+    }
+
+    /**
+     * Convert with the value's own unit: one answer can give the minimum in g and the maximum in kg.
+     * Null is no bound.
+     */
+    private static function convertValueToGrams(?RefTypesValueWithUnit $value): ?int
+    {
+        if (null === $value) {
+            return null;
+        }
+
+        /** @var float|null $amount the SDK says float, but an answer without a value leaves it null */
+        $amount = $value->getValue();
+
+        if (null === $amount) {
+            return null;
+        }
+
+        switch ($value->getUnit()) {
+            case RefTypesValueWithUnit::UNIT_KG:
+                return (int) round($amount * 1000);
+            case RefTypesValueWithUnit::UNIT_G:
+                return (int) round($amount);
+            default:
+                return null;
+        }
     }
 
     /**
