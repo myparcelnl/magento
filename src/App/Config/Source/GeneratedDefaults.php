@@ -68,19 +68,20 @@ class GeneratedDefaults implements ConfigSourceInterface
             return $defaults;
         }
 
+        // A bad stored row costs the carrier defaults of every account, not every config read of the install.
         try {
             $items = $this->fetchContractDefinitionItems();
+
+            if ([] === $items) {
+                return $defaults;
+            }
+
+            return array_merge($defaults, Generator::for(CapabilitySet::fromContractDefinitionItems($items))->defaults());
         } catch (Throwable $e) {
             $this->logger->error('MyParcel: carrier config defaults could not be generated: ' . $e->getMessage());
 
             return $defaults;
         }
-
-        if ([] === $items) {
-            return $defaults;
-        }
-
-        return array_merge($defaults, Generator::for(CapabilitySet::fromContractDefinitionItems($items))->defaults());
     }
 
     /**

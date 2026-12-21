@@ -104,6 +104,26 @@ it('keeps the general defaults and logs when the rows cannot be read', function 
     expect($source->get('default/myparcelnl_magento_general/print/paper_type'))->toBe('A4');
 });
 
+it('keeps the general defaults and logs when a stored contract breaks the generation', function () {
+    $harness = new MyParcelTokenLifecycleHarness();
+    $harness->save(Config::XML_PATH_API_KEY, 'key-a', 'default', 0);
+    $harness->save(settingsPathFor('key-a'), json_encode(['contract_definitions' => [['carrier' => ['name' => []]]]]), 'default', 0);
+    $logger = Mockery::mock(LoggerInterface::class);
+    $logger->shouldReceive('error')->once()->with(Mockery::pattern('/Array to string conversion/'));
+    // Magento's ErrorHandler throws on a warning; Pest does not, so throw here as Magento does.
+    set_error_handler(static function (int $severity, string $message, string $file, int $line): bool {
+        throw new ErrorException($message, 0, $severity, $file, $line);
+    });
+
+    try {
+        $paperType = generatedDefaults($harness, true, $logger)->get('default/myparcelnl_magento_general/print/paper_type');
+    } finally {
+        restore_error_handler();
+    }
+
+    expect($paperType)->toBe('A4');
+});
+
 it('takes nothing that reads config, which would recurse into the source', function () {
     $types = array_map(static function (ReflectionParameter $parameter): string {
         return (string) $parameter->getType();
