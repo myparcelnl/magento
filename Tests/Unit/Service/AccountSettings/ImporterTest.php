@@ -52,7 +52,8 @@ it('reports settings absent when no row exists at all', function () {
 });
 
 it('reports settings absent for a row stored before features were imported, so the next save completes it', function () {
-    $importer = importerFor([settingsPathFor('live-key') => '{"shop":1}']);
+    // With contract definitions, so only the missing features can make it absent.
+    $importer = importerFor([settingsPathFor('live-key') => accountSettingsRow([contractDefinitionItem()])]);
 
     expect($importer->hasSettingsFor('live-key'))->toBeFalse();
 });
