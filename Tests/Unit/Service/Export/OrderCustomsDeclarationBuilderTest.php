@@ -86,7 +86,7 @@ it('leaves a virtual product out of the declaration', function () {
 
 /*
  * A configurable product is ordered as a parent item and a variant item. Product 4 is the parent,
- * 9 the variant.
+ * 9 the variant. Magento stores the price on the parent; the variant row has 0.
  */
 
 function ppsConfigurableCustomsItems(
@@ -101,7 +101,7 @@ function ppsConfigurableCustomsItems(
         ['id' => 4]
     );
     $child  = createOrderItem(
-        ['item_id' => 315, 'product_id' => 9, 'product_type' => 'simple', 'parent_item' => $parent, 'name' => 'Caterham Red', 'weight' => 100.0] + $childQty,
+        ['item_id' => 315, 'product_id' => 9, 'product_type' => 'simple', 'parent_item' => $parent, 'name' => 'Caterham Red', 'weight' => 100.0, 'price' => 0.0] + $childQty,
         ['id' => 9]
     );
 
