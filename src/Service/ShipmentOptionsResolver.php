@@ -61,8 +61,8 @@ class ShipmentOptionsResolver
     private ?Shipment $shipment;
 
     /**
-     * The type the shipment will actually carry, which is not always the one the checkout stored:
-     * the admin form may have changed it. Null narrows nothing, so no capability bound applies.
+     * The type the shipment will carry: the stored one, or the default type for an order that stored
+     * none, which the stored delivery options do not hold. Null narrows nothing, so no capability bound applies.
      */
     private ?string $packageType;
 
@@ -180,10 +180,9 @@ class ShipmentOptionsResolver
 
         $this->requestAsked = true;
 
-        // The exported type, not the stored one. An admin who switches a mailbox order to a package
-        // would otherwise be clamped to the mailbox contract and ship under-insured. Both are needed
-        // to ask a question narrow enough to trust: without the package type the answer is a union
-        // across package types, and a union bound is not this shipment's bound.
+        // The exported type, not the stored one: an order that stored no type ships as the default type.
+        // Both are needed to ask a question narrow enough to trust: without the package type the answer
+        // is a union across package types, and a union bound is not this shipment's bound.
         if (null === $this->cc || null === $this->packageType) {
             return null;
         }

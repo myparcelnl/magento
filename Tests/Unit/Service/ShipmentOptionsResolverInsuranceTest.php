@@ -153,12 +153,11 @@ it('does not ask at all for a package type it cannot name on the wire', function
         ->and($capabilities['history'])->toBeEmpty();
 });
 
-it('clamps against the type the admin switched to, not the one the checkout stored', function () {
-    // Nothing is clamped, so nothing is logged. Asking with the stored type would clamp and notice.
-    mockLoggerFacade()->shouldReceive('notice')->never();
+it('clamps against the exported type when the stored options hold none', function () {
+    mockLoggerFacade()->shouldReceive('notice')->once();
 
-    // Two results in one answer, because the contracts differ: mailbox caps at EUR 100 where package
-    // caps at EUR 500. Asking with the stored type shipped a package insured for the mailbox bound.
+    // Mailbox caps at EUR 100 where package caps at EUR 500. The stored options hold no type, so only
+    // the exported default narrows the question; without it nothing would be clamped.
     $provider = makeCapabilitiesProvider([
         new GuzzleResponse(200, [], capabilitiesBody([
             capabilityResult([
@@ -177,11 +176,11 @@ it('clamps against the type the admin switched to, not the one the checkout stor
         'postnl',
         ['insurance' => 500],
         false,
-        ['deliveryType' => DeliveryType::STANDARD_NAME, 'packageType' => PackageType::MAILBOX_NAME],
+        ['deliveryType' => DeliveryType::STANDARD_NAME],
         $provider,
         null,
-        PackageType::PACKAGE_NAME
+        PackageType::MAILBOX_NAME
     );
 
-    expect($resolver->resolve()->getInsurance())->toBe(500);
+    expect($resolver->resolve()->getInsurance())->toBe(100);
 });
