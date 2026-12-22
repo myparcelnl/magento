@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace MyParcelNL\Magento\Service\Export;
 
+use Exception;
+use Magento\Framework\DB\Adapter\DeadlockException;
 use Magento\Sales\Model\Order;
+use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Model\Shipment\BuiltShipment;
 use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Magento\Service\LogContext;
 use MyParcelNL\Magento\Service\OrderGridColumns;
 
 /**
@@ -48,6 +52,7 @@ class ExportErrorRecorder
         }
     }
 
+    /** Keep the error on the order and its grid row. A failed write only logs: it must not stop an export. */
     public function write(Order $order, ?string $error): void
     {
         $error = null === $error ? null : mb_substr($error, 0, self::MAX_LENGTH);
@@ -59,8 +64,20 @@ class ExportErrorRecorder
 
         $order->setData(Config::FIELD_EXPORT_ERROR, $error);
 
-        if ($order->getId()) {
+        if (! $order->getId()) {
+            return;
+        }
+
+        try {
             $this->gridColumns->update((int) $order->getId(), [Config::FIELD_EXPORT_ERROR => $error]);
+        } catch (DeadlockException $exception) {
+            // A deadlock rolls back the whole transaction, such as the shipment save around a New Shipment export.
+            throw $exception;
+        } catch (Exception $exception) {
+            Logger::warning(
+                sprintf('Could not save the export error of order %s', $order->getIncrementId()),
+                LogContext::of($exception)
+            );
         }
     }
 

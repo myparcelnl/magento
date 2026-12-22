@@ -95,3 +95,35 @@ it('cuts a long refusal to the column limit', function () {
 
     expect(mb_strlen(recordExport($report, [7 => '100000007'])->updates[0]['error']))->toBe(1000);
 });
+
+it('logs a failed write and goes on with the next order', function () {
+    mockLoggerFacade()->shouldReceive('warning')->once()->withArgs(static function (string $message): bool {
+        return false !== strpos($message, '100000007');
+    });
+
+    $gridColumns = Mockery::mock(OrderGridColumns::class);
+    $gridColumns->shouldReceive('update')->with(7, Mockery::any())->once()->andThrow(new RuntimeException('Lock wait timeout'));
+    $gridColumns->shouldReceive('update')->with(8, [Config::FIELD_EXPORT_ERROR => 'refused'])->once();
+
+    $recorder = new ExportErrorRecorder($gridColumns);
+
+    foreach ([7 => '100000007', 8 => '100000008'] as $id => $incrementId) {
+        $order = createOrder(['getId' => $id, 'getIncrementId' => $incrementId]);
+        $order->shouldReceive('getData')->with(Config::FIELD_EXPORT_ERROR)->andReturn(null);
+        $order->shouldReceive('setData');
+
+        $recorder->write($order, 'refused');
+    }
+});
+
+it('lets a deadlock through, because it rolled back the transaction around the write', function () {
+    $gridColumns = Mockery::mock(OrderGridColumns::class);
+    $gridColumns->shouldReceive('update')->andThrow(new \Magento\Framework\DB\Adapter\DeadlockException('Deadlock found'));
+
+    $order = createOrder(['getId' => 7, 'getIncrementId' => '100000007']);
+    $order->shouldReceive('getData')->with(Config::FIELD_EXPORT_ERROR)->andReturn(null);
+    $order->shouldReceive('setData');
+
+    expect(fn () => (new ExportErrorRecorder($gridColumns))->write($order, 'refused'))
+        ->toThrow(\Magento\Framework\DB\Adapter\DeadlockException::class);
+});
