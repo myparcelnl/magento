@@ -6,7 +6,6 @@ namespace MyParcelNL\Magento\Service\ShipmentOptions;
 
 use BadMethodCallException;
 use JsonException;
-use Magento\Framework\View\Element\Block\ArgumentInterface;
 use Magento\Sales\Model\Order;
 use Magento\Store\Model\ScopeInterface;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
@@ -42,7 +41,7 @@ use MyParcelNL\Magento\Service\Weight;
  * hasUnverifiedCapabilities(), which otherwise answers about a render that has not happened.
  * In bulk the order is only a stand-in for its store: no value of it is shown.
  */
-class ShipmentOptionsForm implements ArgumentInterface
+class ShipmentOptionsForm
 {
     private Order               $order;
     private DefaultOptions      $defaultOptions;
