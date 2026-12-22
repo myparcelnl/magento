@@ -85,8 +85,8 @@ function createCheckoutWith(array $capabilities, string $country = 'NL', array $
 {
     $collaborators = array_merge(checkoutCollaborators($capabilities, $country, $forced), $overrides);
 
-    $session = Mockery::mock(Session::class);
-    $session->shouldReceive('getQuote')->andReturn($collaborators['quote']);
+    $session = $collaborators['session'] ?? Mockery::mock(Session::class);
+    $session->shouldReceive('getQuote')->andReturn($collaborators['quote'])->byDefault();
 
     $checkout = new Checkout(
         $collaborators['config'],
@@ -669,3 +669,77 @@ it('gives the widget the proposition of the store its account, or the default on
     'listed'   => [3, 'belgie'],
     'unlisted' => [99, 'myparcel'],
 ]);
+
+it('offers the widget the carrierSettings and package type that a checkout choice is checked against', function () {
+    // The settings echo their input, so a widget config built from other input than the offer differs.
+    $carrierSettings = Mockery::mock(CheckoutCarrierSettings::class);
+    $carrierSettings->shouldReceive('getCarrierSettings')->andReturnUsing(
+        static fn ($quote, int $storeId, string $packageType, string $country): array => [
+            'postnl' => ['quote' => spl_object_id($quote), 'store' => $storeId, 'packageType' => $packageType, 'country' => $country],
+        ]
+    );
+
+    $checkoutSetup = createCheckoutWith(['' => CapabilitySet::permissive()], 'NL', [], array_merge(widgetCollaborators(), [
+        'carrierSettings' => $carrierSettings,
+    ]));
+    $checkoutSetup['cartRules']->shouldReceive('getDropOffDelay')->andReturn(0)->byDefault();
+    $checkoutSetup['cartRules']->shouldReceive('excludesParcelLockers')->andReturn(false);
+
+    $widget = widgetConfigOf($checkoutSetup['checkout']);
+    $offer  = $checkoutSetup['checkout']->getWidgetOffer('NL');
+
+    expect($offer['carrierSettings'])->toBe($widget['carrierSettings'])
+        ->and($offer['packageType'])->toBe($widget['packageType'])
+        ->and($offer['country'])->toBe('NL');
+});
+
+it('reads the quote it is given instead of the session quote', function () {
+    $given = Mockery::mock(Quote::class);
+    $given->shouldReceive('getAllItems')->andReturn([]);
+    $given->shouldReceive('getStoreId')->andReturn(2);
+    $given->shouldReceive('getShippingAddress->getCountryId')->andReturn('BE');
+
+    $quotes          = [];
+    $carrierSettings = Mockery::mock(CheckoutCarrierSettings::class);
+    $carrierSettings->shouldReceive('getCarrierSettings')->andReturnUsing(
+        static function ($quote, int $storeId) use (&$quotes): array {
+            $quotes[] = [$quote, $storeId];
+
+            return [];
+        }
+    );
+
+    $session = Mockery::mock(Session::class);
+    $session->shouldNotReceive('getQuote');
+
+    $checkoutSetup = createCheckoutWith(['' => CapabilitySet::permissive()], 'BE', [], array_merge(widgetCollaborators(), [
+        'carrierSettings' => $carrierSettings,
+        'session'         => $session,
+    ]));
+
+    $offer = $checkoutSetup['checkout']->forQuote($given)->getWidgetOffer();
+
+    expect($offer['country'])->toBe('BE')->and($quotes)->toBe([[$given, 2]]);
+});
+
+it('does not give a quote of another store the active carriers it found for the first quote', function () {
+    $other = Mockery::mock(Quote::class);
+    $other->shouldReceive('getStoreId')->andReturn(2);
+
+    $stores         = [];
+    $activeCarriers = Mockery::mock(ActiveCarriers::class);
+    $activeCarriers->shouldReceive('forCountry')->andReturnUsing(static function (int $storeId) use (&$stores): array {
+        $stores[] = $storeId;
+
+        return [];
+    });
+
+    $checkout = createCheckoutWith(['' => CapabilitySet::permissive()], 'NL', [], array_merge(widgetCollaborators(), [
+        'activeCarriers' => $activeCarriers,
+    ]))['checkout'];
+
+    $checkout->getActiveCarriers('NL');
+    $checkout->forQuote($other)->getActiveCarriers('NL');
+
+    expect($stores)->toBe([1, 2]);
+});
