@@ -44,7 +44,18 @@ define(
       localStorageKey: 'myparcel-shipping-method',
 
       isUsingMyParcelMethod: true,
+
+      /**
+       * Whether the customer chose an option in the widget. The quote may still have another method at that moment;
+       * isUsingMyParcelMethod follows the quote. Reset when a shipping method is selected or the customer goes back
+       * in the widget.
+       */
       _hasMyParcelSelection: false,
+
+      /**
+       * Number of the latest shipping method request. Increased by every new request, by empty widget output and by the
+       * selection of another method, so that the response to an older request is ignored.
+       */
       _shippingMethodRequestId: 0,
       deliveryOptionsAreVisible: false,
 
@@ -55,6 +66,11 @@ define(
        * guard by writing back to window.MyParcelConfig.address.
        */
       _lastSentAddress: null,
+
+      /**
+       * Address that was not sent to the widget because another shipping method was selected.
+       */
+      _skippedAddress: null,
 
       /**
        * The selector of the field we use to get the delivery options data into the order.
@@ -240,11 +256,25 @@ define(
        * @param {Object?} address - Quote.shippingAddress from Magento or checkout-data shipping address from Magento or undefined
        */
       updateAddress: function(address) {
+        const newAddress = deliveryOptions.getAddress(address);
+
         if (!deliveryOptions.isUsingMyParcelMethod) {
+          deliveryOptions._skippedAddress = newAddress;
+
           return;
         }
 
-        const newAddress = deliveryOptions.getAddress(address);
+        deliveryOptions.sendAddress(newAddress);
+      },
+
+      /**
+       * Send the address to the widget, unless it is the address the widget already has.
+       *
+       * @param {Object} newAddress - Normalized address, see getAddress.
+       */
+      sendAddress: function(newAddress) {
+        deliveryOptions._skippedAddress = null;
+
         if (_.isEqual(newAddress, deliveryOptions._lastSentAddress)) {
           return;
         }
@@ -278,6 +308,9 @@ define(
       /**
        * Triggered when the delivery options have been updated. Put the received data in the created data input. Then
        * do the request that tells us which shipping method needs to be selected.
+       *
+       * When another shipping method is selected and the customer did not choose an option in the widget, the data is
+       * ignored and the widget is told to unselect its options.
        *
        * @param {CustomEvent} event - The event that was sent.
        */
@@ -325,8 +358,11 @@ define(
         checkout.convertDeliveryOptionsToShippingMethod(options, {
           onSuccess: function(response) {
             $('body').trigger('processStop');
-            if (!response.length || requestId !== deliveryOptions._shippingMethodRequestId
-              || (!deliveryOptions.isUsingMyParcelMethod && !deliveryOptions._hasMyParcelSelection)) {
+
+            const isObsolete = requestId !== deliveryOptions._shippingMethodRequestId;
+            const isMyParcelChosen = deliveryOptions.isUsingMyParcelMethod || deliveryOptions._hasMyParcelSelection;
+
+            if (!response.length || isObsolete || !isMyParcelChosen) {
               return;
             }
             // select MyParcel shipping method
@@ -359,7 +395,14 @@ define(
           carrierCode = newShippingMethod.carrier_code || '',
           myparcelCarrierCode = checkout.carrierCode;
 
-        deliveryOptions.isUsingMyParcelMethod = !carrierCode || carrierCode === myparcelCarrierCode;
+        /**
+         * Magento selects no method while there are no rates. That is not a choice, so the previous one is kept.
+         */
+        if (!carrierCode) {
+          return;
+        }
+
+        deliveryOptions.isUsingMyParcelMethod = carrierCode === myparcelCarrierCode;
         deliveryOptions._hasMyParcelSelection = false;
 
         if (!deliveryOptions.isUsingMyParcelMethod) {
@@ -376,6 +419,10 @@ define(
         }
 
         deliveryOptions.shippingMethod = newShippingMethod;
+
+        if (deliveryOptions._skippedAddress) {
+          deliveryOptions.sendAddress(deliveryOptions._skippedAddress);
+        }
       },
 
       updateConfig: function() {

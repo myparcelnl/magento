@@ -111,6 +111,8 @@ function setup(initial = foreign, hasDeliveryOptions = true) {
   const storage = [];
   const loader = [];
   const events = [];
+  const sentAddresses = [];
+  const style = {display: 'block'};
   const hidden = {value: ''};
   const quote = {shippingMethod: observable(initial), shippingAddress: observable({countryId: 'NL'})};
   let module;
@@ -125,11 +127,14 @@ function setup(initial = foreign, hasDeliveryOptions = true) {
   const document = {
     querySelector: () => hidden,
     addEventListener(name, handler) { (listeners[name] ||= []).push(handler); },
-    body: {dispatchEvent(event) { events.push(event.type); }},
+    body: {dispatchEvent(event) {
+      events.push(event.type);
+      if (event.type === 'myparcel_update_delivery_options') sentAddresses.push(event.detail.address);
+    }},
   };
   vm.runInNewContext(fs.readFileSync(source, 'utf8'), {
     console, document,
-    window: {getComputedStyle: () => ({display: 'block'}), MyParcelConfig: {config: {}, strings: {}}},
+    window: {getComputedStyle: () => style, MyParcelConfig: {config: {}, strings: {}}},
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
     localStorage: {setItem: (...args) => storage.push(args)},
     define(names, factory) {
@@ -144,7 +149,7 @@ function setup(initial = foreign, hasDeliveryOptions = true) {
   module.setToRenderWhenVisible = () => {};
   module.initialize();
   return {
-    module, quote, pending, hidden, storage, loader, events,
+    module, quote, pending, hidden, storage, loader, events, sentAddresses, style,
     clicks: () => clicks,
     flush: () => { while (debounced.length) debounced.shift()(); },
     update(...args) {
@@ -506,4 +511,52 @@ test('a stale response arriving during loading cannot revoke the retained explic
   assert.equal(h.pending.length, 1);
   h.respond();
   assert.equal(h.quote.shippingMethod(), own);
+});
+
+test('losing all rates does not hand a foreign selection over to MyParcel', () => {
+  const h = setup();
+  h.quote.shippingMethod(null);
+  assert.equal(h.module.isUsingMyParcelMethod, false);
+  h.update();
+  assert.equal(h.pending.length, 0);
+});
+
+test('losing all rates keeps the choice the customer made in the widget', () => {
+  const h = setup();
+  h.interact('click', true, 'date');
+  h.update();
+  h.quote.shippingMethod(null);
+  h.respond();
+  assert.equal(h.quote.shippingMethod(), own);
+});
+
+test('an address changed during a foreign selection is sent once when MyParcel is selected', () => {
+  const h = setup();
+  h.quote.shippingAddress({countryId: 'NL', postcode: '2132JE'});
+  h.flush();
+  assert.equal(h.sentAddresses.length, 0);
+  h.quote.shippingMethod(own);
+  h.quote.shippingMethod({...own});
+  assert.deepEqual(h.sentAddresses.map(address => address.postalCode), ['2132JE']);
+});
+
+test('selecting MyParcel does not resend an unchanged address', () => {
+  const h = setup();
+  h.quote.shippingMethod(own);
+  h.flush();
+  assert.equal(h.sentAddresses.length, 0);
+});
+
+test('only empty output is processed while the shipping step is hidden', () => {
+  const h = setup(own);
+  h.update();
+  assert.equal(h.pending.length, 1);
+  h.style.display = 'none';
+  h.update({carrier: 'dhl', deliveryType: 'standard'});
+  assert.equal(h.pending.length, 1);
+  assert.equal(JSON.parse(h.hidden.value).carrier, 'postnl');
+  h.update({});
+  assert.equal(h.hidden.value, '{}');
+  h.respond();
+  assert.equal(h.clicks(), 0, 'empty output cancels the pending conversion');
 });
