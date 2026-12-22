@@ -145,7 +145,7 @@ class DeliveryOptions
             $data['date'] ?? null,
             $data['deliveryType'] ?? null,
             $data['packageType'] ?? null,
-            ShipmentOptions::fromMagentoOptions($data),
+            ShipmentOptions::of([]),
             $pickup,
             self::intOrNull($data['labelAmount'] ?? null),
             self::intOrNull($data['digitalStampWeight'] ?? null),

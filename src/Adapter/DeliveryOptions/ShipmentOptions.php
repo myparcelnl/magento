@@ -17,8 +17,6 @@ use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
  */
 class ShipmentOptions
 {
-    private const DEFAULT_INSURANCE = 0;
-
     /** A stored key that is not a shipment option: the label text. */
     public const LABEL_DESCRIPTION = 'label_description';
 
@@ -61,8 +59,8 @@ class ShipmentOptions
      * A set from the current checkout shape as stored, or nothing at all.
      * It keeps the values raw; the getters cast them.
      *
-     * fromLegacyCheckoutData() and fromMagentoOptions() exist because those two shapes disagree on
-     * what an absent option means. The checkout's data passes through here into a persisted format,
+     * fromLegacyCheckoutData() exists because the legacy shape reads an absent or false option as
+     * inherit. The checkout's data passes through here into a persisted format,
      * so a key keys() does not name stays only when it is an option a merchant can save: a snake_case
      * name with a bool or null value.
      */
@@ -99,20 +97,6 @@ class ShipmentOptions
         );
     }
 
-    /**
-     * Admin New Shipment form or mass action. Absent means 'not chosen' here, not 'unknown', so every
-     * checkbox flattens to false and insurance to 0. What the form never carries stays null.
-     */
-    public static function fromMagentoOptions(array $options): self
-    {
-        $values = [ShipmentOption::INSURANCE => (int) ($options[ShipmentOption::INSURANCE] ?? self::DEFAULT_INSURANCE)];
-
-        foreach (ShipmentOption::having('toggle') as $option) {
-            $values[$option] = (bool) ($options[$option] ?? false);
-        }
-
-        return new self($values);
-    }
 
     /** A shipment option by its ShipmentOption name, also one only capabilities named; null is inherit. */
     public function option(string $name): ?bool

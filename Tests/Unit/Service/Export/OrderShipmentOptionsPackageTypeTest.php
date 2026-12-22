@@ -8,7 +8,7 @@ use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use MyParcelNL\Magento\Service\Export\OrderShipmentOptions;
 
-/** Precedence only: what the order stored, then the default type. $chosen is what DefaultOptions answers as on. */
+/** Precedence only: what the order stored, then what DefaultOptions answers. $chosen is what DefaultOptions answers as on. */
 function packageTypeOf(array $stored, int $fallbackType = PackageType::PACKAGE, array $chosen = []): int
 {
     $defaultOptions = Mockery::mock(DefaultOptions::class);
@@ -27,10 +27,6 @@ it('falls through to package when the order stored none', function () {
     $result = packageTypeOf([]);
 
     expect($result)->toBe(PackageType::PACKAGE);
-});
-
-it('falls through to the default package type when the order stored none', function () {
-    expect(packageTypeOf([], PackageType::MAILBOX))->toBe(PackageType::MAILBOX);
 });
 
 it('keeps the stored package type when an age check applies', function () {

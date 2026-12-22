@@ -211,9 +211,8 @@ class OrderShipmentOptions
     }
 
     /**
-     * The stored delivery options, with the configured default carrier when none is stored. Never
-     * another carrier: DefaultOptions answers the default for data it cannot parse, and a pickup
-     * under that carrier would ship as a home delivery.
+     * Get the stored delivery options, with the configured default carrier only when none is stored.
+     * A stored carrier stays, so a pickup keeps the carrier of its pickup location.
      */
     private function storedDeliveryOptions(): array
     {

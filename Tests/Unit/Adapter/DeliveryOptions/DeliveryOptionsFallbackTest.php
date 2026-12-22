@@ -82,45 +82,6 @@ it('leaves the date and pickup location null when the stored data has neither', 
         ->and($options->isPickup())->toBeFalse();
 });
 
-/** Not posted means 'not chosen' here, so false. The exceptions are the two the form never carries. */
-it('flattens the options an admin posts and leaves the rest unsaid', function () {
-    $stored   = ShipmentOptions::fromMagentoOptions([])->toArray();
-    $expected = [
-        'signature'         => false,
-        'collect'           => false,
-        'receipt_code'      => false,
-        'insurance'         => 0,
-        'age_check'         => false,
-        'only_recipient'    => false,
-        'return'            => false,
-        'large_format'      => false,
-        'label_description' => null,
-        'hide_sender'       => false,
-        'priority_delivery' => false,
-        'fresh_food'        => false,
-        'frozen'            => false,
-    ];
-    ksort($stored);
-    ksort($expected);
-
-    expect($stored)->toBe($expected);
-});
-
-it('reads the options an admin did post', function () {
-    $options = ShipmentOptions::fromMagentoOptions([
-        ShipmentOption::SIGNATURE         => '1',
-        ShipmentOption::AGE_CHECK         => true,
-        ShipmentOption::INSURANCE         => '500',
-        ShipmentOption::PRIORITY_DELIVERY => true,
-    ]);
-
-    expect($options->option(ShipmentOption::SIGNATURE))->toBeTrue()
-        ->and($options->option(ShipmentOption::AGE_CHECK))->toBeTrue()
-        ->and($options->getInsurance())->toBe(500)
-        ->and($options->option(ShipmentOption::PRIORITY_DELIVERY))->toBeTrue()
-        ->and($options->option(ShipmentOption::COLLECT))->toBeFalse();
-});
-
 /** The checkout shapes keep null: an old order may genuinely not have had the option. */
 it('keeps an unstored checkout option null rather than false', function () {
     expect(ShipmentOptions::of([])->option(ShipmentOption::SIGNATURE))->toBeNull()

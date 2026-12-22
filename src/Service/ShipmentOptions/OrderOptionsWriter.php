@@ -145,22 +145,19 @@ class OrderOptionsWriter
         $stored['shipmentOptions'] = (array) ($stored['shipmentOptions'] ?? []);
         $merchantOptions           = (array) ($stored['merchantOptions'] ?? []);
 
-        foreach ($changes->options() as $option => $on) {
-            $stored['shipmentOptions'][$option] = $on;
-            $merchantOptions = array_diff($merchantOptions, [$option]);
+        $saved = $changes->options();
 
-            if ($on) {
-                $merchantOptions[] = $option;
-            }
+        // Insurance is an amount; the old checkout stored one too, so only this list says the merchant chose it.
+        if (null !== $changes->insurance()) {
+            $saved[ShipmentOption::INSURANCE] = $changes->insurance();
         }
 
-        if (null !== $changes->insurance()) {
-            $stored['shipmentOptions'][ShipmentOption::INSURANCE] = $changes->insurance();
-            $merchantOptions = array_diff($merchantOptions, [ShipmentOption::INSURANCE]);
+        foreach ($saved as $option => $value) {
+            $stored['shipmentOptions'][$option] = $value;
+            $merchantOptions = array_diff($merchantOptions, [$option]);
 
-            // The old checkout stored an amount too, so only this list says the merchant chose it.
-            if (0 < $changes->insurance()) {
-                $merchantOptions[] = ShipmentOption::INSURANCE;
+            if ($value) {
+                $merchantOptions[] = $option;
             }
         }
 

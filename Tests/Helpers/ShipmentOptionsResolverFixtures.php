@@ -73,7 +73,8 @@ function createShipmentOptions(
         $objectManager,
         $carrier,
         null,
-        // Production reads this off OrderShipmentOptions::packageType(). Defaulting to the stored
+        // Production passes OrderShipmentOptions::effectivePackageTypeName(): the name of packageType(), or
+        // null where packageType() throws. Defaulting to the stored
         // type keeps a test that varies only the checkout honest; a test about a different exported
         // type passes the two apart.
         $exportedPackageType ?? $deliveryOptions->getPackageType()

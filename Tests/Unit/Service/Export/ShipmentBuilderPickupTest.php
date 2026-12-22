@@ -6,10 +6,7 @@ use MyParcelNL\Sdk\Model\Carrier\CarrierDHLForYou;
 use MyParcelNL\Sdk\Model\Carrier\CarrierPostNL;
 use MyParcelNL\Sdk\Model\Shipment\Carrier as SdkCarrier;
 
-/**
- * A stored pickup ships as a pickup. The carrier change that turns a pickup into a home delivery
- * happens when the merchant saves it (OrderOptionsWriterTest), not at export.
- */
+/** Give the stored delivery options of a DHL For You pickup in Germany. */
 function pickupCheckoutOptions(): array
 {
     return [
