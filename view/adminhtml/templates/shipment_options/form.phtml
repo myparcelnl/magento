@@ -10,12 +10,7 @@ $labels   = $form->getNewShipmentForm();
 $bulk     = $form->isBulk();
 $keep     = $escaper->escapeHtml(__('Keep'));
 
-// The highest of all package types; shipment-options.js shortens the list to the chosen one.
-$labelMax = \MyParcelNL\Magento\Service\ShipmentOptions\LabelAmount::MAX_SEPARATE_LABELS;
-
-foreach ($bulk ? [] : $carriers as $carrier) {
-    $labelMax = max([$labelMax] + array_column($carrier['packageTypes'], 'labelAmountMax'));
-}
+$labelMax = $form->findHighestLabelAmount($carriers);
 
 // shipment-options.js reads the data-mypa-* attributes and data-initial to post only what changed.
 // It finds the carrier and package blocks by attribute, so they may sit in either column.

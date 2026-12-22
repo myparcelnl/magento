@@ -391,6 +391,28 @@ class ShipmentOptionsForm implements ArgumentInterface
     }
 
     /**
+     * Find the highest label maximum of the package types, or the limit for separate shipments in bulk.
+     *
+     * @param array<int,array{packageTypes:array}> $formCarriers
+     */
+    public function findHighestLabelAmount(array $formCarriers): int
+    {
+        if ($this->bulk) {
+            return LabelAmount::MAX_SEPARATE_LABELS;
+        }
+
+        $maxima = [LabelAmount::MAX_SEPARATE_LABELS];
+
+        foreach ($formCarriers as $carrier) {
+            foreach ($carrier['packageTypes'] as $packageType) {
+                $maxima[] = (int) $packageType['labelAmountMax'];
+            }
+        }
+
+        return max($maxima);
+    }
+
+    /**
      * The whole form, resolved: carriers, their package types, and per package type the options,
      * insurance and digital-stamp weights.
      *

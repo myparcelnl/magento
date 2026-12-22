@@ -21,7 +21,8 @@ function createShipmentOptionsFormWith(
     array           $orderOverrides = [],
     array           $contracted = [],
     ?DefaultOptions $defaults = null,
-    ?Weight         $weight = null
+    ?Weight         $weight = null,
+    bool            $bulk = false
 ): ShipmentOptionsForm
 {
     $order = createOrder(array_merge([
@@ -58,6 +59,7 @@ function createShipmentOptionsFormWith(
         $weight,
         storedAccountAt('NL'),
         datingOn(date('Y-m-d')),
-        new DigitalStampWeight()
+        new DigitalStampWeight(),
+        $bulk
     );
 }

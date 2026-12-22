@@ -329,3 +329,22 @@ it('gives every package type the label maximum of its carrier', function () {
     expect($maxima['postnl|' . PackageType::PACKAGE_NAME])->toBe(20)
         ->and($maxima['dpd|' . PackageType::PACKAGE_NAME])->toBe(LabelAmount::MAX_SEPARATE_LABELS);
 });
+
+it('lists label amounts up to the highest maximum of any package type', function () {
+    $block = createShipmentOptionsFormWith(CapabilitySet::fromApiResults([
+        capabilityResult(['packageTypes' => ['PACKAGE', 'MAILBOX'], 'collo' => ['max' => 20]]),
+    ]));
+
+    // The first package type has the highest maximum: an array union would drop it.
+    expect($block->findHighestLabelAmount([
+        ['packageTypes' => [['labelAmountMax' => 30], ['labelAmountMax' => 5]]],
+    ]))->toBe(30)
+        ->and($block->findHighestLabelAmount($block->getFormCarriers()))->toBe(20);
+});
+
+it('lists label amounts up to the limit for separate shipments in bulk', function () {
+    $block = createShipmentOptionsFormWith(CapabilitySet::fromApiResults([capabilityResult(['collo' => ['max' => 20]])]), [], [], null, null, true);
+
+    expect($block->findHighestLabelAmount([['packageTypes' => [['labelAmountMax' => 20]]]]))
+        ->toBe(LabelAmount::MAX_SEPARATE_LABELS);
+});
