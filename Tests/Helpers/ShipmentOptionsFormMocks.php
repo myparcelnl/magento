@@ -6,7 +6,7 @@ use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use MyParcelNL\Magento\Model\Source\DefaultOptionsFactory;
 use MyParcelNL\Magento\Service\DigitalStampWeight;
 use MyParcelNL\Magento\Service\Weight;
-use MyParcelNL\Magento\ViewModel\ShipmentOptionsForm;
+use MyParcelNL\Magento\Service\ShipmentOptions\ShipmentOptionsForm;
 
 /**
  * A ShipmentOptionsForm for an NL order, built through its constructor. capabilitiesProviderAnswering()

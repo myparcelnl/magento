@@ -17,7 +17,7 @@ use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Service\IdList;
 use MyParcelNL\Magento\Service\LogContext;
 use MyParcelNL\Magento\Service\ShipmentOptions\OrderOptionsWriter;
-use MyParcelNL\Magento\ViewModel\ShipmentOptionsFormFactory;
+use MyParcelNL\Magento\Service\ShipmentOptions\ShipmentOptionsFormFactory;
 use Throwable;
 
 /**

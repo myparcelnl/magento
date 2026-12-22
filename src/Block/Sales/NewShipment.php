@@ -8,8 +8,8 @@ use Magento\Backend\Block\Template;
 use Magento\Backend\Block\Template\Context;
 use Magento\Framework\Registry;
 use Magento\Sales\Model\Order;
-use MyParcelNL\Magento\ViewModel\ShipmentOptionsForm;
-use MyParcelNL\Magento\ViewModel\ShipmentOptionsFormFactory;
+use MyParcelNL\Magento\Service\ShipmentOptions\ShipmentOptionsForm;
+use MyParcelNL\Magento\Service\ShipmentOptions\ShipmentOptionsFormFactory;
 
 /**
  * The MyParcel part of the admin New Shipment page: the export switch, a summary of the order's
