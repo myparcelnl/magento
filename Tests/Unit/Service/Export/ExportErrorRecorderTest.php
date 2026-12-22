@@ -116,7 +116,10 @@ it('logs a failed write and goes on with the next order', function () {
     }
 });
 
-it('lets a deadlock through, because it rolled back the transaction around the write', function () {
+it('logs a deadlock and does not stop the export', function () {
+    mockLoggerFacade()->shouldReceive('warning')->once()
+        ->with(Mockery::pattern('/Deadlock .* order 100000007: the database rolled back the open transaction/'), Mockery::hasKey('error'));
+
     $gridColumns = Mockery::mock(OrderGridColumns::class);
     $gridColumns->shouldReceive('update')->andThrow(new \Magento\Framework\DB\Adapter\DeadlockException('Deadlock found'));
 
@@ -124,6 +127,5 @@ it('lets a deadlock through, because it rolled back the transaction around the w
     $order->shouldReceive('getData')->with(Config::FIELD_EXPORT_ERROR)->andReturn(null);
     $order->shouldReceive('setData');
 
-    expect(fn () => (new ExportErrorRecorder($gridColumns))->write($order, 'refused'))
-        ->toThrow(\Magento\Framework\DB\Adapter\DeadlockException::class);
+    expect(fn () => (new ExportErrorRecorder($gridColumns))->write($order, 'refused'))->not->toThrow(Throwable::class);
 });

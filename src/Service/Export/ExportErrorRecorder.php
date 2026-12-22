@@ -70,12 +70,15 @@ class ExportErrorRecorder
 
         try {
             $this->gridColumns->update((int) $order->getId(), [Config::FIELD_EXPORT_ERROR => $error]);
-        } catch (DeadlockException $exception) {
-            // A deadlock rolls back the whole transaction, such as the shipment save around a New Shipment export.
-            throw $exception;
         } catch (Exception $exception) {
+            // A deadlock too: a throw would skip the track and grid writes that follow the API call.
             Logger::warning(
-                sprintf('Could not save the export error of order %s', $order->getIncrementId()),
+                sprintf(
+                    $exception instanceof DeadlockException
+                        ? 'Deadlock while saving the export error of order %s: the database rolled back the open transaction'
+                        : 'Could not save the export error of order %s',
+                    $order->getIncrementId()
+                ),
                 LogContext::of($exception)
             );
         }
