@@ -45,6 +45,7 @@ class OrderShipmentOptions
      */
     public const LABEL_DESCRIPTION_MAX_LENGTH = 45;
 
+    /** @todo INT-1568 read from capabilities which carriers take a delivery date; they do not give it yet. */
     private const CARRIERS_WITHOUT_DELIVERY_DATE = ['DPD', 'BPOST'];
 
     private ObjectManagerInterface $objectManager;
