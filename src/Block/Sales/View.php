@@ -26,6 +26,7 @@ use Magento\Framework\Registry;
 use Magento\Sales\Block\Adminhtml\Order\AbstractOrder;
 use Magento\Sales\Helper\Admin;
 use Magento\Sales\Model\Order;
+use Magento\Sales\Model\Order\Shipment;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptionsFactory;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
@@ -41,6 +42,7 @@ class View extends AbstractOrder
 {
     private LinkResolver  $links;
     private StoredAccount $storedAccount;
+    private Registry      $registry;
 
     public function __construct(
         Context      $context,
@@ -55,6 +57,19 @@ class View extends AbstractOrder
 
         $this->links         = $links;
         $this->storedAccount = $storedAccount;
+        $this->registry      = $registry;
+    }
+
+    /** The page's order; a shipment page registers only the shipment, so its order comes from there. */
+    public function getOrder()
+    {
+        $shipment = $this->registry->registry('current_shipment');
+
+        if ($shipment instanceof Shipment && null === $this->registry->registry('current_order')) {
+            return $shipment->getOrder();
+        }
+
+        return parent::getOrder();
     }
 
     /** Order v1 sends the order to MyParcel, which makes the label in its backoffice. */

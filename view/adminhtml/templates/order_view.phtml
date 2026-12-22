@@ -17,6 +17,8 @@
     <div class="admin__page-section-item-title">
         <span class="title"><?php /* @escapeNotVerified */ echo __('Shipping &amp; Handling Information') ?></span>
     </div>
+    <?php /* The shipment page shows the shipping method and charges in its own section. */ ?>
+    <?php if (! $block->getData('hide_shipping_method')): ?>
     <div class="admin__page-section-item-content">
         <?php if ($order->getShippingDescription()): ?>
             <strong><?php echo $escaper->escapeHtml($order->getShippingDescription()) ?></strong>
@@ -36,6 +38,7 @@
             <?php /* @escapeNotVerified */ echo __('No shipping information available'); ?>
         <?php endif; ?>
     </div>
+    <?php endif; ?>
     <div class="admin__page-section-item-content">
         <?=$block->getCheckoutOptionsHtml();?>
     </div>
