@@ -249,8 +249,8 @@ class OrderOptionsWriter
     }
 
     /**
-     * Only what the merchant switches on or changes is checked: switching an option off is always
-     * allowed. Unverified capabilities check nothing, the same as the New Shipment form.
+     * Check what the save switches on or changes, and the package type and label amount a carrier or
+     * package type change keeps. Unverified capabilities check only the module's own rules.
      *
      * @throws LocalizedException
      */
@@ -265,10 +265,20 @@ class OrderOptionsWriter
             return new LocalizedException(__('%1: %2 is not available for this account.', $order->getIncrementId(), $what));
         };
 
-        $broad = $lookup->forRequest($storeId, $country);
+        // The module's own rule, so also when capabilities are unverified: in bulk the form cannot ask it.
+        foreach (array_keys(array_filter($changes->options())) as $option) {
+            if (! ShipmentOption::allowedForDeliveryType($option, $stored['deliveryType'] ?? null)) {
+                throw new LocalizedException(__('%1: %2 is not available for this delivery type.', $order->getIncrementId(), $option));
+            }
+        }
+
+        $moved       = null !== $changes->carrier() || null !== $changes->packageType();
+        // A new carrier or package type can lower the maximum, so a kept amount is checked too.
+        $labelAmount = $moved || null !== $changes->labelAmount() ? ($stored['labelAmount'] ?? null) : null;
+        $broad       = $lookup->forRequest($storeId, $country);
 
         if ($broad->isPermissive()) {
-            $this->assertLabelAmount($order, $broad, $carrier, $packageType, $changes->labelAmount());
+            $this->assertLabelAmount($order, $broad, $carrier, $packageType, $labelAmount);
 
             return;
         }
@@ -278,7 +288,7 @@ class OrderOptionsWriter
             throw $refuse($carrier);
         }
 
-        if (null !== $changes->packageType() && ! $broad->hasPackageType($carrier, (string) $packageType)) {
+        if ($moved && null !== $packageType && ! $broad->hasPackageType($carrier, (string) $packageType)) {
             throw $refuse((string) $packageType);
         }
 
@@ -291,7 +301,7 @@ class OrderOptionsWriter
         }
 
         $this->assertInsurance($narrow, $carrier, $packageType, $changes->insurance(), $refuse);
-        $this->assertLabelAmount($order, $narrow, $carrier, $packageType, $changes->labelAmount());
+        $this->assertLabelAmount($order, $narrow, $carrier, $packageType, $labelAmount);
     }
 
     private function assertLabelAmount(Order $order, CapabilitySet $capabilities, string $carrier, ?string $packageType, ?int $amount): void

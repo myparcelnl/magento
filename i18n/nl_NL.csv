@@ -546,6 +546,7 @@ Reload the page,Pagina opnieuw laden
 "The pickup location belongs to the current carrier. With another carrier, the order ships as a home delivery.","Het afhaalpunt hoort bij de huidige vervoerder. Met een andere vervoerder wordt de bestelling thuisbezorgd."
 "Select orders of one MyParcel account. The selected orders belong to more than one.","Selecteer bestellingen van één MyParcel account. De geselecteerde bestellingen horen bij meer dan één account."
 "%1: %2 is not available for this account.","%1: %2 is niet beschikbaar voor dit account."
+"%1: %2 is not available for this delivery type.","%1: %2 is niet beschikbaar voor dit bezorgtype."
 "%1: %2 allows at most %3 labels.","%1: %2 staat maximaal %3 labels toe."
 "%1: the pickup location of this order cannot be read. Choose a carrier to ship it as a home delivery.","%1: het afhaalpunt van deze bestelling is niet leesbaar. Kies een vervoerder om de bestelling thuis te laten bezorgen."
 "The MyParcel options could not be processed. Please check the log.","De MyParcel opties konden niet worden verwerkt. Controleer het log."

@@ -161,6 +161,23 @@ it('refuses an option the account does not offer for the request, and writes not
         ->toThrow(LocalizedException::class, 'age_check');
 });
 
+it('refuses an option the delivery type of an order does not allow, also while capabilities are unverified', function () {
+    $evening = writableOrder(['carrier' => 'postnl', 'deliveryType' => 'evening']);
+
+    expect(fn() => writeOrderOptions([$evening], ['options' => ['receipt_code' => '1']], CapabilitySet::permissive()))
+        ->toThrow(LocalizedException::class, 'receipt_code is not available for this delivery type');
+});
+
+it('accepts an option that the delivery type of the order allows', function () {
+    $did = writeOrderOptions(
+        [writableOrder(['carrier' => 'postnl', 'deliveryType' => 'standard'])],
+        ['options' => ['receipt_code' => '1']],
+        CapabilitySet::permissive()
+    );
+
+    expect(writtenOptions($did)['shipmentOptions']['receipt_code'])->toBeTrue();
+});
+
 it('refuses no insurance when the contract requires insurance', function () {
     $order        = writableOrder(['carrier' => 'postnl', 'deliveryType' => 'standard']);
     $capabilities = CapabilitySet::fromApiResults([capabilityResult(['options' => capabilityOptions(['insurance' => [
@@ -244,6 +261,41 @@ it('writes a label amount up to the collo maximum of a multicollo carrier', func
     $did   = writeOrderOptions([$order], ['label_amount' => '15'], CapabilitySet::fromApiResults([capabilityResult(['collo' => ['max' => 20]])]));
 
     expect(writtenOptions($did)['labelAmount'])->toBe(15);
+});
+
+it('refuses a new carrier that does not offer the stored package type', function () {
+    $order        = writableOrder(['carrier' => 'postnl', 'packageType' => 'mailbox', 'deliveryType' => 'standard']);
+    $capabilities = CapabilitySet::fromApiResults([
+        capabilityResult(),
+        capabilityResult(['carrier' => 'DPD', 'packageTypes' => ['PACKAGE']]),
+    ]);
+
+    expect(fn () => writeOrderOptions([$order], ['carrier' => 'dpd'], $capabilities))
+        ->toThrow(LocalizedException::class, 'mailbox is not available');
+});
+
+it('refuses a new carrier whose maximum is below the stored label amount', function (CapabilitySet $capabilities) {
+    $order = writableOrder(['carrier' => 'postnl', 'packageType' => 'package', 'deliveryType' => 'standard', 'labelAmount' => 15]);
+
+    expect(fn () => writeOrderOptions([$order], ['carrier' => 'dpd'], $capabilities))
+        ->toThrow(LocalizedException::class, 'at most 10 labels');
+})->with([
+    'verified'   => [CapabilitySet::fromApiResults([
+        capabilityResult(['collo' => ['max' => 20]]),
+        capabilityResult(['carrier' => 'DPD', 'packageTypes' => ['PACKAGE'], 'collo' => ['max' => 1]]),
+    ])],
+    'unverified' => [CapabilitySet::permissive()],
+]);
+
+it('refuses a new package type whose maximum is below the stored label amount', function () {
+    $order        = writableOrder(['carrier' => 'postnl', 'packageType' => 'package', 'deliveryType' => 'standard', 'labelAmount' => 15]);
+    $capabilities = CapabilitySet::fromApiResults([
+        capabilityResult(['packageTypes' => ['PACKAGE'], 'collo' => ['max' => 20]]),
+        capabilityResult(['packageTypes' => ['MAILBOX'], 'collo' => ['max' => 1]]),
+    ]);
+
+    expect(fn () => writeOrderOptions([$order], ['package_type' => 'mailbox'], $capabilities))
+        ->toThrow(LocalizedException::class, 'at most 10 labels');
 });
 
 it('refuses more separate labels than the module cap', function (?CapabilitySet $capabilities, string $carrier) {

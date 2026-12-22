@@ -535,6 +535,7 @@ Reload the page,Seite neu laden
 "The pickup location belongs to the current carrier. With another carrier, the order ships as a home delivery.","Der Abholort gehört zum aktuellen Versanddienstleister. Mit einem anderen Versanddienstleister wird die Bestellung nach Hause geliefert."
 "Select orders of one MyParcel account. The selected orders belong to more than one.","Wählen Sie Bestellungen eines MyParcel-Kontos. Die ausgewählten Bestellungen gehören zu mehr als einem Konto."
 "%1: %2 is not available for this account.","%1: %2 ist für dieses Konto nicht verfügbar."
+"%1: %2 is not available for this delivery type.","%1: %2 ist für diese Zustellart nicht verfügbar."
 "%1: %2 allows at most %3 labels.","%1: %2 erlaubt höchstens %3 Etiketten."
 "%1: the pickup location of this order cannot be read. Choose a carrier to ship it as a home delivery.","%1: Der Abholort dieser Bestellung kann nicht gelesen werden. Wählen Sie einen Versanddienstleister, um sie nach Hause zu liefern."
 "The MyParcel options could not be processed. Please check the log.","Die MyParcel-Optionen konnten nicht verarbeitet werden. Bitte prüfen Sie das Log."
