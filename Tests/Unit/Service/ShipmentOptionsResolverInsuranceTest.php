@@ -153,16 +153,16 @@ it('does not ask at all for a package type it cannot name on the wire', function
         ->and($capabilities['history'])->toBeEmpty();
 });
 
-it('clamps against the exported type when the stored options hold none', function () {
+it('clamps against the package type an order without a stored type ships as', function () {
     mockLoggerFacade()->shouldReceive('notice')->once();
 
-    // Mailbox caps at EUR 100 where package caps at EUR 500. The stored options hold no type, so only
-    // the exported default narrows the question; without it nothing would be clamped.
+    // Package caps at EUR 500 where mailbox caps at EUR 1000. The stored options hold no type, so only
+    // the exported package type narrows the question; without it nothing would be clamped.
     $provider = makeCapabilitiesProvider([
         new GuzzleResponse(200, [], capabilitiesBody([
             capabilityResult([
                 'packageTypes' => ['MAILBOX'],
-                'options'      => capabilityOptions(['insurance' => insuranceBounds(0, 10000)]),
+                'options'      => capabilityOptions(['insurance' => insuranceBounds(0, 100000)]),
             ]),
             capabilityResult([
                 'packageTypes' => ['PACKAGE'],
@@ -174,13 +174,13 @@ it('clamps against the exported type when the stored options hold none', functio
     $resolver = createShipmentOptions(
         'NL',
         'postnl',
-        ['insurance' => 500],
+        ['insurance' => 900],
         false,
         ['deliveryType' => DeliveryType::STANDARD_NAME],
         $provider,
         null,
-        PackageType::MAILBOX_NAME
+        PackageType::PACKAGE_NAME
     );
 
-    expect($resolver->resolve()->getInsurance())->toBe(100);
+    expect($resolver->resolve()->getInsurance())->toBe(500);
 });

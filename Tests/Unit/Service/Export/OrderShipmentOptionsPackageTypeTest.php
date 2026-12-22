@@ -46,20 +46,21 @@ it('leaves a pickup on the type the precedence resolved, rather than forcing a p
     expect($result)->toBe(PackageType::MAILBOX);
 });
 
-it('bounds the insurance by the default type when the order stored none', function () {
-    // Mailbox caps at EUR 100 where package caps at EUR 500; the stored options hold no type.
+it('bounds the insurance by the package type when the order stored none', function () {
+    // Package caps at EUR 500 where mailbox caps at EUR 1000; the stored options hold no type.
     $capabilities = CapabilitySet::fromApiResults([
-        capabilityResult(['packageTypes' => ['MAILBOX'], 'options' => capabilityOptions(['insurance' => insuranceBounds(0, 10000)])]),
+        capabilityResult(['packageTypes' => ['MAILBOX'], 'options' => capabilityOptions(['insurance' => insuranceBounds(0, 100000)])]),
         capabilityResult(['packageTypes' => ['PACKAGE'], 'options' => capabilityOptions(['insurance' => insuranceBounds(0, 50000)])]),
     ]);
 
     $defaultOptions = Mockery::mock(DefaultOptions::class);
-    $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::MAILBOX);
-    $defaultOptions->shouldReceive('getDefaultInsurance')->andReturn(500);
+    // What the real DefaultOptions answers for an order that stored no type.
+    $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::PACKAGE);
+    $defaultOptions->shouldReceive('getDefaultInsurance')->andReturn(900);
 
     $options = createOrderShipmentOptions([], ['carrier' => 'postnl', 'deliveryType' => 'standard'], $defaultOptions, [], 'NL', $capabilities);
 
-    expect($options->resolved()->getInsurance())->toBe(100);
+    expect($options->resolved()->getInsurance())->toBe(500);
 });
 
 it('reads an empty delivery options column as no choice, rather than failing to parse it', function () {

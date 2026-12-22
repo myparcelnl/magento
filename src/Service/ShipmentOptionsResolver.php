@@ -61,8 +61,8 @@ class ShipmentOptionsResolver
     private ?Shipment $shipment;
 
     /**
-     * The type the shipment will carry: the stored one, or the default type for an order that stored
-     * none, which the stored delivery options do not hold. Null narrows nothing, so no capability bound applies.
+     * The type the shipment will carry: the stored one, or package for an order that stored none, where
+     * the stored delivery options hold null. Null narrows nothing, so no capability bound applies.
      */
     private ?string $packageType;
 
@@ -180,7 +180,7 @@ class ShipmentOptionsResolver
 
         $this->requestAsked = true;
 
-        // The exported type, not the stored one: an order that stored no type ships as the default type.
+        // The exported type, not the stored one: an order that stored no type ships as a package.
         // Both are needed to ask a question narrow enough to trust: without the package type the answer
         // is a union across package types, and a union bound is not this shipment's bound.
         if (null === $this->cc || null === $this->packageType) {
