@@ -16,7 +16,6 @@ use Magento\Sales\Model\ResourceModel\Order\Shipment as ShipmentResource;
 use Magento\Shipping\Model\ShipmentNotifier;
 use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Service\Export\FulfilmentExport;
-use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use MyParcelNL\Magento\Service\Export\FulfilmentOrderBuilder;
 use MyParcelNL\Magento\Service\LogContext;
 use MyParcelNL\Magento\Service\TrackTrace\TrackNumber;
@@ -127,18 +126,11 @@ class MagentoOrderCollection extends MagentoCollection
          * @var Shipment $shipment
          */
         foreach ($this->getShipmentsCollection() as $shipment) {
-            $i = 1;
-
             if (
                 ! isset($withTrack[(int) $shipment->getId()]) ||
                 $this->getOption('create_track_if_one_already_exist')
             ) {
-                $amount = (new DefaultOptions($shipment->getOrder()))->getLabelAmount();
-
-                while ($i <= $amount) {
-                    $this->setNewMagentoTrack($shipment);
-                    $i++;
-                }
+                $this->setNewMagentoTracks($shipment);
             }
         }
 

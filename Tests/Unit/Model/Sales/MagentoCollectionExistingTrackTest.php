@@ -66,3 +66,21 @@ it('adds a MyParcel track to a shipment without a track', function () {
 
     expect($created)->toBe(1);
 });
+
+it('adds a track for each label of the order\'s label amount, from the order grid and the shipment grid', function (string $collectionOver) {
+    $created        = 0;
+    $shipmentTracks = shipmentTracksWith([], static function () use (&$created) {
+        $created++;
+
+        return recordingTrack(['save' => static fn() => null]);
+    });
+    $order    = createOrder(['deliveryOptions' => json_encode(['carrier' => 'postnl', 'deliveryType' => 'standard', 'labelAmount' => 3])]);
+    $shipment = createShipment(['getId' => 7, 'getEntityId' => 7, 'getOrder' => $order]);
+
+    $collection = $collectionOver([$shipment], [ShipmentTracks::class => $shipmentTracks]);
+    $collection->setOption('create_track_if_one_already_exist', false);
+    mockLoggerFacade([\MyParcelNL\Magento\Service\Config::class => createConfig()]);
+    $collection->setMagentoTrack();
+
+    expect($created)->toBe(3);
+})->with(['orderCollectionOver', 'shipmentCollectionOver']);

@@ -67,7 +67,7 @@ class MagentoShipmentCollection extends MagentoCollection
             if (! isset($withTrack[(int) $shipment->getId()]) ||
                 $this->getOption('create_track_if_one_already_exist')
             ) {
-                $this->setNewMagentoTrack($shipment);
+                $this->setNewMagentoTracks($shipment);
             }
         }
 

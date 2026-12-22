@@ -32,6 +32,7 @@ use MyParcelNL\Magento\Model\Shipment\Carrier as ShipmentCarrier;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Service\Export\ShipmentBuilder;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
+use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use MyParcelNL\Magento\Model\Source\SourceItem;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Export\ExportErrorRecorder;
@@ -193,6 +194,16 @@ abstract class MagentoCollection implements MagentoCollectionInterface
         $this->options[$option] = $value;
 
         return $this;
+    }
+
+    /** Add one track for each label of the label amount saved on the shipment's order. */
+    protected function setNewMagentoTracks(Order\Shipment $shipment): void
+    {
+        $amount = (new DefaultOptions($shipment->getOrder()))->getLabelAmount();
+
+        for ($label = 1; $label <= $amount; $label++) {
+            $this->setNewMagentoTrack($shipment);
+        }
     }
 
     /**
