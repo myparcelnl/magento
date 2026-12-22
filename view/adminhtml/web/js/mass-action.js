@@ -140,6 +140,11 @@ define(
                             // with the form. On a view page, number_of_positions counts the tracks.
                             var total = parseInt(api.$content.find('[data-mypa-options]').attr('data-label-total'), 10) || 1;
 
+                            // An Order v1 export sends whole orders: MyParcel makes the labels, so no label amount.
+                            if (parentThis._usePPSExportMode()) {
+                                api.$content.find('[data-mypa-field="label_amount"]').closest('.admin__field').hide();
+                            }
+
                             $("input[id^=mypa_position-]").prop('checked', false);
                             parentThis._getLabelPosition(Math.max(parentThis.options['number_of_positions'] || 1, total));
                         },
@@ -191,7 +196,6 @@ define(
 
                     if (parentThis._usePPSExportMode()) {
                       $('#mypa_container-request_type').hide();
-                      $('#mypa_container-label_amount').hide();
                       $('#mypa_container-print_position').hide();
                     }
                 },
@@ -226,7 +230,7 @@ define(
                  */
                 _setActions: function () {
                     var parentThis = this;
-                    var actionOptions = ['request_type', 'package_type', 'print_position', 'label_amount', 'carrier'];
+                    var actionOptions = ['request_type', 'print_position'];
 
                     actionOptions.forEach(function (option) {
                         if (!(option in parentThis.options['action_options']) || (parentThis.options['action_options'][option] == false)) {
