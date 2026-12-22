@@ -9,10 +9,7 @@ use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 
-/**
- * The two named constructors the factory never reaches. Neither agrees with the checkout shapes on
- * defaults, so each is pinned here.
- */
+/** The fallback constructor the factory never reaches, and the null defaults of the stored shapes. */
 it('carries what the fallback shape can carry', function () {
     $options = DeliveryOptions::fromOrderFallback([
         'carrier'      => 'dpd',
