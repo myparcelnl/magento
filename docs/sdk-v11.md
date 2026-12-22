@@ -84,7 +84,9 @@ All deliberate. A reader who finds them should treat them as decisions, not omis
 3. **`InsuranceTierMath` is not ported.** The API accepts any amount in range.
 4. **An option the package type cannot carry also narrows the package type at checkout.** The
    export drops an option the carrier does not offer for the shipment, as the PDK does
-   (`ShipmentOptionsResolver::dropNotOffered()`), so the API never refuses a shipment for it. The
+   (`ShipmentOptionsResolver::dropNotOffered()`), so the API does not refuse a shipment for it.
+   When capabilities give no answer (a permissive set, a failed lookup, or no country or package
+   type), the export drops nothing, and the API decides. The
    checkout first rules out a package type that cannot carry a forced option
    (`Checkout::checkPackageType()`, `ShipmentOption::FORCED_OPTIONS`), so an 18+ order keeps its
    age check where a package type can carry it. An option dropped at export is logged.
@@ -93,7 +95,7 @@ All deliberate. A reader who finds them should treat them as decisions, not omis
    insurance, insurance requires signature and only recipient, and receipt code excludes both. So
    `ShipmentOptionsResolver` adds each missing companion one level deep, and never one that an
    option already on excludes. For `excludes`, the module ranks where each value came from
-   (`OptionSource`): product, then the merchant (the options modal or the POST), then checkout, then
+   (`OptionSource`): product, then the merchant (the options modal), then checkout, then
    configuration. The stronger source wins, so the outcome does not depend on the order of options
    in the code. On an equal source both options stay and the API refuses the shipment, so an 18+
    order never loses its age check without a message. Each change is logged with the order.
