@@ -8,26 +8,45 @@ use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
+use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Magento\Service\Export\OrderShipmentOptions;
 use MyParcelNL\Magento\Service\ShipmentOptions\OptionChanges;
 use MyParcelNL\Sdk\Model\Shipment\ShipmentOptions as SdkShipmentOptions;
 
 /*
- * Every toggle of the shipment options form, and an option only capabilities name, from the POST to
- * the shipment the API receives.
+ * Every toggle of the shipment options form, and an option only capabilities name, from the options
+ * stored on the order to the shipment the API receives, through the real DefaultOptions.
  *
- * The form renders the options capabilities offer, or the toggles when they cannot be read. The
- * tests use NL, standard delivery and a package, where no rule turns an option off.
+ * The tests use NL, standard delivery and a package, where no rule turns an option off.
  */
 
-/** The SDK shipment options that the export builds from $chosen, for a PostNL NL package. */
-function sdkOptionsFor(array $chosen, ?array $storedDeliveryOptions = null, ?CapabilitySet $capabilities = null): SdkShipmentOptions
+/** The SDK shipment options that the export builds from the delivery options $stored on a PostNL NL order. */
+function sdkOptionsFor(array $stored, ?CapabilitySet $capabilities = null): SdkShipmentOptions
 {
-    $defaultOptions = Mockery::mock(DefaultOptions::class);
-    $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::PACKAGE);
-    $defaultOptions->shouldReceive('getSourceOf')->andReturnNull();
+    $config = createConfig();
 
-    return createOrderShipmentOptions($chosen, $storedDeliveryOptions, $defaultOptions, [], 'NL', $capabilities)
-        ->shipmentOptions();
+    mockAttributeValueLookup('', [Config::class => $config, StoredAccount::class => storedAccountAt('NL')]);
+
+    $order = createOrder([
+        'getItems'           => [createOrderItem(['product_id' => '7'])],
+        'getShippingAddress' => createAddress(['getCountryId' => 'NL']),
+        'deliveryOptions'    => json_encode(storedDeliveryOptions($stored + [
+            'carrier'      => 'postnl',
+            'deliveryType' => DeliveryType::DEFAULT_NAME,
+            'packageType'  => PackageType::PACKAGE_NAME,
+        ])->toArray()),
+    ]);
+
+    $objectManager = orderShipmentOptionsObjectManager($config, $capabilities);
+
+    return (new OrderShipmentOptions($objectManager, $order, new DefaultOptions($order)))->shipmentOptions();
+}
+
+/** Delivery options in which the merchant saved $option on in the options modal. */
+function savedByMerchant(string $option): array
+{
+    return ['shipmentOptions' => [$option => true], 'merchantOptions' => [$option]];
 }
 
 /** PostNL capabilities that also offer $v2Option, an option the module has no rule for. */
@@ -47,14 +66,12 @@ it('reads the option out of the posted changes', function (string $option) {
     expect(OptionChanges::fromRequest(['options' => [$option => '1']])->options()[$option] ?? null)->toBeTrue();
 })->with(ShipmentOption::having('toggle'));
 
-it('resolves the option the order holds', function (string $option) {
-    $resolved = createShipmentOptions('NL', 'postnl', [$option => '1'])->resolve();
-
-    expect($resolved->toArray()[$option] ?? null)->toBeTrue();
+it('sets an option the merchant saved on the shipment the API receives', function (string $option) {
+    expect(sdkValueOf(sdkOptionsFor(savedByMerchant($option)), $option))->toBe(1);
 })->with(ShipmentOption::having('toggle'));
 
-it('sets the option on the shipment the API receives', function (string $option) {
-    expect(sdkValueOf(sdkOptionsFor([$option => '1']), $option))->toBe(1);
+it('sets an option the checkout stored on the shipment the API receives', function (string $option) {
+    expect(sdkValueOf(sdkOptionsFor(['shipmentOptions' => [$option => true]]), $option))->toBe(1);
 })->with(ShipmentOption::having('toggle'));
 
 it('sends a literal 0 when the option is not chosen', function (string $option) {
@@ -63,16 +80,13 @@ it('sends a literal 0 when the option is not chosen', function (string $option) 
 })->with(ShipmentOption::having('toggle'));
 
 it('never sends return on a pickup, whatever was chosen', function () {
-    $options = sdkOptionsFor(
-        [ShipmentOption::RETURN => '1'],
-        storedDeliveryOptions(['deliveryType' => DeliveryType::PICKUP_NAME])->toArray()
-    );
+    $options = sdkOptionsFor(savedByMerchant(ShipmentOption::RETURN) + ['deliveryType' => DeliveryType::PICKUP_NAME]);
 
     expect($options->getReturn())->toBe(0);
 });
 
 it('sends an option only capabilities named, when the SDK can set it', function () {
-    $options = sdkOptionsFor(['no_tracking' => '1'], null, capabilitiesOffering('noTracking'));
+    $options = sdkOptionsFor(savedByMerchant('no_tracking'), capabilitiesOffering('noTracking'));
 
     expect($options->getNoTracking())->toBe(1);
 });

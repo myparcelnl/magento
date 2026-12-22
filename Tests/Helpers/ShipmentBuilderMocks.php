@@ -35,6 +35,23 @@ use Psr\Log\LoggerInterface;
  *
  * @param array<string,mixed> $chosen the options the order holds on, as DefaultOptions answers them
  */
+/** The ObjectManager that OrderShipmentOptions reads its collaborators from. */
+function orderShipmentOptionsObjectManager(Config $config, ?CapabilitySet $capabilities = null): ObjectManagerInterface
+{
+    $objectManager = Mockery::mock(ObjectManagerInterface::class);
+    $objectManager->shouldReceive('get')->with(JsonSerializer::class)->andReturn(new JsonSerializer());
+    $objectManager->shouldReceive('get')->with(Config::class)->andReturn($config);
+    $objectManager->shouldReceive('get')->with(Dating::class)->andReturn(datingOn(date('Y-m-d')));
+
+    if (null !== $capabilities) {
+        $provider = Mockery::mock(CapabilitiesProvider::class);
+        $provider->shouldReceive('forApiKey')->andReturn($capabilities);
+        $objectManager->shouldReceive('get')->with(CapabilitiesLookup::class)->andReturn(capabilitiesLookupOver($provider));
+    }
+
+    return $objectManager;
+}
+
 function createOrderShipmentOptions(
     array          $chosen,
     ?array         $stored,
@@ -51,16 +68,7 @@ function createOrderShipmentOptions(
     $defaultOptions->shouldReceive('getSourceOf')->andReturn(null)->byDefault();
     $defaultOptions->shouldReceive('getDefaultInsurance')->andReturn(0)->byDefault();
 
-    $objectManager = Mockery::mock(ObjectManagerInterface::class);
-    $objectManager->shouldReceive('get')->with(JsonSerializer::class)->andReturn(new JsonSerializer());
-    $objectManager->shouldReceive('get')->with(Config::class)->andReturn(createConfig($configValues));
-    $objectManager->shouldReceive('get')->with(Dating::class)->andReturn(datingOn(date('Y-m-d')));
-
-    if (null !== $capabilities) {
-        $provider = Mockery::mock(CapabilitiesProvider::class);
-        $provider->shouldReceive('forApiKey')->andReturn($capabilities);
-        $objectManager->shouldReceive('get')->with(CapabilitiesLookup::class)->andReturn(capabilitiesLookupOver($provider));
-    }
+    $objectManager = orderShipmentOptionsObjectManager(createConfig($configValues), $capabilities);
 
     $order = createOrder([
         'getShippingAddress' => createAddress(['getCountryId' => $countryId]),
