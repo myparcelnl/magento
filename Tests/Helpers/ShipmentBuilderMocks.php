@@ -28,13 +28,6 @@ use MyParcelNL\Sdk\Services\CountryCodes;
 use MyParcelNL\Sdk\Services\CountryService;
 use Psr\Log\LoggerInterface;
 
-/**
- * An OrderShipmentOptions for an order to $countryId with $stored as its delivery options column,
- * through its constructor. The real resolver runs over $configValues, and over $capabilities as the
- * answer to every capabilities request; without them it falls open.
- *
- * @param array<string,mixed> $chosen the options the order holds on, as DefaultOptions answers them
- */
 /** The ObjectManager that OrderShipmentOptions reads its collaborators from. */
 function orderShipmentOptionsObjectManager(Config $config, ?CapabilitySet $capabilities = null): ObjectManagerInterface
 {
@@ -52,6 +45,13 @@ function orderShipmentOptionsObjectManager(Config $config, ?CapabilitySet $capab
     return $objectManager;
 }
 
+/**
+ * An OrderShipmentOptions for an order to $countryId with $stored as its delivery options column,
+ * through its constructor. The real resolver runs over $configValues, and over $capabilities as the
+ * answer to every capabilities request; without them it falls open.
+ *
+ * @param array<string,mixed> $chosen the options the order holds on, as DefaultOptions answers them
+ */
 function createOrderShipmentOptions(
     array          $chosen,
     ?array         $stored,

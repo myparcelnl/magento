@@ -85,9 +85,7 @@ it('reads a price that the database gives as a string', function () {
 function orderLineProduct(array $itemData, string $weightUnit = 'gram')
 {
     $order = createFulfilmentOrderBuilder('test-api-key', null, ['print/weight_indication' => $weightUnit])->build(
-        createFulfilmentMagentoOrder(['carrier' => CarrierPostNL::NAME, 'deliveryType' => 'standard'], ['getItems' => [createOrderItem($itemData)]]),
-        []
-    );
+        createFulfilmentMagentoOrder(['carrier' => CarrierPostNL::NAME, 'deliveryType' => 'standard'], ['getItems' => [createOrderItem($itemData)]]));
 
     return $order->getOrderLines()->first()->getProduct();
 }

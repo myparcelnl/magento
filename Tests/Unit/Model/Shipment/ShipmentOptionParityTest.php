@@ -108,8 +108,21 @@ it('keeps an option a merchant saved that only capabilities name, and drops anyt
 });
 
 it('takes no shipment option from an export request: the order holds them', function () {
-    $collection = collectionFromParams(['mypa_signature' => '1', 'mypa_label_amount' => '5', 'mypa_carrier' => 'dpd']);
+    // Every option the collection read from the request before the options modal.
+    $optionNames = [
+        'package_type', 'carrier', 'signature', 'collect', 'receipt_code', 'only_recipient', 'priority_delivery',
+        'return', 'large_format', 'age_check', 'insurance', 'label_amount', 'digital_stamp_weight',
+        'return_in_the_box', 'same_day_delivery',
+    ];
+    $params = ['mypa_extra_options_checkboxes_in_form' => '1', 'mypa_request_type' => 'concept'];
 
-    expect([$collection->getOption('signature'), $collection->getOption('label_amount'), $collection->getOption('carrier')])
-        ->toBe([null, null, null]);
+    foreach ($optionNames as $name) {
+        $params['mypa_' . $name] = '1';
+    }
+
+    $collection = collectionFromParams($params);
+
+    expect(array_map([$collection, 'getOption'], $optionNames))->toBe(array_fill(0, count($optionNames), null))
+        ->and($collection->getOption('request_type'))->toBe('concept')
+        ->and($collection->getOption('create_track_if_one_already_exist'))->toBeFalse();
 });

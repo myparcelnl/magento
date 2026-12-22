@@ -27,9 +27,7 @@ function buildPpsOrder(string $incrementId): FulfilmentOrder
         createFulfilmentMagentoOrder(
             ['carrier' => CarrierPostNL::NAME, 'deliveryType' => 'standard'],
             ['getIncrementId' => $incrementId]
-        ),
-        []
-    );
+        ));
 }
 
 /** Create the answer of the Order v1 API that confirms these increment ids, each with uuid "uuid-<increment id>". */

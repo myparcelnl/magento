@@ -49,7 +49,7 @@ it('splits a Belgian street by the home country of the account, in a shipment', 
 
 it('splits a Belgian street by the home country of the account, in an order v1 order', function (string $homeCountry, array $expected) {
     $recipient = createFulfilmentOrderBuilder('test-api-key', null, ['print/weight_indication' => 'gram'], $homeCountry)
-        ->build(belgianStreetOrder(), [])
+        ->build(belgianStreetOrder())
         ->getRecipient();
 
     expect(streetPartsOf($recipient))->toBe($expected);

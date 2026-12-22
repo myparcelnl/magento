@@ -40,6 +40,14 @@ it('sets the carrier id, so getCarrier() does not throw', function () {
         ->and($order->getCarrier()->getName())->toBe(CarrierPostNL::NAME);
 });
 
+it('sends the carrier the order stored, not the default carrier', function () {
+    $order = createFulfilmentOrderBuilder()->build(
+        createFulfilmentMagentoOrder(['carrier' => CarrierDHLForYou::NAME, 'deliveryType' => 'standard'])
+    );
+
+    expect($order->getCarrier()->getName())->toBe(CarrierDHLForYou::NAME);
+});
+
 it('hands the fulfilment order the SDK shipment options', function () {
     $order = createFulfilmentOrderBuilder()->build(
         createFulfilmentMagentoOrder([
@@ -98,9 +106,7 @@ it('weighs the rows a label ships, as the customs declaration does', function ()
         createFulfilmentMagentoOrder(
             ['carrier' => CarrierPostNL::NAME, 'deliveryType' => 'standard'],
             ['getItems' => [$parent, $child, $virtual]]
-        ),
-        []
-    );
+        ));
 
     expect($order->getWeight())->toBe(200);
 });
@@ -116,9 +122,7 @@ it('adds the empty package weight to the order weight, as the shipment export do
         createFulfilmentMagentoOrder(
             ['carrier' => CarrierPostNL::NAME, 'deliveryType' => 'standard', 'packageType' => 'mailbox'],
             ['getItems' => [createOrderItem(['item_id' => 1, 'weight' => 200.0])]]
-        ),
-        []
-    );
+        ));
 
     expect($order->getWeight())->toBe(220);
 });

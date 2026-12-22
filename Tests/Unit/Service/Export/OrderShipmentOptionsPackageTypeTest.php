@@ -2,17 +2,19 @@
 
 declare(strict_types=1);
 
+use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
+use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use MyParcelNL\Magento\Service\Export\OrderShipmentOptions;
 
-/** Precedence only: what the order stored, then package. */
-function packageTypeOf(array $stored, int $fallbackType = PackageType::PACKAGE): int
+/** Precedence only: what the order stored, then the default type. $chosen is what DefaultOptions answers as on. */
+function packageTypeOf(array $stored, int $fallbackType = PackageType::PACKAGE, array $chosen = []): int
 {
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getPackageType')->andReturn($fallbackType);
 
-    return createOrderShipmentOptions([], $stored, $defaultOptions)->packageType();
+    return createOrderShipmentOptions($chosen, $stored, $defaultOptions)->packageType();
 }
 
 it('takes the package type the order stored', function () {
@@ -33,7 +35,7 @@ it('falls through to the default package type when the order stored none', funct
 
 it('keeps the stored package type when an age check applies', function () {
     // Whether a mailbox can carry an age check is the account's answer, asked at checkout.
-    $result = packageTypeOf(['packageType' => 'mailbox']);
+    $result = packageTypeOf(['packageType' => 'mailbox'], PackageType::PACKAGE, [ShipmentOption::AGE_CHECK => true]);
 
     expect($result)->toBe(PackageType::MAILBOX);
 });
@@ -42,6 +44,22 @@ it('leaves a pickup on the type the precedence resolved, rather than forcing a p
     $result = packageTypeOf(['packageType' => 'mailbox', 'isPickup' => true]);
 
     expect($result)->toBe(PackageType::MAILBOX);
+});
+
+it('bounds the insurance by the default type when the order stored none', function () {
+    // Mailbox caps at EUR 100 where package caps at EUR 500; the stored options hold no type.
+    $capabilities = CapabilitySet::fromApiResults([
+        capabilityResult(['packageTypes' => ['MAILBOX'], 'options' => capabilityOptions(['insurance' => insuranceBounds(0, 10000)])]),
+        capabilityResult(['packageTypes' => ['PACKAGE'], 'options' => capabilityOptions(['insurance' => insuranceBounds(0, 50000)])]),
+    ]);
+
+    $defaultOptions = Mockery::mock(DefaultOptions::class);
+    $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::MAILBOX);
+    $defaultOptions->shouldReceive('getDefaultInsurance')->andReturn(500);
+
+    $options = createOrderShipmentOptions([], ['carrier' => 'postnl', 'deliveryType' => 'standard'], $defaultOptions, [], 'NL', $capabilities);
+
+    expect($options->resolved()->getInsurance())->toBe(100);
 });
 
 it('reads an empty delivery options column as no choice, rather than failing to parse it', function () {

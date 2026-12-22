@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use MyParcelNL\Sdk\Model\Carrier\CarrierDHLForYou;
 use MyParcelNL\Sdk\Model\Carrier\CarrierPostNL;
+use MyParcelNL\Sdk\Model\Shipment\Carrier as SdkCarrier;
 
 /**
  * A stored pickup ships as a pickup. The carrier change that turns a pickup into a home delivery
@@ -35,6 +36,12 @@ it('keeps the pickup location of the stored carrier', function () {
 
     expect(builtShipmentIsPickup($shipment))->toBeTrue();
     expect(builtShipmentPickupPostalCode($shipment))->toBe('1000AA');
+});
+
+it('sends the carrier the order stored, not the default carrier', function () {
+    [$builder, $track] = createConvertibleShipmentBuilder(['carrier' => CarrierDHLForYou::NAME, 'deliveryType' => 'standard']);
+
+    expect($builder->build($track)->getShipment()->getCarrier())->toBe(SdkCarrier::toId('DHL_FOR_YOU'));
 });
 
 it('leaves naming the order to the reporting layer', function () {
