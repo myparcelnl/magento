@@ -568,6 +568,6 @@ Reload the page,Pagina opnieuw laden
 "Drop-off day","Verzenddag"
 "Send to MyParcel again","Opnieuw naar MyParcel sturen"
 "These orders were already sent to MyParcel before, and are sent again: %1","Deze bestellingen zijn al eerder naar MyParcel gestuurd en worden opnieuw gestuurd: %1"
-"This store uses MyParcel order management: MyParcel makes the label in its backoffice. Change MyParcel options exports the order.","Deze winkel gebruikt MyParcel orderbeheer: MyParcel maakt het label in de backoffice. MyParcel opties wijzigen exporteert de bestelling."
+"This store uses MyParcel order management: MyParcel makes the label in its backoffice. To export the order, use Save & export in Change MyParcel options.","Deze winkel gebruikt MyParcel orderbeheer: MyParcel maakt het label in de backoffice. Gebruik Opslaan en exporteren in MyParcel opties wijzigen om de bestelling te exporteren."
 "%1 does not offer these options for this shipment, so the export leaves them off: %2","%1 biedt deze opties niet aan voor deze zending, dus de export laat ze weg: %2"
 "The delivery options cannot be read. Choose them again.","De bezorgopties kunnen niet worden gelezen. Kies ze opnieuw."

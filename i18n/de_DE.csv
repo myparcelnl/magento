@@ -556,6 +556,6 @@ Reload the page,Seite neu laden
 "Drop-off day","Versandtag"
 "Send to MyParcel again","Erneut an MyParcel senden"
 "These orders were already sent to MyParcel before, and are sent again: %1","Diese Bestellungen wurden bereits an MyParcel gesendet und werden erneut gesendet: %1"
-"This store uses MyParcel order management: MyParcel makes the label in its backoffice. Change MyParcel options exports the order.","Dieser Shop nutzt die MyParcel-Auftragsverwaltung: MyParcel erstellt das Etikett im Backoffice. MyParcel-Optionen ändern exportiert die Bestellung."
+"This store uses MyParcel order management: MyParcel makes the label in its backoffice. To export the order, use Save & export in Change MyParcel options.","Dieser Shop nutzt die MyParcel-Auftragsverwaltung: MyParcel erstellt das Etikett im Backoffice. Um die Bestellung zu exportieren, nutzen Sie Speichern und exportieren in MyParcel-Optionen ändern."
 "%1 does not offer these options for this shipment, so the export leaves them off: %2","%1 bietet diese Optionen für diese Sendung nicht an, daher lässt der Export sie weg: %2"
 "The delivery options cannot be read. Choose them again.","Die Lieferoptionen können nicht gelesen werden. Bitte wählen Sie sie erneut."
