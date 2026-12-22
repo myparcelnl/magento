@@ -84,9 +84,10 @@ it('keeps every choice the widget can make from its offer', function (array $wid
     'morning'                                    => [['deliveryType' => DeliveryType::MORNING_NAME]],
     'pickup'                                     => [['deliveryType' => DeliveryType::PICKUP_NAME, 'isPickup' => true, 'pickupLocation' => pickupLocationData()]],
     'priority delivery in NL'                    => [['shipmentOptions' => ['priorityDelivery' => true]]],
-    'receipt code when its flag is on'           => [['shipmentOptions' => ['receiptCode' => true]]],
+    'receipt code when its flag is on (sent by a custom checkout)' => [['shipmentOptions' => ['receiptCode' => true]]],
     'an express moment, sent as standard'        => [[], ['allowStandardDelivery' => false, 'allowExpressDelivery' => true]],
     'options the customer left off'              => [['shipmentOptions' => ['signature' => false, 'onlyRecipient' => false]], ['allowSignature' => false]],
+    'no package type'                            => [['packageType' => null]],
 ]);
 
 it('drops a choice with a carrier, delivery type or package type that was not offered', function (array $widget, array $flags, string $reason) {
@@ -113,7 +114,7 @@ it('leaves out an option that was not offered and keeps the rest', function (arr
     'priority delivery switched off' => [['shipmentOptions' => ['priorityDelivery' => true]], ['allowPriorityDelivery' => false], ShipmentOption::PRIORITY_DELIVERY],
 ]);
 
-it('reads only flags the checkout sends the widget', function () {
+it('reads exactly the flags the checkout sends the widget', function () {
     $deliveryCosts = Mockery::mock(DeliveryCosts::class);
     $deliveryCosts->shouldReceive('getOrderAmount')->andReturn(0.0);
     $deliveryCosts->shouldReceive('getBasePriceForClient')->andReturn(5.0);
@@ -124,11 +125,13 @@ it('reads only flags the checkout sends the widget', function () {
 
     $sent = checkoutCarrierSettings(checkoutPriceConfig(true), $tax, $deliveryCosts, $quote);
 
-    // A flag the widget does not get defaults to true there, so a check reading it as false would strip honest choices.
-    expect($sent)->toHaveKeys(array_unique(array_merge(
-        array_values(CheckoutChoiceGuard::OPTION_FLAGS),
-        ...array_values(CheckoutChoiceGuard::DELIVERY_TYPE_FLAGS)
-    )));
+    $read = array_unique(array_merge(array_values(CheckoutChoiceGuard::OPTION_FLAGS), ...array_values(CheckoutChoiceGuard::DELIVERY_TYPE_FLAGS)));
+    $sentFlags = array_filter(array_keys($sent), static fn (string $key) => 0 === strpos($key, 'allow'));
+
+    // The guard reads a missing flag as off, and leaves out a paid option it has no flag for, so both lists must match.
+    // Widget v7 does not read allowDeliveryOptions.
+    expect($sent)->toHaveKeys($read)
+        ->and(array_values(array_diff($sentFlags, $read)))->toBe(['allowDeliveryOptions']);
 });
 
 it('logs what it leaves out, by name only', function () {

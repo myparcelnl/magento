@@ -15,11 +15,11 @@ use Throwable;
  * Leaves out of a checkout choice (the delivery options the customer chose in the widget) what the widget offer
  * does not allow, so a forged request cannot ship it.
  * It reads only the allow flags of Checkout::getWidgetOffer(), which the widget reads too.
- * A failure of the check itself keeps the choice: it must never cost a customer the order.
+ * When the check itself fails, it keeps the choice.
  */
 class CheckoutChoiceGuard
 {
-    /** The widget sends an option only when the carrier's flag is on. An option without a flag is left out. */
+    /** An option passes only when its flag is on, and an option without a flag is left out. Widget v7 does not show receipt code yet. */
     public const OPTION_FLAGS = [
         ShipmentOption::SIGNATURE         => 'allowSignature',
         ShipmentOption::ONLY_RECIPIENT    => 'allowOnlyRecipient',
@@ -52,12 +52,14 @@ class CheckoutChoiceGuard
     public function keepOffered(Quote $quote, ?string $country, array $choice): ?array
     {
         try {
-            [$kept, $leftOut] = self::offeredPart($choice, $this->checkout->forQuote($quote)->getWidgetOffer($country));
+            $offer = $this->checkout->forQuote($quote)->getWidgetOffer($country);
         } catch (Throwable $e) {
             Logger::error('MyParcel checkout choice could not be checked; it is kept', LogContext::of($e));
 
             return $choice;
         }
+
+        [$kept, $leftOut] = self::offeredPart($choice, $offer);
 
         if ([] !== $leftOut) {
             Logger::warning(
@@ -83,7 +85,8 @@ class CheckoutChoiceGuard
             return [null, ['deliveryType']];
         }
 
-        if (($choice['packageType'] ?? null) !== $offer['packageType']) {
+        // No package type is no request: the export resolves one for the order.
+        if (null !== ($choice['packageType'] ?? null) && $choice['packageType'] !== $offer['packageType']) {
             return [null, ['packageType']];
         }
 
