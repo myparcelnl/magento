@@ -182,11 +182,10 @@ it('offers the contract range as the field bounds, not a list of tiers', functio
     }
 
     expect($insurance)->toBe([
-        'default'  => 0,
-        'min'      => 0,
-        'max'      => 5000,
-        'floor'    => 0,
-        'required' => false,
+        'default' => 0,
+        'max'     => 5000,
+        'floor'   => 0,
+        'note'    => 'Your contract allows € 0 to € 5000. Enter 0 to switch insurance off.',
     ]);
 });
 
@@ -207,11 +206,10 @@ it('leaves the field unbounded when the account named no insurance bounds', func
     }
 
     expect($insurance)->toBe([
-        'default'  => 0,
-        'min'      => null,
-        'max'      => null,
-        'floor'    => 0,
-        'required' => false,
+        'default' => 0,
+        'max'     => null,
+        'floor'   => 0,
+        'note'    => null,
     ]);
 });
 
@@ -236,7 +234,7 @@ it('floors the form at the minimum when the contract requires insurance', functi
     }
 
     expect($insurance['floor'])->toBe(100)
-        ->and($insurance['required'])->toBeTrue();
+        ->and($insurance['note'])->toContain('Insurance is required for this carrier');
 });
 
 it('asks nothing for an order with no shipping address rather than inventing a country', function () {

@@ -57,6 +57,10 @@ class ShipmentOptionsForm implements ArgumentInterface
     private DigitalStampWeight $digitalStampWeight;
     private bool                $bulk = false;
 
+    /** Read once: the form asks per carrier, package type and option, and an unknown type logs. */
+    private ?TypeValue          $storedDeliveryType = null;
+    private bool                $unknownDeliveryTypeLogged = false;
+
     public function __construct(
         Order                  $order,
         CapabilitiesProvider $capabilities,
@@ -191,7 +195,8 @@ class ShipmentOptionsForm implements ArgumentInterface
 
         $deliveryType = $stored->id();
 
-        if (null === $deliveryType) {
+        if (null === $deliveryType && ! $this->unknownDeliveryTypeLogged) {
+            $this->unknownDeliveryTypeLogged = true;
             Logger::warning(sprintf(
                 'Unrecognised delivery type "%s" on order %s; shipment options that depend on the '
                 . 'delivery type are withheld rather than guessed.',
@@ -205,6 +210,11 @@ class ShipmentOptionsForm implements ArgumentInterface
 
     /** Absent, unparseable or unknown-shape options count as absent; a known shape that fails to build logs a warning. */
     private function readStoredDeliveryType(): TypeValue
+    {
+        return $this->storedDeliveryType ??= $this->decodeStoredDeliveryType();
+    }
+
+    private function decodeStoredDeliveryType(): TypeValue
     {
         try {
             $stored = json_decode(
@@ -491,7 +501,7 @@ class ShipmentOptionsForm implements ArgumentInterface
      * Get the bounds and the start value of the amount field, asked per package type. Null bounds
      * give a field without bounds: the export clamps the amount anyway.
      *
-     * @return array{default: int, min: int|null, max: int|null, floor: int, required: bool}
+     * @return array{default: int, max: int|null, floor: int, note: string|null}
      */
     private function insuranceField(string $carrier, string $packageType): array
     {
@@ -501,13 +511,11 @@ class ShipmentOptionsForm implements ArgumentInterface
         );
 
         return [
-            'default'  => $this->getDefaultInsurance($carrier),
-            'min'      => $range ? $range->min() : null,
-            'max'      => $range ? $range->max() : null,
-            // Zero is enterable unless the contract makes insurance compulsory; the rule lives on
-            // InsuranceRange so the form and the settings screen cannot disagree about it.
-            'floor'    => $range ? $range->lowestAccepted() : 0,
-            'required' => $range && $range->isRequired(),
+            'default' => $this->getDefaultInsurance($carrier),
+            'max'     => $range ? $range->max() : null,
+            // The floor and the note come from InsuranceRange, so the form and the settings screen agree.
+            'floor'   => $range ? $range->lowestAccepted() : 0,
+            'note'    => $range ? $range->note() : null,
         ];
     }
 

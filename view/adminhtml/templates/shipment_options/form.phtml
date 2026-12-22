@@ -224,14 +224,8 @@ $labelMax = $form->findHighestLabelAmount($carriers);
                                             <?php if (null !== $insurance['max']): ?>max="<?= (int) $insurance['max'] ?>"<?php endif; ?>
                                                value="<?= (int) $insurance['default'] ?>"
                                                data-mypa-field="insurance" data-initial="<?= (int) $insurance['default'] ?>" />
-                                        <?php if (null !== $insurance['max']): ?>
-                                            <p class="note admin__field-note"><span><?= $escaper->escapeHtml(__(
-                                                $insurance['required']
-                                                    ? 'Your contract allows € %1 to € %2. Insurance is required for this carrier, so it cannot be switched off.'
-                                                    : 'Your contract allows € %1 to € %2. Enter 0 to switch insurance off.',
-                                                (int) $insurance['min'],
-                                                (int) $insurance['max']
-                                            )) ?></span></p>
+                                        <?php if (null !== $insurance['note']): ?>
+                                            <p class="note admin__field-note"><span><?= $escaper->escapeHtml($insurance['note']) ?></span></p>
                                         <?php endif; ?>
                                     </div>
                                 </div>

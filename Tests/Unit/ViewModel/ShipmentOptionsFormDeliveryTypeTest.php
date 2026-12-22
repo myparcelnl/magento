@@ -44,7 +44,14 @@ it('returns null rather than standard when the stored delivery type is unrecogni
                 && false !== strpos($message, '100000042');
         });
 
-    expect(createNewShipmentBlockFor('teleport')->getDeliveryType())
+    // Real capabilities, so the form asks the delivery type for each package type and option.
+    $block = createShipmentOptionsFormWith(CapabilitySet::fromApiResults([capabilityResult()]), [
+        'getIncrementId'  => '100000042',
+        'deliveryOptions' => json_encode(['deliveryType' => 'teleport']),
+    ]);
+
+    expect($block->getFormCarriers())->not->toBe([])
+        ->and($block->getDeliveryType())
         ->toBeNull()
         ->not->toBe(DeliveryType::STANDARD);
 });
@@ -66,4 +73,18 @@ it('defaults silently when the order carries no delivery type', function () {
     $logger->shouldNotReceive('warning');
 
     expect(createNewShipmentBlockFor(null)->getDeliveryType())->toBe(DeliveryType::STANDARD);
+});
+
+it('logs delivery options that do not build once per form', function () {
+    mockLoggerFacade()->shouldReceive('warning')->once()->withArgs(static function (string $message): bool {
+        return false !== strpos($message, 'Unreadable delivery options');
+    });
+
+    // A delivery type that is no name: the known shape fails to build.
+    $block = createShipmentOptionsFormWith(CapabilitySet::fromApiResults([capabilityResult()]), [
+        'deliveryOptions' => json_encode(['deliveryType' => ['standard'], 'carrier' => 'postnl']),
+    ]);
+
+    expect($block->getFormCarriers())->not->toBe([])
+        ->and($block->getDeliveryType())->toBe(DeliveryType::STANDARD);
 });
