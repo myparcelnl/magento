@@ -31,6 +31,7 @@ use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 use MyParcelNL\Magento\Model\Shipment\Carrier as ShipmentCarrier;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Service\Export\ShipmentBuilder;
+use MyParcelNL\Magento\Service\Export\ShipmentBuilderFactory;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use MyParcelNL\Magento\Model\Source\SourceItem;
@@ -80,6 +81,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
     private CapabilitiesLookup       $capabilityLookup;
     protected ShipmentTracks         $shipmentTracks;
     private ReturnLabelMails         $returnLabelMails;
+    private ShipmentBuilderFactory   $builderFactory;
 
     /** @var array<int,ShipmentBuilder> one per order, built on first use */
     private array $shipmentBuilders = [];
@@ -129,6 +131,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
         $this->shipmentTracks   = $objectManager->get(ShipmentTracks::class);
         $this->returnLabelMails = $objectManager->get(ReturnLabelMails::class);
         $this->errorRecorder    = $objectManager->get(ExportErrorRecorder::class);
+        $this->builderFactory   = $objectManager->get(ShipmentBuilderFactory::class);
 
         $this->setSourceItemWhenInventoryApiEnabled();
     }
@@ -283,10 +286,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
         // options and memoises the carrier settings once. getOrder() loads through the repository,
         // so it is only reached on a miss.
         if (! isset($this->shipmentBuilders[$orderId])) {
-            $this->shipmentBuilders[$orderId] = new ShipmentBuilder(
-                $this->objectManager,
-                $magentoShipment->getOrder()
-            );
+            $this->shipmentBuilders[$orderId] = $this->builderFactory->create(['order' => $magentoShipment->getOrder()]);
         }
 
         return $this->shipmentBuilders[$orderId]->build($magentoTrack, $this->options, $colloNumber);
