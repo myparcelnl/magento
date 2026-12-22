@@ -9,7 +9,7 @@ use MyParcelNL\Magento\Model\Carrier\Carrier;
 use MyParcelNL\Magento\Model\Checkout\ShippingMethods;
 use MyParcelNL\Magento\Service\Config;
 
-it('stores the widget output on the quote without the fields only the merchant sets', function () {
+it('stores the widget output on the quote without the fields only the merchant sets, and unticked options inheriting', function () {
     $written = [];
     $quote   = Mockery::mock(Quote::class);
     $quote->shouldReceive('addData')->andReturnUsing(static function (array $data) use (&$written, $quote) {
@@ -33,9 +33,11 @@ it('stores the widget output on the quote without the fields only the merchant s
         'deliveryType'       => 'standard',
         'labelAmount'        => 100000,
         'physicalProperties' => ['height' => 99999],
+        'shipmentOptions'    => ['signature' => false],
     ]]);
 
     expect(json_decode($written[Config::FIELD_DELIVERY_OPTIONS], true))
         ->toMatchArray(['carrier' => 'postnl', 'deliveryType' => 'standard'])
-        ->not->toHaveKeys(['labelAmount', 'physicalProperties']);
+        ->not->toHaveKeys(['labelAmount', 'physicalProperties'])
+        ->and(json_decode($written[Config::FIELD_DELIVERY_OPTIONS], true)['shipmentOptions']['signature'])->toBeNull();
 });

@@ -11,12 +11,13 @@ use Psr\Log\NullLogger;
  * A stored false used to mean 'not ticked' and now means 'off'. The migration rewrites what the
  * checkout stored before, so no placed order loses its configured defaults.
  *
- * @param array<string,array<int,array{entity_id:int,myparcel_delivery_options:string}>> $rowsByTable
+ * @param array<string,array<int,array{entity_id:int|string,myparcel_delivery_options:string}>> $rowsByTable
  */
 function runShipmentOptionsFalseToNull(array $rowsByTable): object
 {
     $did = new class {
         public array $selects = [];
+        public array $lasts = [];
         /** @var array<int,array{table:string,blob:string,where:array}> */
         public array $updates = [];
     };
@@ -25,12 +26,14 @@ function runShipmentOptionsFalseToNull(array $rowsByTable): object
     $connection->shouldReceive('fetchAll')->andReturnUsing(
         static function (string $sql, array $bind) use ($did, $rowsByTable): array {
             $did->selects[] = $sql;
+            $did->lasts[]   = $bind['last'];
             $table          = preg_match('/FROM (\w+)/', $sql, $m) ? $m[1] : '';
+            $limit          = preg_match('/LIMIT (\d+)/', $sql, $m) ? (int) $m[1] : PHP_INT_MAX;
 
-            return array_values(array_filter(
+            return array_slice(array_values(array_filter(
                 $rowsByTable[$table] ?? [],
-                static fn(array $row): bool => $row['entity_id'] > $bind['last']
-            ));
+                static fn(array $row): bool => (int) $row['entity_id'] > $bind['last']
+            )), 0, $limit);
         }
     );
     $connection->shouldReceive('update')->andReturnUsing(
@@ -92,4 +95,18 @@ it('is idempotent', function () {
 
     expect(runShipmentOptionsFalseToNull(['sales_order' => [['entity_id' => 1, 'myparcel_delivery_options' => $migrated]]])->updates)
         ->toBe([]);
+});
+
+it('goes on after a full batch from the last entity id', function () {
+    $orders = [];
+
+    for ($id = 1; $id <= 501; $id++) {
+        $orders[] = ['entity_id' => (string) $id, 'myparcel_delivery_options' => storedBlob(['signature' => false])];
+    }
+
+    $did = runShipmentOptionsFalseToNull(['sales_order' => $orders]);
+
+    expect($did->updates)->toHaveCount(501)
+        ->and($did->updates[500]['where'])->toBe(['entity_id = ?' => 501])
+        ->and($did->lasts)->toBe([0, 500, 0]);
 });
