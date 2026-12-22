@@ -401,6 +401,7 @@ class ShipmentOptionsForm implements ArgumentInterface
 
     /**
      * Find the highest label maximum of the package types, or the limit for separate shipments in bulk.
+     * One order's stored amount stays in the list, also above every maximum, so a save of other fields keeps it.
      *
      * @param array<int,array{packageTypes:array}> $formCarriers
      */
@@ -410,7 +411,7 @@ class ShipmentOptionsForm implements ArgumentInterface
             return LabelAmount::MAX_SEPARATE_LABELS;
         }
 
-        $maxima = [LabelAmount::MAX_SEPARATE_LABELS];
+        $maxima = [LabelAmount::MAX_SEPARATE_LABELS, $this->getLabelAmount()];
 
         foreach ($formCarriers as $carrier) {
             foreach ($carrier['packageTypes'] as $packageType) {

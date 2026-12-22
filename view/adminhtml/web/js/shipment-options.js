@@ -65,12 +65,21 @@ define(
             });
         }
 
-        /** Offers 1 up to the label maximum of the selected package type, keeping the amount where it fits. */
-        function limitLabelAmount($root) {
+        /**
+         * Offers 1 up to the label maximum of the selected package type, keeping the amount where it fits.
+         * On open a stored amount above the maximum stays as one extra option, unless toggle() had to pick
+         * another carrier or package type than the stored one.
+         */
+        function limitLabelAmount($root, opening) {
             var $type = carrierBlock($root, selectedCarrier($root)).find('[data-mypa-package-type]:checked');
             var max = Number($type.attr('data-mypa-label-max'));
             var $select = $root.find('[data-mypa-field="label_amount"]');
             var amount = Number($select.val()) || 1;
+            var stored = Number($select.attr('data-initial')) || 0;
+            var kept = opening
+                && stored > max
+                && selectedCarrier($root) === String($root.attr('data-carrier'))
+                && selectedPackageType($root) === String($root.attr('data-package-type'));
             var option;
 
             if (!max) {
@@ -83,11 +92,15 @@ define(
                 $select.append($('<option>').val(String(option)).text(String(option)));
             }
 
-            $select.val(String(Math.min(amount, max)));
+            if (kept) {
+                $select.append($('<option>').val(String(stored)).text(String(stored)));
+            }
+
+            $select.val(String(kept ? stored : Math.min(amount, max)));
         }
 
         /** Shows the selected carrier and package type, picking the first of each when none is. */
-        function toggle($root) {
+        function toggle($root, opening) {
             var $carriers = $root.find('[data-mypa-carrier]');
             var $types;
 
@@ -105,7 +118,7 @@ define(
             }
 
             packageBlock($root).show();
-            limitLabelAmount($root);
+            limitLabelAmount($root, opening);
 
             $root.find('[data-mypa-pickup-warning]').toggle(
                 '1' === String($root.data('pickup')) && selectedCarrier($root) !== String($root.data('carrier'))
@@ -322,7 +335,7 @@ define(
                     });
 
                     if (!isBulk($root)) {
-                        toggle($root);
+                        toggle($root, true);
                     }
 
                     if (config.onOpened) {

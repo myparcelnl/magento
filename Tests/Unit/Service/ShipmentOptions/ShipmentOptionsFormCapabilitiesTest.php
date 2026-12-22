@@ -340,6 +340,14 @@ it('lists label amounts up to the highest maximum of any package type', function
         ->and($block->findHighestLabelAmount($block->getFormCarriers()))->toBe(20);
 });
 
+it('keeps the stored label amount in the list when it is above every maximum', function () {
+    $block = createShipmentOptionsFormWith(CapabilitySet::permissive(), [
+        'deliveryOptions' => json_encode(['carrier' => 'postnl', 'deliveryType' => 'standard', 'labelAmount' => 15]),
+    ]);
+
+    expect($block->findHighestLabelAmount($block->getFormCarriers()))->toBe(15);
+});
+
 it('lists label amounts up to the limit for separate shipments in bulk', function () {
     $block = createShipmentOptionsFormWith(CapabilitySet::fromApiResults([capabilityResult(['collo' => ['max' => 20]])]), [], [], null, null, true);
 

@@ -37,6 +37,9 @@ function createShipmentOptionsFormWith(
         $defaults->shouldReceive('getDefaultInsurance')->andReturn(0)->byDefault();
         $defaults->shouldReceive('getDigitalStampDefaultWeight')->andReturn(0)->byDefault();
         $defaults->shouldReceive('getSavedDigitalStampWeight')->andReturn(null)->byDefault();
+        // As DefaultOptions reads it: the order's stored amount, at least one.
+        $stored = json_decode((string) ($orderOverrides['deliveryOptions'] ?? ''), true);
+        $defaults->shouldReceive('getLabelAmount')->andReturn(max(1, (int) ($stored['labelAmount'] ?? 1)))->byDefault();
     }
 
     if (null === $weight) {
