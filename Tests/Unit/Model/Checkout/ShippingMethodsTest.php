@@ -41,3 +41,18 @@ it('stores the widget output on the quote without the fields only the merchant s
         ->not->toHaveKeys(['labelAmount', 'physicalProperties'])
         ->and(json_decode($written[Config::FIELD_DELIVERY_OPTIONS], true)['shipmentOptions']['signature'])->toBeNull();
 });
+
+it('answers nothing and logs delivery options it cannot read, instead of an HTTP 500', function () {
+    $quote = Mockery::mock(Quote::class);
+    $quote->shouldNotReceive('addData');
+
+    $session = Mockery::mock(Session::class);
+    $session->shouldReceive('getQuote')->andReturn($quote);
+
+    mockLoggerFacade()->shouldReceive('warning')->once()->with('Checkout sent delivery options that cannot be read', Mockery::type('array'));
+
+    $answer = (new ShippingMethods($session, Mockery::mock(Carrier::class)))
+        ->getFromDeliveryOptions([['carrier' => 'postnl', 'deliveryType' => 'pickup', 'isPickup' => true]]);
+
+    expect($answer)->toBe([]);
+});

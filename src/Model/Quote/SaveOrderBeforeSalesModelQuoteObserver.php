@@ -29,24 +29,23 @@ use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
 use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Model\Carrier\Carrier;
 use MyParcelNL\Magento\Model\Sales\Repository\DeliveryRepository;
+use MyParcelNL\Magento\Service\CheckoutChoiceGuard;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\LogContext;
 use MyParcelNL\Sdk\Support\Str;
 
 class SaveOrderBeforeSalesModelQuoteObserver implements ObserverInterface
 {
-    private DeliveryRepository $delivery;
+    private DeliveryRepository  $delivery;
+    private CheckoutChoiceGuard $guard;
 
-    /**
-     * SaveOrderBeforeSalesModelQuoteObserver constructor.
-     *
-     * @param DeliveryRepository $delivery
-     */
     public function __construct(
-        DeliveryRepository $delivery
+        DeliveryRepository  $delivery,
+        CheckoutChoiceGuard $guard
     )
     {
         $this->delivery = $delivery;
+        $this->guard    = $guard;
     }
 
     /**
@@ -63,7 +62,6 @@ class SaveOrderBeforeSalesModelQuoteObserver implements ObserverInterface
         /* @var Order $order */
         $order = $observer->getEvent()->getData('order');
 
-        // Nothing below reads the address, but this still gates the observer for orders without one.
         if ($order->getShippingAddress() === null) {
             return $this;
         }
@@ -89,9 +87,18 @@ class SaveOrderBeforeSalesModelQuoteObserver implements ObserverInterface
                 return $this;
             }
 
-            $deliveryOptions = json_decode($jsonDeliveryOptions, true);
+            // The address is final here, so this is where a choice that was not offered is left out.
+            $deliveryOptions = $this->guard->keepOffered(
+                $quote,
+                $order->getShippingAddress()->getCountryId(),
+                json_decode($jsonDeliveryOptions, true)
+            );
 
-            $order->setData(Config::FIELD_DELIVERY_OPTIONS, $jsonDeliveryOptions);
+            if (null === $deliveryOptions) {
+                return $this;
+            }
+
+            $order->setData(Config::FIELD_DELIVERY_OPTIONS, json_encode($deliveryOptions, JSON_THROW_ON_ERROR));
 
             $dropOffDay = $this->delivery->getDropOffDayFromDeliveryOptions($deliveryOptions, $order);
             $order->setData(Config::FIELD_DROP_OFF_DAY, $dropOffDay);
