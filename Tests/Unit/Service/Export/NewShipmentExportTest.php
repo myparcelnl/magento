@@ -134,7 +134,7 @@ it('leaves the grid alone when the PPS export did not confirm the order', functi
  * @param int|null $labelAmount the label amount in the order's delivery options; null stores none
  * @param array{storedIds?: array<int,int|null>, multiCollo?: bool, failAtCollo?: int} $run
  *
- * @return object{factoryArguments: array, builds: array, concepts: array, addedTracks: array, written: array, errors: array, multiColloArguments: array, order: object}
+ * @return object{factoryArguments: array, builds: array, concepts: array, addedTracks: array, written: array, errors: array, multiColloArguments: array, order: object, recorder: object, report: ?ExportReport}
  */
 function labelExportRun(
     array $options,
@@ -156,7 +156,10 @@ function labelExportRun(
         public array $multiColloArguments = [];
         public array $set = [];
         public $order = null;
+        public $recorder = null;
+        public ?ExportReport $report = null;
     };
+    $did->recorder = Mockery::spy(ExportErrorRecorder::class);
     $consignmentIdOf = new SplObjectStorage();
 
     $storedAccount = Mockery::mock(StoredAccount::class);
@@ -226,7 +229,7 @@ function labelExportRun(
                     : 11 + $index;
             }
 
-            return new ExportReport();
+            return $did->report = new ExportReport();
         }
     );
 
@@ -262,7 +265,7 @@ function labelExportRun(
         $exportService,
         $builderFactory,
         $messageManager,
-        Mockery::spy(ExportErrorRecorder::class)
+        $did->recorder
     ))->export($shipment, $collection);
 
     return $did;
@@ -278,6 +281,8 @@ it('builds one label per collo for the order', function () {
         ->and($did->concepts[0])->toHaveCount(2)
         ->and($did->addedTracks)->toHaveCount(2)
         ->and(array_column($did->written, 0))->toBe([7]);
+
+    $did->recorder->shouldHaveReceived('record')->once()->with($did->report, $did->concepts[0]);
 });
 
 it('adds a track only for the shipments the API gave a consignment id', function () {
@@ -306,6 +311,9 @@ it('names the order and sends nothing when a collo cannot be built', function ()
         ->and($did->concepts)->toBe([])
         ->and($did->addedTracks)->toBe([])
         ->and($did->written)->toBe([]);
+
+    $did->recorder->shouldHaveReceived('write')->once()->with($did->order, 'Weight is missing');
+    $did->recorder->shouldNotHaveReceived('record');
 });
 
 it('builds one label when the order carries no label amount', function () {

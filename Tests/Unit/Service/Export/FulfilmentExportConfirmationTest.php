@@ -50,7 +50,8 @@ it('marks only the orders the answer confirms, and names the others', function (
 
     expect($run['exported'])->toBe(['100000002'])
         ->and($run['errors'])->toHaveCount(1)
-        ->and($run['errors'][0])->toContain('it is unknown whether it created them: 100000001.');
+        ->and($run['errors'][0])->toContain('it is unknown whether it created them: 100000001.')
+        ->and($run['rows'])->toBe(['100000002' => null, '100000001' => $run['errors'][0]]);
 });
 
 it('marks the other orders exported and names the one whose save failed', function () {
@@ -93,5 +94,6 @@ it('builds every order with the options that the chunk was given', function () {
 
     $export->exportChunk($builder, $magentoOrders, $options);
 
-    expect($did->errors)->toBe(['100000001: stopped before the request']);
+    expect($did->errors)->toBe(['100000001: stopped before the request'])
+        ->and($did->rows)->toBe(['100000001' => 'stopped before the request']);
 });
