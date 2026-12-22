@@ -114,10 +114,12 @@ class View extends AbstractOrder
             return '';
         }
 
-        $deliveryOptions = DeliveryOptionsFactory::create((array) $data);
-        $returnString    = '';
+        $returnString = '';
 
+        // Inside the try: a parse error must not drop the block, which holds the export error and the options button.
         try {
+            $deliveryOptions = DeliveryOptionsFactory::create((array) $data);
+
             if ($deliveryOptions->isPickup()) {
                 $returnString = htmlentities($this->getCheckoutOptionsPickupHtml($deliveryOptions));
             }
