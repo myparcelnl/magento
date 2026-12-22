@@ -230,6 +230,41 @@ it('refuses a selection that spans two MyParcel accounts', function () {
         ->toThrow(LocalizedException::class, 'one MyParcel account');
 });
 
+it('writes no order of a selection when a later order is refused', function () {
+    $orders = [
+        writableOrder(['carrier' => 'postnl', 'deliveryType' => 'standard'], ['getId' => 1]),
+        writableOrder(['carrier' => 'postnl', 'deliveryType' => 'evening'], ['getId' => 2]),
+    ];
+
+    expect(fn() => writeOrderOptions($orders, ['options' => ['receipt_code' => '1']], CapabilitySet::permissive()))
+        ->toThrow(LocalizedException::class, 'receipt_code is not available for this delivery type')
+        ->and($orders[0]->written)->toBe([])
+        ->and($orders[1]->written)->toBe([]);
+});
+
+it('refuses a package type the account does not offer for the carrier', function () {
+    $order        = writableOrder(['carrier' => 'postnl', 'deliveryType' => 'standard', 'packageType' => 'package']);
+    $capabilities = CapabilitySet::fromApiResults([capabilityResult(['packageTypes' => ['PACKAGE']])]);
+
+    expect(fn() => writeOrderOptions([$order], ['package_type' => 'mailbox'], $capabilities))
+        ->toThrow(LocalizedException::class, 'mailbox is not available for this account')
+        ->and($order->written)->toBe([]);
+});
+
+it('refuses to change a pickup without a location, unless the carrier changes', function () {
+    $stored = ['carrier' => 'postnl', 'deliveryType' => 'pickup', 'isPickup' => true];
+
+    expect(fn() => writeOrderOptions([writableOrder($stored)], ['options' => ['signature' => '1']]))
+        ->toThrow(LocalizedException::class, 'cannot be read');
+
+    $capabilities = CapabilitySet::fromApiResults([capabilityResult(), capabilityResult(['carrier' => 'DHL_FOR_YOU'])]);
+    $written      = writtenOptions(writeOrderOptions([writableOrder($stored)], ['carrier' => 'dhlforyou'], $capabilities));
+
+    expect($written['carrier'])->toBe('dhlforyou')
+        ->and($written['deliveryType'])->toBe('standard')
+        ->and($written['isPickup'])->toBeFalse();
+});
+
 it('gives an order without stored delivery options a standard delivery to change', function () {
     // No stored carrier, so the check asks DefaultOptions for the store's default one.
     $config = createConfig();

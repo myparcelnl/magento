@@ -88,3 +88,27 @@ it('logs delivery options that do not build once per form', function () {
     expect($block->getFormCarriers())->not->toBe([])
         ->and($block->getDeliveryType())->toBe(DeliveryType::STANDARD);
 });
+
+it('reads the delivery type of the legacy time shape', function () {
+    mockLoggerFacade()->shouldNotReceive('warning');
+
+    $block = createShipmentOptionsFormWith(CapabilitySet::permissive(), [
+        'deliveryOptions' => json_encode(['carrier' => 'postnl', 'time' => [['type' => DeliveryType::EVENING]]]),
+    ]);
+
+    // A standard read would offer receipt code.
+    expect($block->getDeliveryType())->toBe(DeliveryType::EVENING)
+        ->and($block->hasShipmentOption('postnl', PackageType::PACKAGE_NAME, ShipmentOption::RECEIPT_CODE))
+        ->toBeFalse();
+});
+
+it('logs a pickup without a pickup location and shows standard delivery', function () {
+    mockLoggerFacade()->shouldReceive('warning')->once()
+        ->with(Mockery::pattern('/order 100000042/'), Mockery::hasKey('error'));
+
+    $block = createNewShipmentBlockFor('pickup');
+
+    expect($block->getDeliveryType())->toBe(DeliveryType::STANDARD)
+        ->and($block->hasShipmentOption('postnl', PackageType::PACKAGE_NAME, ShipmentOption::RECEIPT_CODE))
+        ->toBeTrue();
+});
