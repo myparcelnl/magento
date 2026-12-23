@@ -66,16 +66,16 @@ abstract class MagentoCollection implements MagentoCollectionInterface
 
     /** @var BuiltShipment[] built and ready to send */
     private array                    $builtShipments = [];
-    protected ShipmentExportService  $exportService;
+    private ShipmentExportService    $exportService;
     public ?RequestInterface         $request = null;
     protected Manager                $moduleManager;
     protected SourceItem             $sourceItem;
     protected TrackSender            $trackSender;
     protected ObjectManagerInterface $objectManager;
-    protected OrderGridColumns       $gridColumns;
+    private OrderGridColumns         $gridColumns;
     protected ShipmentApiProvider    $apiProvider;
-    protected UserAgent              $userAgent;
-    protected CapabilitiesLookup     $capabilityLookup;
+    private UserAgent                $userAgent;
+    private CapabilitiesLookup       $capabilityLookup;
     protected ShipmentTracks         $shipmentTracks;
     private ReturnLabelMails         $returnLabelMails;
 
@@ -92,7 +92,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
 
     protected ManagerInterface       $messageManager;
     protected Config                 $config;
-    protected LabelPositions         $labelPositions;
+    private LabelPositions           $labelPositions;
 
     /** Every toggle in ShipmentOption::DEFINITIONS is added by setOptionsFromParameters(). */
     protected array $options
@@ -285,7 +285,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
      *
      * @throws LocalizedException
      */
-    protected function buildShipment($magentoTrack, int $colloNumber = 1): BuiltShipment
+    private function buildShipment($magentoTrack, int $colloNumber = 1): BuiltShipment
     {
         $magentoShipment = $magentoTrack->getShipment();
         $orderId         = (int) $magentoShipment->getOrderId();
@@ -432,7 +432,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
     /**
      * @param array<int,array{built:BuiltShipment,tracks:Track[]}> $groups
      */
-    protected function addGroupedShipments(array $groups): self
+    private function addGroupedShipments(array $groups): self
     {
         foreach ($groups as $group) {
             $built    = $group['built'];
@@ -462,7 +462,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
      *
      * @param Track[] $tracks the shipment's id-less tracks, first one already built
      */
-    protected function addShipmentMultipleTimes(BuiltShipment $built, array $tracks): void
+    private function addShipmentMultipleTimes(BuiltShipment $built, array $tracks): void
     {
         $this->builtShipments[] = $built;
 
