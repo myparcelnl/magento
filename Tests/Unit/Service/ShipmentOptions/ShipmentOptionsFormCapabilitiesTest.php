@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use MyParcelNL\Magento\Service\ShipmentOptions\ShipmentOptionsForm;
-use MyParcelNL\Magento\Block\Sales\NewShipmentForm;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
@@ -122,8 +121,8 @@ it('renders an option only capabilities name, under a label read from its name',
 
     expect(formPackageType($block, 'postnl', PackageType::PACKAGE_NAME)['options'])
         ->toBe([ShipmentOption::SIGNATURE, 'no_tracking'])
-        ->and((new NewShipmentForm())->labelFor('no_tracking'))->toBe('No tracking')
-        ->and((new NewShipmentForm())->labelFor(ShipmentOption::SIGNATURE))->toBe('Signature on receipt');
+        ->and($block->labelFor('no_tracking'))->toBe('No tracking')
+        ->and($block->labelFor(ShipmentOption::SIGNATURE))->toBe('Signature on receipt');
 });
 
 it('drops receipt code from a non-standard delivery even when the account has it', function () {
@@ -344,4 +343,20 @@ it('lists label amounts up to the limit for separate shipments in bulk', functio
 
     expect($block->findHighestLabelAmount([['packageTypes' => [['labelAmountMax' => 20]]]]))
         ->toBe(LabelAmount::MAX_SEPARATE_LABELS);
+});
+
+it('lists the package types and options of the contract for the bulk form', function () {
+    $block    = createShipmentOptionsFormWith(CapabilitySet::permissive(), [], ['POSTNL'], null, null, true);
+    $carriers = $block->getFormCarriers();
+
+    expect(array_keys($block->getBulkPackageTypes($carriers)))->toBe([
+        PackageType::PACKAGE_NAME,
+        PackageType::MAILBOX_NAME,
+        PackageType::DIGITAL_STAMP_NAME,
+        PackageType::PACKAGE_SMALL_NAME,
+    ])
+        ->and($block->getBulkPackageTypes($carriers)[PackageType::PACKAGE_NAME])->toBe('Package')
+        ->and($block->getBulkOptions($carriers))->toHaveKey(ShipmentOption::SIGNATURE)
+        ->and($block->getBulkOptions($carriers))->not->toHaveKey(ShipmentOption::INSURANCE)
+        ->and($block->getBulkOptions($carriers)[ShipmentOption::SIGNATURE])->toBe('Signature on receipt');
 });

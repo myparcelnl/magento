@@ -6,7 +6,6 @@ $form = $block->getData('options_form');
 
 // Resolved first: the notice below reports on it, and every loop reads from it.
 $carriers = $form->getFormCarriers();
-$labels   = $form->getNewShipmentForm();
 $bulk     = $form->isBulk();
 $keep     = $escaper->escapeHtml(__('Keep'));
 
@@ -70,7 +69,7 @@ $labelMax = $form->findHighestLabelAmount($carriers);
                     <div class="admin__field-control">
                         <select id="mypa_opt_package_type" class="admin__control-select" data-mypa-field="package_type" data-initial="">
                             <option value=""><?= $keep ?></option>
-                            <?php foreach ($form->getBulkPackageTypes() as $name => $label): ?>
+                            <?php foreach ($form->getBulkPackageTypes($carriers) as $name => $label): ?>
                                 <option value="<?= $escaper->escapeHtmlAttr($name) ?>"><?= $escaper->escapeHtml($label) ?></option>
                             <?php endforeach; ?>
                         </select>
@@ -142,7 +141,7 @@ $labelMax = $form->findHighestLabelAmount($carriers);
 
         <div class="mypa-options-column">
             <?php if ($bulk): ?>
-                <?php foreach ($form->getBulkOptions() as $option => $label): ?>
+                <?php foreach ($form->getBulkOptions($carriers) as $option => $label): ?>
                     <div class="admin__field">
                         <label class="admin__field-label" for="mypa_opt_<?= $escaper->escapeHtmlAttr($option) ?>"><span><?= $escaper->escapeHtml($label) ?></span></label>
                         <div class="admin__field-control">
@@ -206,7 +205,7 @@ $labelMax = $form->findHighestLabelAmount($carriers);
                                                     <?= $on || $locked ? 'checked="checked"' : '' ?>
                                                     <?= $locked ? 'disabled="disabled"' : '' ?> />
                                                 <label class="admin__field-label" for="<?= $optionId ?>">
-                                                    <span><?= $escaper->escapeHtml($labels->labelFor($option)) ?></span>
+                                                    <span><?= $escaper->escapeHtml($form->labelFor($option)) ?></span>
                                                 </label>
                                             </div>
                                         <?php endforeach; ?>

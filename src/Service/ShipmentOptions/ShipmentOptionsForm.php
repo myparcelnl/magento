@@ -5,12 +5,10 @@ declare(strict_types=1);
 namespace MyParcelNL\Magento\Service\ShipmentOptions;
 
 use BadMethodCallException;
-use JsonException;
 use Magento\Sales\Model\Order;
 use Magento\Store\Model\ScopeInterface;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptionsFactory;
-use MyParcelNL\Magento\Block\Sales\NewShipmentForm;
 use MyParcelNL\Magento\Model\Shipment\TypeValue;
 use MyParcelNL\Magento\Service\LogContext;
 use Throwable;
@@ -45,7 +43,6 @@ class ShipmentOptionsForm
 {
     private Order               $order;
     private DefaultOptions      $defaultOptions;
-    private ?NewShipmentForm    $form = null;
     private CapabilitiesLookup  $capabilityLookup;
     private ContractDefinitions $contractDefinitions;
     private Weight              $weightService;
@@ -210,15 +207,8 @@ class ShipmentOptionsForm
     private function decodeStoredDeliveryType(): TypeValue
     {
         try {
-            $stored = json_decode(
-                (string) $this->order->getData(Config::FIELD_DELIVERY_OPTIONS),
-                true,
-                512,
-                JSON_THROW_ON_ERROR
-            );
-
-            return DeliveryOptionsFactory::create((array) $stored)->deliveryTypeValue();
-        } catch (JsonException|BadMethodCallException $exception) {
+            return DeliveryOptionsFactory::create($this->stored())->deliveryTypeValue();
+        } catch (BadMethodCallException $exception) {
             return TypeValue::fromStored(null, DeliveryType::class);
         } catch (Throwable $exception) {
             Logger::warning(
@@ -371,12 +361,12 @@ class ShipmentOptionsForm
 
         foreach (ShipmentOption::having('toggle') as $option) {
             if (! in_array($option, $offered, true) && $this->hasDefaultOption($option, $carrier)) {
-                $dropped[] = $this->getNewShipmentForm()->labelFor($option);
+                $dropped[] = $this->labelFor($option);
             }
         }
 
         if (! in_array(ShipmentOption::INSURANCE, $offered, true) && 0 < $this->getDefaultInsurance($carrier)) {
-            $dropped[] = $this->getNewShipmentForm()->labelFor(ShipmentOption::INSURANCE);
+            $dropped[] = $this->labelFor(ShipmentOption::INSURANCE);
         }
 
         return $dropped;
@@ -517,19 +507,17 @@ class ShipmentOptionsForm
      * Bulk: every package type the account's carriers offer. Which one an order may take is
      * checked per order on save.
      *
+     * @param array $formCarriers what getFormCarriers() returned
+     *
      * @return array<string,string> name => label
      */
-    public function getBulkPackageTypes(): array
+    public function getBulkPackageTypes(array $formCarriers): array
     {
         $types = [];
 
-        foreach ($this->getCarriers() as $carrier) {
-            foreach ($this->getPackageTypes($carrier) as $name) {
-                $id = PackageType::toIdOrNull($name);
-
-                if (null !== $id) {
-                    $types[$name] = (string) __(self::packageTypeHuman($name));
-                }
+        foreach ($formCarriers as $carrier) {
+            foreach ($carrier['packageTypes'] as $packageType) {
+                $types[$packageType['name']] = (string) __($packageType['human']);
             }
         }
 
@@ -539,16 +527,18 @@ class ShipmentOptionsForm
     /**
      * Bulk: every option the account offers on any carrier and package type, insurance excluded.
      *
+     * @param array $formCarriers what getFormCarriers() returned
+     *
      * @return array<string,string> name => label
      */
-    public function getBulkOptions(): array
+    public function getBulkOptions(array $formCarriers): array
     {
         $options = [];
 
-        foreach ($this->getFormCarriers() as $carrier) {
+        foreach ($formCarriers as $carrier) {
             foreach ($carrier['packageTypes'] as $packageType) {
                 foreach ($packageType['options'] as $option) {
-                    $options[$option] = $this->getNewShipmentForm()->labelFor($option);
+                    $options[$option] = $this->labelFor($option);
                 }
             }
         }
@@ -569,7 +559,7 @@ class ShipmentOptionsForm
 
         foreach ($this->getShipmentOptions($carrier, $packageType) as $option) {
             if ($this->hasDefaultOption($option, $carrier)) {
-                $enabled[] = $this->getNewShipmentForm()->labelFor($option);
+                $enabled[] = $this->labelFor($option);
             }
         }
 
@@ -596,9 +586,10 @@ class ShipmentOptionsForm
         return $summary;
     }
 
-    public function getNewShipmentForm(): NewShipmentForm
+    /** The option's translated label. */
+    public function labelFor(string $option): string
     {
-        return $this->form ?? ($this->form = new NewShipmentForm());
+        return (string) __(ShipmentOption::labelFor($option));
     }
 
     public function hasOrderV1(): bool
