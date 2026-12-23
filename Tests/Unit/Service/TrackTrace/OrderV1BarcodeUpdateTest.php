@@ -53,6 +53,8 @@ function runOrderV1BarcodeUpdate(
         public array $orderRow     = [];
         /** @var int[] the entity id of each order-row write */
         public array $orderRowIds  = [];
+        /** @var array<int,array{0: string, 1: mixed}> every addAttributeToFilter() on the track query */
+        public array $trackFilters = [];
         /** @var array<int,array{0: object, 1: array}> every loadRecentOrders() call: collection, order ids */
         public array $loads = [];
     };
@@ -76,9 +78,16 @@ function runOrderV1BarcodeUpdate(
     $trackCollection = Mockery::mock(
         Magento\Sales\Model\ResourceModel\Order\Shipment\Track\Collection::class . ', IteratorAggregate'
     );
-    foreach (['addFieldToSelect', 'addAttributeToFilter', 'setPageSize', 'setOrder'] as $fluent) {
+    foreach (['addFieldToSelect', 'setPageSize', 'setOrder'] as $fluent) {
         $trackCollection->shouldReceive($fluent)->andReturnSelf();
     }
+    $trackCollection->shouldReceive('addAttributeToFilter')->andReturnUsing(
+        static function (string $field, $condition) use ($trackCollection, $calls) {
+            $calls->trackFilters[] = [$field, $condition];
+
+            return $trackCollection;
+        }
+    );
     $trackCollection->shouldReceive('getData')->andReturn([]);
     $trackCollection->shouldReceive('getIterator')->andReturnUsing(
         static function () use ($track, $trackAfterChain) {
@@ -385,5 +394,6 @@ it('writes only the track number column of the shipped order, by its entity id',
     );
 
     expect($calls->orderRowIds)->toBe([1])
-        ->and($calls->orderRow)->toBe(['track_number' => json_encode(['3SMYPA123'])]);
+        ->and($calls->orderRow)->toBe(['track_number' => json_encode(['3SMYPA123'])])
+        ->and($calls->trackFilters)->toContain(['order_id', ['in' => [1]]]);
 });
