@@ -6,11 +6,15 @@ use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Service\Config;
 
 it('uses only the facts having() and fact() read', function () {
-    $class = new ReflectionClass(ShipmentOption::class);
-    $known = array_merge($class->getConstant('FLAGS'), $class->getConstant('TEXTS'));
-
+    // Both refuse a fact they do not read, so an unknown fact fails here.
     foreach (ShipmentOption::DEFINITIONS as $option => $row) {
-        expect(array_diff(array_keys($row), $known))->toBe([], "'$option' has a fact nothing reads");
+        foreach ($row as $fact => $value) {
+            $read = is_bool($value)
+                ? in_array($option, ShipmentOption::having($fact), true)
+                : ShipmentOption::fact($option, $fact);
+
+            expect($read)->toBe($value, "'$option' has a fact '$fact' that is not read back");
+        }
     }
 });
 
