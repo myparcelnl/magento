@@ -81,7 +81,7 @@ define(
                 /**
                  * The shipment options of the selection, with the export settings below them.
                  *
-                 * @param {String[]} [ids] - one row's id; the page's selection when absent
+                 * @param {String[]} [ids] - the row or the grid selection; the page's selection when absent
                  * @protected
                  */
                 _showMyParcelModal: function (ids) {
@@ -404,16 +404,8 @@ define(
                  * @protected
                  */
                 openOptionsSelected: function (action, data) {
-                    var ids = data.selected || [];
-
-                    // Selecting every page sets excludeMode and no ids, which this cannot express.
-                    if (!ids.length) {
-                        alert({title: $.mage.__('Please select an item from the list')});
-
-                        return;
-                    }
-
-                    this._showMyParcelModal(ids.map(String));
+                    // Selecting every page sets excludeMode and no ids: the modal then asks for a selection.
+                    this._showMyParcelModal((data.selected || []).map(String));
                 },
 
                 /**
