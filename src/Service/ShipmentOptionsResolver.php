@@ -97,7 +97,7 @@ class ShipmentOptionsResolver
      * This is the **only** clamp. Both inputs pass through it: an amount posted from the
      * admin New Shipment form and the amount the merchant's configuration resolves to.
      */
-    public function getInsurance(): int
+    private function getInsurance(): int
     {
         $configured = $this->options['insurance'] ?? $this->defaultOptions->getDefaultInsurance($this->carrier);
 
@@ -184,7 +184,7 @@ class ShipmentOptionsResolver
     }
 
     /** Standard delivery only: no country or carrier gate, that is a capabilities fact. */
-    public function hasReceiptCode(): bool
+    private function hasReceiptCode(): bool
     {
         if (! ShipmentOption::allowedForDeliveryType(
             ShipmentOption::RECEIPT_CODE,
@@ -240,7 +240,7 @@ class ShipmentOptionsResolver
             && (float) ($defaultOptions["{$option}_from_price"] ?? 0) <= $orderAmount;
     }
 
-    public function getLabelDescription(): string
+    private function getLabelDescription(): string
     {
         $labelDescription = $this->config->getGeneralConfig(
             'print/label_description',

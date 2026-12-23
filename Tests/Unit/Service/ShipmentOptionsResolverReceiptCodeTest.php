@@ -17,7 +17,7 @@ function receiptCodeFor(string $deliveryType, string $countryId = 'NL', string $
         [ShipmentOption::RECEIPT_CODE => true],
         false,
         ['deliveryType' => $deliveryType]
-    )->hasReceiptCode();
+    )->resolve()->option(ShipmentOption::RECEIPT_CODE);
 }
 
 it('allows receipt code on standard delivery', function () {
@@ -41,7 +41,7 @@ it('treats an order without stored delivery options as standard', function () {
         ShipmentOption::RECEIPT_CODE => true,
     ]);
 
-    expect($shipmentOptions->hasReceiptCode())->toBeTrue();
+    expect($shipmentOptions->resolve()->option(ShipmentOption::RECEIPT_CODE))->toBeTrue();
 });
 
 /**
@@ -60,7 +60,7 @@ it('refuses receipt code when it was explicitly declined', function () {
         ShipmentOption::RECEIPT_CODE => false,
     ], true, ['deliveryType' => DeliveryType::STANDARD_NAME]);
 
-    expect($shipmentOptions->hasReceiptCode())->toBeFalse();
+    expect($shipmentOptions->resolve()->option(ShipmentOption::RECEIPT_CODE))->toBeFalse();
 });
 
 it('falls back to the configured default when the live options carry no choice', function () {
@@ -72,7 +72,7 @@ it('falls back to the configured default when the live options carry no choice',
         ['deliveryType' => DeliveryType::STANDARD_NAME]
     );
 
-    expect($shipmentOptions->hasReceiptCode())->toBeTrue();
+    expect($shipmentOptions->resolve()->option(ShipmentOption::RECEIPT_CODE))->toBeTrue();
 });
 
 it('refuses receipt code without a choice anywhere', function () {
@@ -84,5 +84,5 @@ it('refuses receipt code without a choice anywhere', function () {
         ['deliveryType' => DeliveryType::STANDARD_NAME]
     );
 
-    expect($shipmentOptions->hasReceiptCode())->toBeFalse();
+    expect($shipmentOptions->resolve()->option(ShipmentOption::RECEIPT_CODE))->toBeFalse();
 });

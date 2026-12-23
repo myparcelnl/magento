@@ -10,7 +10,7 @@ it('reads the first item of the shipment from memory, so an unsaved shipment nam
         [['product_id' => 4, 'name' => 'Other', 'qty' => 1]]
     );
 
-    expect($resolver->getLabelDescription())->toBe('Widget x 2')
+    expect($resolver->resolve()->getLabelDescription())->toBe('Widget x 2')
         ->and($select->fetchAlls)->toBe(0);
 });
 
@@ -21,7 +21,7 @@ it('reads the order items when there is no shipment, as on the PPS path', functi
         [['product_id' => 5, 'name' => 'Widget', 'qty' => 2]]
     );
 
-    expect($resolver->getLabelDescription())->toBe('Widget')
+    expect($resolver->resolve()->getLabelDescription())->toBe('Widget')
         ->and($select->table)->toBe('sales_order_item')
         ->and($select->wheres)->toBe(['main_table.order_id=?' => 7])
         ->and($select->columns)->toBe(['qty' => 'main_table.qty_ordered']);
@@ -34,7 +34,7 @@ it('runs no query for a template that names no product', function () {
         [['product_id' => 5, 'name' => 'Widget', 'qty' => 2]]
     );
 
-    expect($resolver->getLabelDescription())->toBe('Order 100000001')
+    expect($resolver->resolve()->getLabelDescription())->toBe('Order 100000001')
         ->and($select->fetchAlls)->toBe(0);
 });
 
@@ -45,7 +45,7 @@ it('reads one named row of the order, first by its item_id key, not every column
         [['product_id' => 5, 'name' => 'Widget', 'qty' => 2]]
     );
 
-    $resolver->getLabelDescription();
+    $resolver->resolve()->getLabelDescription();
 
     expect($select->from)->toBe(['product_id', 'name'])
         ->and($select->limit)->toBe(1)
@@ -59,8 +59,8 @@ it('reads the row once, however often the description is asked for', function ()
         [['product_id' => 5, 'name' => 'Widget', 'qty' => 2]]
     );
 
-    $resolver->getLabelDescription();
-    $resolver->getLabelDescription();
+    $resolver->resolve()->getLabelDescription();
+    $resolver->resolve()->getLabelDescription();
 
     expect($select->fetchAlls)->toBe(1);
 });
