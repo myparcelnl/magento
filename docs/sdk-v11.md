@@ -52,7 +52,7 @@ These rules run through the result:
    module truth.
 
 **When capabilities cannot be had, the module serves the last answer, else everything**
-(`Capabilities\CapabilitiesProvider`). A cached answer has no expiry. To get a new one, flush the
+(`Capabilities\CapabilitiesProvider`). A good answer is cached for six hours. To get a new one sooner, flush the
 "MyParcel carrier capabilities" cache type. `cache:clean`, an API key change and a settings import also flush it.
 
 **The SDK decides which options exist.** `Capabilities\Client` sends the request that the generated

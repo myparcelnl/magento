@@ -15,25 +15,20 @@ use Throwable;
 /**
  * Gets capabilities through the cache, per API key and request.
  *
- * - Fail open: a failure serves the last stored answer, else CapabilitySet::permissive(), so a
- *   lookup never stops a label.
- * - Cache forever: a success entry has no expiry. cache:clean, an API key change and a settings
- *   import clean the capabilities cache type, and only then is it fetched again.
- *   StoredAnswers keeps a copy outside the cache, so a failed fetch after a clean finds it.
- * - A failure is remembered for FAILURE_LIFETIME_SECONDS, and is read after the success entry.
+ * - Never throw. A failure gives the last answer from StoredAnswers, else CapabilitySet::permissive().
+ * - A good answer lives SUCCESS_LIFETIME_SECONDS. A clean of the capabilities cache type removes it
+ *   sooner: cache:clean, an API key change (Observer\ConfigChange) or a settings import.
+ * - A failed request is not asked again for FAILURE_LIFETIME_SECONDS. A good cached answer wins.
  */
 class CapabilitiesProvider
 {
     private const CACHE_ID_PREFIX   = 'myparcel_capabilities_';
     private const FAILURE_ID_PREFIX = 'myparcel_capabilities_failed_';
 
-    /**
-     * How long a failed request is remembered as failed.
-     *
-     * Successful entries never expire, but a failure must: without it, an admin form that fans out
-     * over several package types repeats the whole burst on every reload, which is exactly the load
-     * a 429 asks us to stop applying.
-     */
+    /** How long a good answer is cached before the API is asked again. */
+    private const SUCCESS_LIFETIME_SECONDS = 21600;
+
+    /** How long a failed request is not asked again, so a reload does not repeat the burst. */
     private const FAILURE_LIFETIME_SECONDS = 60;
 
     private Client              $client;
@@ -130,7 +125,7 @@ class CapabilitiesProvider
         }
 
         $this->store($apiKey, $requestKey, $results);
-        $this->cache->save((string) json_encode($results), $cacheId, [], null);
+        $this->cache->save((string) json_encode($results), $cacheId, [], self::SUCCESS_LIFETIME_SECONDS);
 
         $set = CapabilitySet::fromApiResults($results);
         $this->logUnknownValues($set);

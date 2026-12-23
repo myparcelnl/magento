@@ -121,13 +121,13 @@ it('serves the cached answer without a new request', function () {
         ->and($again['history'])->toHaveCount(0);
 });
 
-it('writes the entry with no expiry', function () {
+it('writes the entry with a six-hour lifetime, so a capabilities change reaches the shop', function () {
     mockLoggerFacade()->shouldReceive('notice')->byDefault();
 
     $fixture = makeCapabilitiesProvider([capabilitiesOk()]);
     $fixture['provider']->forApiKey(CAPABILITIES_TEST_API_KEY, CapabilitiesRequest::forCountry('NL'));
 
-    expect(array_values($fixture['store']->savedTags)[0]['lifeTime'])->toBeNull();
+    expect(array_values($fixture['store']->savedTags)[0]['lifeTime'])->toBe(6 * 60 * 60);
 });
 
 it('logs each kind of unrecognised value once per fetch, and no option, which the SDK leaves out', function () {
