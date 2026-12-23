@@ -7,7 +7,7 @@ namespace MyParcelNL\Magento\Service\TrackTrace;
 use MyParcelNL\Sdk\Collection\Fulfilment\OrderCollection;
 
 /** Reads an account's orders from the Order v1 API; a service, because OrderCollection::query() is static. */
-class FulfilmentOrders
+class OrderV1Client
 {
     /**
      * Get the orders of the account of this API key from the Order v1 API.

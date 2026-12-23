@@ -3,7 +3,7 @@
 ## Adding a shipment option
 
 A `toggle` option needs its snake_case key in `RefShipmentShipmentOptions::setters()`:
-`OrderShipmentOptions` throws a `LogicException` without one. The form and the export take only an
+`OrderExportOptions` throws a `LogicException` without one. The form and the export take only an
 option that `ShipmentOption::isSendable()` accepts: a yes/no field of the SDK shipment model that the
 SDK maps (not `tracked`), or an amount that the export fills itself (insurance). An option
 with only a label, such as `extra_assurance`, needs such a field. If the SDK does not know the
@@ -12,8 +12,9 @@ module keeps no alias.
 
 An option that capabilities offer needs no code. `CapabilitySet::optionsFor()` derives its module
 name from the capabilities response key (`noTracking` becomes `no_tracking`). The shipment options
-modal renders it under a label read from that name and stores it on the order. `ShipmentOptionsResolver::resolve()`
-decides it, and `OrderShipmentOptions` sends it when the SDK has a setter. Combination rules come from
+modal renders it under a label read from that name and stores it on the order.
+`ShipmentOptionsResolver::resolve()` decides it, and `OrderExportOptions` sends it when the SDK has a
+setter. Combination rules come from
 the capabilities `requires` and `excludes`, which `resolve()` applies. At export, the module leaves
 off an option that capabilities do not offer for the shipment. The settings form adds an
 `Automate '<label>'` toggle for it, or `<label>` and `<label> fee` for a mailbox option.

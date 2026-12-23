@@ -5,11 +5,11 @@ declare(strict_types=1);
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\DataObject;
 use Magento\Sales\Model\Order;
-use MyParcelNL\Magento\Service\Export\FulfilmentOrderBuilder;
+use MyParcelNL\Magento\Service\Export\OrderV1Builder;
 use MyParcelNL\Sdk\Services\CountryCodes;
 
 /**
- * Fixtures for the PPS export path. The object manager and the config come from
+ * Fixtures for the Order v1 export path. The object manager and the config come from
  * ShipmentBuilderMocks, which both export builders share; what is added here is the
  * ScopeConfigInterface the order date reads and an order item carrying a product.
  */
@@ -18,12 +18,12 @@ use MyParcelNL\Sdk\Services\CountryCodes;
  * Drives the real constructor and the real build(). $apiKeyStoreId null means every store resolves
  * to the key, as an inherited default does; pass one to make only that store resolve.
  */
-function createFulfilmentOrderBuilder(
+function createOrderV1Builder(
     ?string $apiKey = 'test-api-key',
     ?int    $apiKeyStoreId = null,
     array   $configValues = ['print/weight_indication' => 'gram'],
     string  $homeCountry = CountryCodes::CC_NL
-): FulfilmentOrderBuilder
+): OrderV1Builder
 {
     $objectManager = mockExportObjectManager(createExportConfig($apiKey, $apiKeyStoreId, $configValues), $homeCountry);
 
@@ -31,14 +31,14 @@ function createFulfilmentOrderBuilder(
     $scopeConfig = mockScopeConfig();
     $objectManager->shouldReceive('create')->with(ScopeConfigInterface::class)->andReturn($scopeConfig);
 
-    return new FulfilmentOrderBuilder($objectManager);
+    return new OrderV1Builder($objectManager);
 }
 
 /**
- * An order the PPS builder can convert: a German destination, so age-check and customs never
+ * An order the Order v1 builder can convert: a German destination, so age-check and customs never
  * activate, with the same address billing and shipping unless one is overridden.
  */
-function createFulfilmentMagentoOrder(array $checkoutDeliveryOptions, array $overrides = []): Order
+function createOrderV1MagentoOrder(array $checkoutDeliveryOptions, array $overrides = []): Order
 {
     $address = createAddress([
         'getCountryId' => 'DE',

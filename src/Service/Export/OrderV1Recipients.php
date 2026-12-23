@@ -9,8 +9,8 @@ use MyParcelNL\Sdk\Helper\SplitStreet;
 use MyParcelNL\Sdk\Model\Recipient;
 use RuntimeException;
 
-/** Builds the shipping and billing recipients of a PPS order from its Magento addresses. */
-class FulfilmentRecipients
+/** Builds the shipping and billing recipients of an Order v1 order from its Magento addresses. */
+class OrderV1Recipients
 {
     private RecipientFields $recipientFields;
 

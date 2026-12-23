@@ -16,8 +16,8 @@ use MyParcelNL\Magento\Service\Capabilities\CapabilitiesProvider;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Dating;
 use MyParcelNL\Magento\Service\Export\CustomsDeclarationBuilder;
-use MyParcelNL\Magento\Service\Export\FulfilmentRecipients;
-use MyParcelNL\Magento\Service\Export\OrderShipmentOptions;
+use MyParcelNL\Magento\Service\Export\OrderExportOptions;
+use MyParcelNL\Magento\Service\Export\OrderV1Recipients;
 use MyParcelNL\Magento\Service\Export\RecipientFields;
 use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
 use MyParcelNL\Magento\Service\Export\ShipmentBuilder;
@@ -28,8 +28,8 @@ use MyParcelNL\Sdk\Services\CountryCodes;
 use MyParcelNL\Sdk\Services\CountryService;
 use Psr\Log\LoggerInterface;
 
-/** The ObjectManager that OrderShipmentOptions reads its collaborators from. */
-function orderShipmentOptionsObjectManager(Config $config, ?CapabilitySet $capabilities = null): ObjectManagerInterface
+/** The ObjectManager that OrderExportOptions reads its collaborators from. */
+function orderExportOptionsObjectManager(Config $config, ?CapabilitySet $capabilities = null): ObjectManagerInterface
 {
     $objectManager = Mockery::mock(ObjectManagerInterface::class);
     $objectManager->shouldReceive('get')->with(JsonSerializer::class)->andReturn(new JsonSerializer());
@@ -46,20 +46,20 @@ function orderShipmentOptionsObjectManager(Config $config, ?CapabilitySet $capab
 }
 
 /**
- * An OrderShipmentOptions for an order to $countryId with $stored as its delivery options column,
+ * An OrderExportOptions for an order to $countryId with $stored as its delivery options column,
  * through its constructor. The real resolver runs over $configValues, and over $capabilities as the
  * answer to every capabilities request; without them it falls open.
  *
  * @param array<string,mixed> $chosen the options the order holds on, as DefaultOptions answers them
  */
-function createOrderShipmentOptions(
+function createOrderExportOptions(
     array          $chosen,
     ?array         $stored,
     DefaultOptions $defaultOptions,
     array          $configValues = [],
     string         $countryId = 'NL',
     ?CapabilitySet $capabilities = null
-): OrderShipmentOptions {
+): OrderExportOptions {
     $defaultOptions->shouldReceive('getCarrierName')->andReturn('postnl')->byDefault();
     $defaultOptions->shouldReceive('hasOptionSet')->andReturnUsing(
         static fn(string $option): bool => (bool) ($chosen[$option] ?? false)
@@ -68,7 +68,7 @@ function createOrderShipmentOptions(
     $defaultOptions->shouldReceive('getSourceOf')->andReturn(null)->byDefault();
     $defaultOptions->shouldReceive('getDefaultInsurance')->andReturn(0)->byDefault();
 
-    $objectManager = orderShipmentOptionsObjectManager(createConfig($configValues), $capabilities);
+    $objectManager = orderExportOptionsObjectManager(createConfig($configValues), $capabilities);
 
     $order = createOrder([
         'getShippingAddress' => createAddress(['getCountryId' => $countryId]),
@@ -78,7 +78,7 @@ function createOrderShipmentOptions(
     // The resolver logs what it cannot resolve, such as the insurance range without capabilities.
     mockLoggerFacade()->shouldReceive('notice')->byDefault();
 
-    return new OrderShipmentOptions($objectManager, $order, $defaultOptions);
+    return new OrderExportOptions($objectManager, $order, $defaultOptions);
 }
 
 /**
@@ -129,8 +129,8 @@ function mockExportObjectManager(Config $config, string $homeCountry = CountryCo
     $storedAccount = storedAccountAt($homeCountry);
     $objectManager->shouldReceive('get')->with(StoredAccount::class)->andReturn($storedAccount);
     $objectManager->shouldReceive('get')->with(RecipientFields::class)->andReturn(new RecipientFields());
-    $objectManager->shouldReceive('get')->with(FulfilmentRecipients::class)
-        ->andReturn(new FulfilmentRecipients(new RecipientFields()));
+    $objectManager->shouldReceive('get')->with(OrderV1Recipients::class)
+        ->andReturn(new OrderV1Recipients(new RecipientFields()));
     $objectManager->shouldReceive('get')->with(CountryService::class)->andReturn(new CountryService());
     // Never reached from a German address (customs is ROW-only), but the constructor fetches it.
     $objectManager->shouldReceive('get')->with(CustomsDeclarationBuilder::class)

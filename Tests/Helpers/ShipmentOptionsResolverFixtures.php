@@ -73,9 +73,9 @@ function createShipmentOptions(
         $objectManager,
         $carrier,
         null,
-        // Production passes OrderShipmentOptions::effectivePackageTypeName(): the name of packageType(),
-        // or null where packageType() throws. Defaulting to the stored type keeps a test that varies only
-        // the checkout honest; a test about a different exported type passes the two apart.
+        // Production passes OrderExportOptions::effectivePackageTypeName(): the name of packageTypeToShip(),
+        // or null where packageTypeToShip() throws. Defaulting to the stored type keeps a test that varies
+        // only the checkout honest; a test about a different exported type passes the two apart.
         $exportedPackageType ?? $deliveryOptions->getPackageType()
     );
 }
@@ -106,7 +106,7 @@ function storedDeliveryOptions(?array $stored): DeliveryOptions
 /**
  * Resolver wired to a connection that records the select resolve() builds for the label description.
  *
- * @param array[]|null $shipmentItems the Magento shipment's items in memory, or null for the PPS path
+ * @param array[]|null $shipmentItems the Magento shipment's items in memory, or null for the Order v1 path
  *
  * @return array{resolver: ShipmentOptionsResolver, select: object}
  */

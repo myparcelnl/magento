@@ -5,13 +5,13 @@ declare(strict_types=1);
 use MyParcelNL\Magento\Cron\UpdateStatus;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollectionFactory;
-use MyParcelNL\Magento\Service\TrackTrace\PpsBarcodeUpdate;
+use MyParcelNL\Magento\Service\TrackTrace\OrderV1BarcodeUpdate;
 use MyParcelNL\Magento\Service\TrackTrace\StatusOrderSelection;
 
 /**
  * Runs the cron once.
  *
- * @return string[] the steps the cron took, in order: 'pps', 'load' and 'poll'
+ * @return string[] the steps the cron took, in order: 'orderV1', 'load' and 'poll'
  */
 function runCron(): array
 {
@@ -39,21 +39,21 @@ function runCron(): array
         }
     );
 
-    $ppsBarcodeUpdate = Mockery::mock(PpsBarcodeUpdate::class);
-    $ppsBarcodeUpdate->shouldReceive('update')->with($collection)->andReturnUsing(
+    $orderV1BarcodeUpdate = Mockery::mock(OrderV1BarcodeUpdate::class);
+    $orderV1BarcodeUpdate->shouldReceive('update')->with($collection)->andReturnUsing(
         static function () use ($steps): void {
-            $steps[] = 'pps';
+            $steps[] = 'orderV1';
         }
     );
 
-    (new UpdateStatus($orderSelection, $ppsBarcodeUpdate, $collectionFactory))->execute();
+    (new UpdateStatus($orderSelection, $orderV1BarcodeUpdate, $collectionFactory))->execute();
 
     return $steps->getArrayCopy();
 }
 
 it('runs the barcode pass and the status poll on every tick, whatever the accounts export', function () {
-    // An account that moved off order v1 still has PPS orders awaiting a barcode, and a PPS order
+    // An account that moved off order v1 still has Order v1 orders awaiting a barcode, and an Order v1 order
     // needs the poll after its barcode pass, or its myparcel_status stays where that pass left it.
     // The barcode pass goes first: loadRecentOrders() replaces the orders it loaded into the shared collection.
-    expect(runCron())->toBe(['pps', 'load', 'poll']);
+    expect(runCron())->toBe(['orderV1', 'load', 'poll']);
 });

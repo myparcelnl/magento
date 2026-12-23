@@ -54,7 +54,7 @@ class OrderGridExport
         $collection->setOptionsFromParameters();
 
         if ($orderV1) {
-            $collection->setFulfilment();
+            $collection->exportAsOrderV1();
 
             return false;
         }

@@ -27,7 +27,7 @@ function belgianStreetOrder()
         'getLastname'  => 'Peeters',
     ]);
 
-    return createFulfilmentMagentoOrder(
+    return createOrderV1MagentoOrder(
         ['carrier' => CarrierPostNL::NAME, 'deliveryType' => 'standard'],
         ['getShippingAddress' => $address, 'getBillingAddress' => $address, 'getStoreId' => 1]
     );
@@ -48,7 +48,7 @@ it('splits a Belgian street by the home country of the account, in a shipment', 
 })->with('belgian street split');
 
 it('splits a Belgian street by the home country of the account, in an order v1 order', function (string $homeCountry, array $expected) {
-    $recipient = createFulfilmentOrderBuilder('test-api-key', null, ['print/weight_indication' => 'gram'], $homeCountry)
+    $recipient = createOrderV1Builder('test-api-key', null, ['print/weight_indication' => 'gram'], $homeCountry)
         ->build(belgianStreetOrder())
         ->getRecipient();
 

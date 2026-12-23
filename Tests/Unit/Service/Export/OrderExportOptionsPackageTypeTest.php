@@ -5,7 +5,7 @@ declare(strict_types=1);
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
-use MyParcelNL\Magento\Service\Export\OrderShipmentOptions;
+use MyParcelNL\Magento\Service\Export\OrderExportOptions;
 
 /** Precedence only: what the order stored, else package, as DefaultOptions answers. */
 function packageTypeOf(array $stored): int
@@ -13,7 +13,7 @@ function packageTypeOf(array $stored): int
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::PACKAGE);
 
-    return createOrderShipmentOptions([], $stored, $defaultOptions)->packageType();
+    return createOrderExportOptions([], $stored, $defaultOptions)->packageTypeToShip();
 }
 
 it('takes the package type the order stored', function () {
@@ -46,20 +46,20 @@ it('bounds the insurance by the package type when the order stored none', functi
     $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::PACKAGE);
     $defaultOptions->shouldReceive('getDefaultInsurance')->andReturn(900);
 
-    $options = createOrderShipmentOptions([], ['carrier' => 'postnl', 'deliveryType' => 'standard'], $defaultOptions, [], 'NL', $capabilities);
+    $options = createOrderExportOptions([], ['carrier' => 'postnl', 'deliveryType' => 'standard'], $defaultOptions, [], 'NL', $capabilities);
 
-    expect($options->resolved()->getInsurance())->toBe(500);
+    expect($options->sdkShipmentOptions()->getInsurance()->getAmount())->toBe(50000);
 });
 
 it('reads an empty delivery options column as no choice, rather than failing to parse it', function () {
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getCarrierName')->andReturn('postnl');
 
-    $options = new OrderShipmentOptions(
-        orderShipmentOptionsObjectManager(createConfig()),
+    $options = new OrderExportOptions(
+        orderExportOptionsObjectManager(createConfig()),
         createOrder(['deliveryOptions' => '']),
         $defaultOptions
     );
 
-    expect($options->deliveryOptions()->getCarrier())->toBe('postnl');
+    expect($options->deliveryOptionsToShip()->getCarrier())->toBe('postnl');
 });

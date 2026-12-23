@@ -165,3 +165,34 @@ it('only counts this module carrier tracks', function () {
 
     expect(array_column($bound, 1))->toContain(Carrier::CODE);
 });
+
+it('polls only tracks with a MyParcel shipment id whose status is not final', function () {
+    $filters = [];
+
+    $tracks = Mockery::mock(Magento\Sales\Model\ResourceModel\Order\Shipment\Track\Collection::class);
+    foreach (['addFieldToSelect', 'setPageSize', 'setOrder'] as $fluent) {
+        $tracks->shouldReceive($fluent)->andReturnSelf();
+    }
+    $tracks->shouldReceive('addAttributeToFilter')->andReturnUsing(
+        static function (string $field, $condition) use ($tracks, &$filters) {
+            $filters[$field] = $condition;
+
+            return $tracks;
+        }
+    );
+    $tracks->shouldReceive('getData')->andReturn([['order_id' => 7], ['order_id' => 7], ['order_id' => 9]]);
+
+    $trackCollectionFactory = Mockery::mock(Magento\Sales\Model\ResourceModel\Order\Shipment\Track\CollectionFactory::class);
+    $trackCollectionFactory->shouldReceive('create')->andReturn($tracks);
+
+    $orderIds = (new StatusOrderSelection(
+        Mockery::mock(Magento\Sales\Model\ResourceModel\Order\CollectionFactory::class),
+        $trackCollectionFactory
+    ))->getOrderIdsToPoll();
+
+    expect(array_values($orderIds))->toBe([7, 9])
+        ->and($filters)->toHaveKey('myparcel_shipment_id')
+        ->and($filters['myparcel_shipment_id'])->toBe(['notnull' => true])
+        ->and($filters['myparcel_status'])->toBe([1, 2, 3, 4, 5, 6, 8])
+        ->and($filters['carrier_code'])->toBe(Carrier::CODE);
+});

@@ -10,7 +10,7 @@ use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\Config;
-use MyParcelNL\Magento\Service\Export\OrderShipmentOptions;
+use MyParcelNL\Magento\Service\Export\OrderExportOptions;
 use MyParcelNL\Magento\Service\ShipmentOptions\OptionChanges;
 use MyParcelNL\Sdk\Model\Shipment\ShipmentOptions as SdkShipmentOptions;
 
@@ -39,9 +39,9 @@ function sdkOptionsFor(array $stored, ?CapabilitySet $capabilities = null): SdkS
         ])->toArray()),
     ]);
 
-    $objectManager = orderShipmentOptionsObjectManager($config, $capabilities);
+    $objectManager = orderExportOptionsObjectManager($config, $capabilities);
 
-    return (new OrderShipmentOptions($objectManager, $order, new DefaultOptions($order)))->shipmentOptions();
+    return (new OrderExportOptions($objectManager, $order, new DefaultOptions($order)))->sdkShipmentOptions();
 }
 
 /** Delivery options in which the merchant saved $option on in the options modal. */

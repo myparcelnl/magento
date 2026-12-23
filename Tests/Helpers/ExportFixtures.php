@@ -6,6 +6,7 @@ use Magento\Framework\App\RequestInterface;
 use Magento\Sales\Model\Order\Shipment\Track;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
 use MyParcelNL\Magento\Model\Shipment\BuiltShipment;
+use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Export\LabelHttpClient;
 use MyParcelNL\Magento\Service\Export\LabelPdfMerger;
 use MyParcelNL\Magento\Service\Export\LabelPositions;
@@ -86,6 +87,14 @@ function recordingTrack(array $handlers, array $getters = []): Track
     return $track;
 }
 
+/** A track's getData() that answers only its MyParcel shipment id. */
+function trackShipmentIdGetter(?int $myParcelShipmentId): Closure
+{
+    return static function (?string $key = null) use ($myParcelShipmentId) {
+        return Config::FIELD_MYPARCEL_SHIPMENT_ID === $key ? $myParcelShipmentId : null;
+    };
+}
+
 /**
  * A Track double that remembers what was written to it, so per-chunk persistence is observable.
  *
@@ -104,9 +113,7 @@ function exportTrack(?int $existingShipmentId = null, ?int $trackEntityId = 1, ?
         ],
         [
             'getId'   => $trackEntityId,
-            'getData' => static function (?string $key = null) use ($existingShipmentId) {
-                return 'myparcel_consignment_id' === $key ? $existingShipmentId : null;
-            },
+            'getData' => trackShipmentIdGetter($existingShipmentId),
         ]
     );
 }

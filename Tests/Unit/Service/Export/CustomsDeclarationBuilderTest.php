@@ -124,7 +124,7 @@ it('refuses a line above the API maximum rather than truncating it', function ()
         ->toThrow(RuntimeException::class, 'customs item "Widget": invalid value for $amount');
 });
 
-it('adds each shipment item to the consignment exactly once', function () {
+it('adds each shipment item to the shipment exactly once', function () {
     // getData('items') and getItems() return the same items. Reading both adds every item twice.
     $item = createShipmentItem(['name' => 'Widget', 'qty' => 1, 'weight' => 250.0, 'price' => 12.34, 'product_id' => 99]);
 

@@ -14,7 +14,7 @@ use MyParcelNL\Magento\Service\LogContext;
 use MyParcelNL\Magento\Service\UserAgent;
 use MyParcelNL\Sdk\Collection\Fulfilment\OrderCollection;
 use MyParcelNL\Sdk\Collection\Fulfilment\OrderNotesCollection;
-use MyParcelNL\Sdk\Model\Fulfilment\Order as FulfilmentOrder;
+use MyParcelNL\Sdk\Model\Fulfilment\Order as SdkOrderV1;
 use MyParcelNL\Sdk\Model\Fulfilment\OrderNote;
 use MyParcelNL\Sdk\Support\Str;
 use Throwable;
@@ -23,7 +23,7 @@ use Throwable;
  * Sends one chunk of Magento orders to the Order v1 API ("Export entire order"), marks the orders
  * the answer confirms as exported, and sends their status-history comments as order notes.
  */
-class FulfilmentExport
+class OrderV1Export
 {
     private UserAgent                           $userAgent;
     private ManagerInterface                    $messageManager;
@@ -53,7 +53,7 @@ class FulfilmentExport
      *
      * @param Order[] $magentoOrders
      */
-    public function exportChunk(FulfilmentOrderBuilder $builder, array $magentoOrders): void
+    public function exportChunk(OrderV1Builder $builder, array $magentoOrders): void
     {
         $orderCollection = (new OrderCollection())->setUserAgents($this->userAgent->map());
         $sent            = [];
@@ -113,7 +113,7 @@ class FulfilmentExport
     {
         $confirmed = [];
 
-        $savedOrders->each(function (FulfilmentOrder $order) use (&$confirmed) {
+        $savedOrders->each(function (SdkOrderV1 $order) use (&$confirmed) {
             $confirmed[(string) $order->getExternalIdentifier()] = true;
         });
 
@@ -122,7 +122,7 @@ class FulfilmentExport
             static fn($magentoOrder): bool => isset($confirmed[(string) $magentoOrder->getIncrementId()])
         ));
 
-        $savedOrders->each(function (FulfilmentOrder $order) use ($commentsByIncrementId) {
+        $savedOrders->each(function (SdkOrderV1 $order) use ($commentsByIncrementId) {
             $incrementId = (string) $order->getExternalIdentifier();
             $notes       = (new OrderNotesCollection())->setUserAgents($this->userAgent->map());
 
@@ -221,15 +221,15 @@ class FulfilmentExport
         }
 
         foreach ($magentoOrders as $magentoOrder) {
-            $fulfilmentOrder = $byExternalIdentifier[(string) $magentoOrder->getIncrementId()] ?? null;
+            $orderV1Order = $byExternalIdentifier[(string) $magentoOrder->getIncrementId()] ?? null;
 
-            if (! $fulfilmentOrder) {
+            if (! $orderV1Order) {
                 $unconfirmed[] = $magentoOrder;
                 continue;
             }
 
             $magentoOrder->setData(Config::FIELD_TRACK_STATUS, Config::ORDER_STATUS_EXPORTED);
-            $magentoOrder->setData(Config::FIELD_MYPARCEL_UUID, $fulfilmentOrder->getUuid());
+            $magentoOrder->setData(Config::FIELD_MYPARCEL_UUID, $orderV1Order->getUuid());
             $magentoOrder->setIsInProcess(true);
 
             try {

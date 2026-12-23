@@ -189,8 +189,28 @@ abstract class MagentoCollection implements MagentoCollectionInterface
         return $this;
     }
 
+    /**
+     * Add MyParcel tracks to each shipment without a track of any carrier, or to every shipment
+     * when create_track_if_one_already_exist is set.
+     *
+     * @throws \Exception
+     */
+    protected function addMissingMagentoTracks(): void
+    {
+        $withTrack = $this->shipmentIdsWithAnyTrack();
+
+        /** @var Order\Shipment $shipment */
+        foreach ($this->getShipmentsCollection() as $shipment) {
+            if (! isset($withTrack[(int) $shipment->getId()]) ||
+                $this->getOption('create_track_if_one_already_exist')
+            ) {
+                $this->setNewMagentoTracks($shipment);
+            }
+        }
+    }
+
     /** Add one track for each label of the label amount saved on the shipment's order. */
-    protected function setNewMagentoTracks(Order\Shipment $shipment): void
+    private function setNewMagentoTracks(Order\Shipment $shipment): void
     {
         $amount = (new DefaultOptions($shipment->getOrder()))->getLabelAmount();
 
@@ -243,7 +263,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
     }
 
     /** @return array<int,true> the ids of the collection's shipments with a track of any carrier */
-    protected function shipmentIdsWithAnyTrack(): array
+    private function shipmentIdsWithAnyTrack(): array
     {
         return $this->shipmentTracks->getShipmentIdsWithAnyTrack($this->shipmentIds());
     }
@@ -291,7 +311,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
         if (! $this->builtShipments) {
             // Nothing built is not the same as nothing to do: a selection of orders that already
             // carry labels is a reprint, and warning there reads as a failure.
-            if (! $this->getMyparcelConsignmentIdsByApiKey()) {
+            if (! $this->getMyParcelShipmentIdsByApiKey()) {
                 $this->messageManager->addWarningMessage(__('No MyParcel shipments to process.'));
             }
 
@@ -326,7 +346,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
 
         foreach ($this->getShipmentsCollection() as $shipment) {
             foreach ($tracks[(int) $shipment->getId()] ?? [] as $track) {
-                if (0 < (int) $track->getData('myparcel_consignment_id')) {
+                if (0 < (int) $track->getData(Config::FIELD_MYPARCEL_SHIPMENT_ID)) {
                     $shipmentIds[] = (int) $shipment->getEntityId();
                     break;
                 }
@@ -344,7 +364,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
     public function sendReturnLabelMails(): bool
     {
         return $this->returnLabelMails->send(
-            $this->getMyparcelConsignmentIdsByApiKey(),
+            $this->getMyParcelShipmentIdsByApiKey(),
             $this->tracksByShipmentId(),
             $this->getShipmentsCollection()
         );
@@ -369,7 +389,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
             $magentoTracks = $tracks[(int) $shipment->getId()] ?? [];
 
             foreach ($magentoTracks as $magentoTrack) {
-                if ($magentoTrack->getData('myparcel_consignment_id')) {
+                if ($magentoTrack->getData(Config::FIELD_MYPARCEL_SHIPMENT_ID)) {
                     continue;
                 }
 
@@ -466,7 +486,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
     public function updateMagentoTrack(): self
     {
         $tracks = $this->tracksByShipmentId();
-        $latest = $this->exportService->fetchLatest($this->getMyparcelConsignmentIdsByApiKey($tracks));
+        $latest = $this->exportService->fetchLatest($this->getMyParcelShipmentIdsByApiKey($tracks));
 
         $claimedIds = [];
         $secondary  = [];
@@ -476,7 +496,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
             $parentSeen = [];
 
             foreach ($tracks[(int) $shipment->getId()] ?? [] as $magentoTrack) {
-                $shipmentId = (int) $magentoTrack->getData('myparcel_consignment_id');
+                $shipmentId = (int) $magentoTrack->getData(Config::FIELD_MYPARCEL_SHIPMENT_ID);
 
                 if (0 !== $shipmentId) {
                     // A second row on the same id is a multicollo collo that persist() parked here.
@@ -559,7 +579,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
                     ? $this->shipmentTracks->createTrack($entry['shipment'])
                     : array_shift($spare[$parentId]);
 
-                $magentoTrack->setData('myparcel_consignment_id', $colloId);
+                $magentoTrack->setData(Config::FIELD_MYPARCEL_SHIPMENT_ID, $colloId);
                 $this->writeShipmentToTrack($magentoTrack, $collo);
                 $this->shipmentTracks->saveTrack($magentoTrack);
                 $this->forgetTracks();
@@ -627,7 +647,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
      *
      * @return array<string,int[]>
      */
-    public function getMyparcelConsignmentIdsByApiKey(?array $tracks = null): array
+    public function getMyParcelShipmentIdsByApiKey(?array $tracks = null): array
     {
         $tracks  = $tracks ?? $this->tracksByShipmentId();
         $grouped = [];
@@ -640,12 +660,12 @@ abstract class MagentoCollection implements MagentoCollectionInterface
             }
 
             foreach ($tracks[(int) $shipment->getId()] ?? [] as $track) {
-                $consignmentId = (int) $track->getData('myparcel_consignment_id');
+                $myParcelShipmentId = (int) $track->getData(Config::FIELD_MYPARCEL_SHIPMENT_ID);
 
-                if (0 < $consignmentId) {
+                if (0 < $myParcelShipmentId) {
                     // Keyed, not appended: a multicollo's colli share the parent's id until the
                     // query response names them, and asking for the same shipment twice is waste.
-                    $grouped[$apiKey][$consignmentId] = $consignmentId;
+                    $grouped[$apiKey][$myParcelShipmentId] = $myParcelShipmentId;
                 }
             }
         }

@@ -97,7 +97,7 @@ class View extends AbstractOrder
     }
 
     /**
-     * Collect options selected at checkout and calculate type consignment
+     * Render the pickup location or delivery date that the checkout stored.
      *
      * @return string
      * @throws LocalizedException
