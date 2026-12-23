@@ -3,16 +3,11 @@
 declare(strict_types=1);
 
 use Magento\Framework\DataObject;
-use MyParcelNL\Sdk\Model\MyParcelRequest;
 
 /**
  * The status-history comments an Order v1 export sends as order notes: one status-history query per chunk,
  * not one per order, and one note request per confirmed order.
  */
-afterEach(function () {
-    MyParcelRequest::setCurlFactory(null);
-});
-
 /** Get the note texts of each note request, in request order. */
 function getSentNotes(array $run): array
 {

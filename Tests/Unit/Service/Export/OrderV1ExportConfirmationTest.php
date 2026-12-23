@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Magento\Sales\Model\Order;
 use MyParcelNL\Magento\Service\Export\OrderV1Builder;
-use MyParcelNL\Sdk\Model\MyParcelRequest;
 
 /**
  * What the admin is told when MyParcel does not confirm the orders of an Order v1 chunk.
@@ -12,10 +11,6 @@ use MyParcelNL\Sdk\Model\MyParcelRequest;
  * The real OrderCollection::save() runs against a fake cURL, so these cases go through the SDK's own
  * error handling, where a timeout and an error body are the same exception.
  */
-afterEach(function () {
-    MyParcelRequest::setCurlFactory(null);
-});
-
 it('tells the admin that a chunk MyParcel did not answer may have been created', function () {
     $run = runOrderV1Chunk(
         ['100000001' => buildOrderV1Order('100000001'), '100000002' => buildOrderV1Order('100000002')],

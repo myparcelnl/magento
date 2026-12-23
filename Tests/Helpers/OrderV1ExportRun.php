@@ -17,7 +17,7 @@ use MyParcelNL\Sdk\Model\MyParcelRequest;
 
 /**
  * Runs OrderV1Export::exportChunk() against a fake cURL from MyParcelRequest::setCurlFactory(), so a
- * chunk goes through the SDK's own request and error handling. Reset the factory in afterEach().
+ * chunk goes through the SDK's own request and error handling.
  */
 
 /** Build an order with the real builder, with the given increment id as its external identifier. */
@@ -199,7 +199,11 @@ function runOrderV1Chunk(
             ->andReturn($builtByIncrementId[$order->getIncrementId()]);
     }
 
-    $export->exportChunk($builder, $magentoOrders);
+    try {
+        $export->exportChunk($builder, $magentoOrders);
+    } finally {
+        MyParcelRequest::setCurlFactory(null);
+    }
 
     return [
         'errors'   => $did->errors,
