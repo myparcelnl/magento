@@ -16,8 +16,8 @@ use Throwable;
  * Gets capabilities through the cache, per API key and request.
  *
  * - Never throw. A failure gives the last answer from StoredAnswers, else CapabilitySet::permissive().
- * - A good answer lives SUCCESS_LIFETIME_SECONDS. cache:clean, or an API key change through
- *   Observer\ConfigChange, removes it sooner.
+ * - A good answer lives SUCCESS_LIFETIME_SECONDS. A clean of the capabilities cache type removes it
+ *   sooner: cache:clean, an API key change (Observer\ConfigChange) or a settings import.
  * - A failed request is not asked again for FAILURE_LIFETIME_SECONDS. A good cached answer wins.
  */
 class CapabilitiesProvider
@@ -25,8 +25,8 @@ class CapabilitiesProvider
     private const CACHE_ID_PREFIX   = 'myparcel_capabilities_';
     private const FAILURE_ID_PREFIX = 'myparcel_capabilities_failed_';
 
-    /** How long a good answer is cached: the longest a capabilities change takes to reach the shop. */
-    private const SUCCESS_LIFETIME_SECONDS = 10800;
+    /** How long a good answer is cached before the API is asked again. */
+    private const SUCCESS_LIFETIME_SECONDS = 21600;
 
     /** How long a failed request is not asked again, so a reload does not repeat the burst. */
     private const FAILURE_LIFETIME_SECONDS = 60;
