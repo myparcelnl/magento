@@ -4,16 +4,13 @@ declare(strict_types=1);
 
 namespace MyParcelNL\Magento\Service\TrackTrace;
 
-use Magento\Framework\Exception\AlreadyExistsException;
-use Magento\Sales\Model\Order;
-use Magento\Sales\Model\ResourceModel\Order as OrderResource;
-use Magento\Sales\Model\ResourceModel\Order\CollectionFactory as OrderCollectionFactory;
 use Magento\Sales\Model\ResourceModel\Order\Shipment\Track\CollectionFactory as TrackCollectionFactory;
 use MyParcelNL\Magento\Api\ShipmentStatus;
 use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
 use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
 use MyParcelNL\Magento\Service\LogContext;
+use MyParcelNL\Magento\Service\OrderGridColumns;
 use MyParcelNL\Sdk\Model\Fulfilment\Order as SdkOrderV1;
 use Throwable;
 
@@ -28,24 +25,21 @@ class OrderV1BarcodeUpdate
     private StatusOrderSelection   $orderSelection;
     private ShipmentApiProvider    $apiProvider;
     private OrderV1Client          $orderV1Client;
-    private OrderResource          $orderResource;
-    private OrderCollectionFactory $orderCollectionFactory;
+    private OrderGridColumns       $gridColumns;
     private TrackCollectionFactory $trackCollectionFactory;
 
     public function __construct(
         StatusOrderSelection   $orderSelection,
         ShipmentApiProvider    $apiProvider,
         OrderV1Client          $orderV1Client,
-        OrderResource          $orderResource,
-        OrderCollectionFactory $orderCollectionFactory,
+        OrderGridColumns       $gridColumns,
         TrackCollectionFactory $trackCollectionFactory
     )
     {
         $this->orderSelection         = $orderSelection;
         $this->apiProvider            = $apiProvider;
         $this->orderV1Client          = $orderV1Client;
-        $this->orderResource          = $orderResource;
-        $this->orderCollectionFactory = $orderCollectionFactory;
+        $this->gridColumns            = $gridColumns;
         $this->trackCollectionFactory = $trackCollectionFactory;
     }
 
@@ -58,7 +52,6 @@ class OrderV1BarcodeUpdate
      * An order whose MyParcel tracks carry no real barcode gets its barcode on the order row, decided
      * by outcome and not by canShip(): a failed shipment rolls back, so canShip() stays true.
      *
-     * @throws AlreadyExistsException
      * @throws \Exception
      */
     public function update(MagentoOrderCollection $collection): void
@@ -237,20 +230,16 @@ class OrderV1BarcodeUpdate
             return 0;
         }
 
-        $orders  = $this->getOrdersByEntityId(
-            array_values(array_intersect_key($entityIdByIncrementId, $barcodesByIncrementId))
-        );
-        $onTrack = $this->getOrdersWithABarcodeOnTrack($orders);
-        $written = 0;
+        $entityIds = array_intersect_key($entityIdByIncrementId, $barcodesByIncrementId);
+        $onTrack   = $this->getOrdersWithABarcodeOnTrack(array_values($entityIds));
+        $written   = 0;
 
-        foreach ($orders as $incrementId => $magentoOrder) {
-            $barcodes = $barcodesByIncrementId[$incrementId] ?? null;
-
-            if (null === $barcodes || isset($onTrack[(int) $magentoOrder->getId()])) {
+        foreach ($entityIds as $incrementId => $entityId) {
+            if (isset($onTrack[$entityId])) {
                 continue;
             }
 
-            $this->setShippedWithoutShipment($magentoOrder, $barcodes);
+            $this->setShippedWithoutShipment((string) $incrementId, $entityId, $barcodesByIncrementId[$incrementId]);
             $written++;
         }
 
@@ -258,47 +247,14 @@ class OrderV1BarcodeUpdate
     }
 
     /**
-     * Load the orders in one collection, not a loadByIncrementId() each.
-     *
-     * By entity id: a numeric increment id becomes an int, and MySQL then matches '100000001-1' too.
-     *
-     * @param int[] $entityIds
-     *
-     * @return array<string,Order> keyed by increment id
-     */
-    private function getOrdersByEntityId(array $entityIds): array
-    {
-        $collection = $this->orderCollectionFactory->create();
-        $collection->addFieldToFilter('entity_id', ['in' => $entityIds]);
-
-        $orders = [];
-
-        foreach ($collection as $magentoOrder) {
-            $orders[(string) $magentoOrder->getIncrementId()] = $magentoOrder;
-        }
-
-        return $orders;
-    }
-
-    /**
      * Get the orders whose MyParcel track carries a real barcode, in one query.
      *
-     * @param array<string,Order> $orders
+     * @param int[] $orderIds
      *
      * @return array<int,true> keyed by order id
      */
-    private function getOrdersWithABarcodeOnTrack(array $orders): array
+    private function getOrdersWithABarcodeOnTrack(array $orderIds): array
     {
-        $orderIds = [];
-
-        foreach ($orders as $magentoOrder) {
-            $orderIds[] = (int) $magentoOrder->getId();
-        }
-
-        if (! $orderIds) {
-            return [];
-        }
-
         $trackCollection = $this->trackCollectionFactory->create();
         $trackCollection->addAttributeToFilter('order_id', ['in' => $orderIds]);
         MyParcelTracks::scopeCollection($trackCollection);
@@ -348,20 +304,14 @@ class OrderV1BarcodeUpdate
      * Overwrite the order's barcode list; every run recomputes the full list, so no merge is needed.
      *
      * @param string[] $barcodes
-     * @throws AlreadyExistsException
      */
-    private function setShippedWithoutShipment(Order $magentoOrder, array $barcodes): void
+    private function setShippedWithoutShipment(string $incrementId, int $entityId, array $barcodes): void
     {
         Logger::notice(
-            sprintf(
-                'Order %s set to shipped without shipment, carrying %d barcode(s)',
-                $magentoOrder->getIncrementId(),
-                count($barcodes)
-            )
+            sprintf('Order %s set to shipped without shipment, carrying %d barcode(s)', $incrementId, count($barcodes))
         );
 
-        $magentoOrder->setData('track_number', TrackNumber::toOrderRow($barcodes));
-        $this->orderResource->save($magentoOrder);
+        $this->gridColumns->update($entityId, ['track_number' => TrackNumber::toOrderRow($barcodes)]);
     }
 
     private function isApiShipmentShipped(array $shipment): bool

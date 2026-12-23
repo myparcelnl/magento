@@ -2,10 +2,9 @@
 
 declare(strict_types=1);
 
-use Magento\Sales\Model\Order;
 use MyParcelNL\Magento\Api\ShipmentStatus;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
-use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
+use MyParcelNL\Magento\Service\OrderGridColumns;
 use MyParcelNL\Magento\Service\TrackTrace\TrackNumber;
 use MyParcelNL\Magento\Service\TrackTrace\OrderV1Client;
 use MyParcelNL\Magento\Service\TrackTrace\OrderV1BarcodeUpdate;
@@ -30,8 +29,6 @@ function createApiKeysPerStoreConfig(): MyParcelNL\Magento\Service\Config
 /**
  * @param array<int,array{increment_id:string,entity_id:string,store_id:string}> $orderRows
  * @param array<string,OrderCollection>                                    $responses
- * @param Order[]                                                          $alsoLoaded orders the order
- *        load returns besides the polled one, as a filter that matches too much would
  *
  * @return array{0: object, 1: MagentoOrderCollection} a recorder of the queried keys and of what
  *         was handed to the collection, and the collection the matched orders land in
@@ -40,8 +37,7 @@ function runOrderV1BarcodeUpdate(
     array   $orderRows,
     array   $responses = [],
     array   $failingKeys = [],
-    ?string $trackAfterChain = '3SREAL123',
-    array   $alsoLoaded = []
+    ?string $trackAfterChain = '3SREAL123'
 ): array {
     $logger = mockLoggerFacade();
     $logger->shouldReceive('debug')->andReturnNull();
@@ -55,7 +51,8 @@ function runOrderV1BarcodeUpdate(
         public array $orderV1ShipmentsByIncrementId = [];
         public array $options      = [];
         public array $orderRow     = [];
-        public array $orderFilters = [];
+        /** @var int[] the entity id of each order-row write */
+        public array $orderRowIds  = [];
         /** @var array<int,array{0: object, 1: array}> every loadRecentOrders() call: collection, order ids */
         public array $loads = [];
     };
@@ -67,41 +64,15 @@ function runOrderV1BarcodeUpdate(
     $track->shouldReceive('getTrackNumber')->andReturn((string) $trackAfterChain);
     $track->shouldReceive('getOrderId')->andReturn(1);
 
-    $shippableOrder = Mockery::mock(Order::class);
-    $shippableOrder->shouldReceive('getId')->andReturn(1);
-    $shippableOrder->shouldReceive('getIncrementId')->andReturn('100000001');
-    $shippableOrder->shouldReceive('setData')->andReturnUsing(
-        static function (string $key, $value) use ($shippableOrder, $calls) {
-            $calls->orderRow[$key] = $value;
-
-            return $shippableOrder;
+    $gridColumns = Mockery::mock(OrderGridColumns::class);
+    $gridColumns->shouldReceive('update')->andReturnUsing(
+        static function (int $orderId, array $columns) use ($calls): void {
+            $calls->orderRowIds[] = $orderId;
+            $calls->orderRow      = $columns + $calls->orderRow;
         }
     );
-
-    $orderResource = Mockery::mock(Magento\Sales\Model\ResourceModel\Order::class);
-    $orderResource->shouldReceive('save')->andReturnSelf();
 
     // IteratorAggregate is named explicitly: a mock of the collection alone iterates nothing.
-    $magentoOrders = Mockery::mock(
-        Magento\Sales\Model\ResourceModel\Order\Collection::class . ', IteratorAggregate'
-    );
-    foreach (['addFieldToSelect', 'addAttributeToFilter', 'setPageSize', 'setOrder'] as $fluent) {
-        $magentoOrders->shouldReceive($fluent)->andReturnSelf();
-    }
-    $magentoOrders->shouldReceive('addFieldToFilter')->andReturnUsing(
-        static function (string $field, $condition) use ($magentoOrders, $calls) {
-            $calls->orderFilters[] = [$field, $condition];
-
-            return $magentoOrders;
-        }
-    );
-    $magentoOrders->shouldReceive('getData')->andReturn($orderRows);
-    $magentoOrders->shouldReceive('getIterator')->andReturnUsing(
-        static function () use ($shippableOrder, $alsoLoaded) {
-            return new ArrayIterator(array_merge([$shippableOrder], $alsoLoaded));
-        }
-    );
-
     $trackCollection = Mockery::mock(
         Magento\Sales\Model\ResourceModel\Order\Shipment\Track\Collection::class . ', IteratorAggregate'
     );
@@ -115,8 +86,6 @@ function runOrderV1BarcodeUpdate(
         }
     );
 
-    $orderCollectionFactory = Mockery::mock(Magento\Sales\Model\ResourceModel\Order\CollectionFactory::class);
-    $orderCollectionFactory->shouldReceive('create')->andReturn($magentoOrders);
     $trackCollectionFactory = Mockery::mock(Magento\Sales\Model\ResourceModel\Order\Shipment\Track\CollectionFactory::class);
     $trackCollectionFactory->shouldReceive('create')->andReturn($trackCollection);
 
@@ -165,8 +134,7 @@ function runOrderV1BarcodeUpdate(
         $orderSelection,
         createShipmentApiProvider(createApiKeysPerStoreConfig()),
         $orderV1Client,
-        $orderResource,
-        $orderCollectionFactory,
+        $gridColumns,
         $trackCollectionFactory
     );
 
@@ -404,33 +372,18 @@ it('writes every barcode to the order row when the chain could give it no track'
     expect($calls->orderRow['track_number'] ?? null)->toBe(json_encode(['3SA', '3SB']));
 });
 
-it('loads the orders for the order row by entity id', function () {
-    // A numeric increment id becomes an int array key, and MySQL compares an int with the varchar
-    // column as a number: '100000001-1', the admin-edit copy, matches 100000001 as well.
+it('writes only the track number column of the shipped order, by its entity id', function () {
+    // A full order save would rewrite every column of an order the cron loaded earlier.
     [$calls] = runOrderV1BarcodeUpdate(
-        [['increment_id' => '100000001', 'entity_id' => '1', 'store_id' => '1']],
+        [
+            ['increment_id' => '100000001', 'entity_id' => '1', 'store_id' => '1'],
+            ['increment_id' => '100000002', 'entity_id' => '2', 'store_id' => '1'],
+        ],
         ['KEY_A' => new OrderCollection([shippedApiOrder('100000001', '3SMYPA123')])],
         [],
         null
     );
 
-    expect($calls->orderFilters)->toContain(['entity_id', ['in' => [1]]])
-        ->and(array_column($calls->orderFilters, 0))->not->toContain('increment_id');
-});
-
-it('skips an order the load returns that the API did not ship', function () {
-    $editedCopy = Mockery::mock(Order::class);
-    $editedCopy->shouldReceive('getId')->andReturn(2);
-    $editedCopy->shouldReceive('getIncrementId')->andReturn('100000001-1');
-    $editedCopy->shouldNotReceive('setData');
-
-    [$calls] = runOrderV1BarcodeUpdate(
-        [['increment_id' => '100000001', 'entity_id' => '1', 'store_id' => '1']],
-        ['KEY_A' => new OrderCollection([shippedApiOrder('100000001', '3SMYPA123')])],
-        [],
-        null,
-        [$editedCopy]
-    );
-
-    expect($calls->orderRow)->toBe(['track_number' => json_encode(['3SMYPA123'])]);
+    expect($calls->orderRowIds)->toBe([1])
+        ->and($calls->orderRow)->toBe(['track_number' => json_encode(['3SMYPA123'])]);
 });
