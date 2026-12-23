@@ -3,9 +3,10 @@
 declare(strict_types=1);
 
 use Magento\Config\Model\ResourceModel\Config\Data\CollectionFactory;
-use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\Config\Scope\Converter;
 use Magento\Framework\App\DeploymentConfig;
+use Magento\Framework\App\ObjectManager;
+use Magento\Framework\ObjectManagerInterface;
 use Magento\Store\Model\ScopeInterface;
 use MyParcelNL\Magento\App\Config\Source\GeneratedDefaults;
 use MyParcelNL\Magento\Service\Config;
@@ -124,11 +125,11 @@ it('keeps the general defaults and logs when a stored contract breaks the genera
     expect($paperType)->toBe('A4');
 });
 
-it('takes nothing that reads config, which would recurse into the source', function () {
-    $types = array_map(static function (ReflectionParameter $parameter): string {
-        return (string) $parameter->getType();
-    }, (new ReflectionMethod(GeneratedDefaults::class, '__construct'))->getParameters());
+it('reads no config while it builds the defaults, which would recurse into the source', function () {
+    $harness = new MyParcelTokenLifecycleHarness();
+    storeAccount($harness, 'key-a', ['POSTNL']);
+    // A mock without expectations fails on any lookup, so a static config read in the graph fails here.
+    ObjectManager::setInstance(Mockery::mock(ObjectManagerInterface::class));
 
-    expect($types)->not->toContain(ScopeConfigInterface::class)
-        ->and($types)->not->toContain(Config::class);
+    expect(generatedDefaults($harness)->get('default/myparcelnl_magento_postnl_settings/delivery/active'))->toBe('0');
 });
