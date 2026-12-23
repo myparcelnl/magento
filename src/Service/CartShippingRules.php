@@ -45,7 +45,7 @@ class CartShippingRules
      *
      * @param \Magento\Quote\Model\Quote\Item[] $items
      */
-    public function forcesAgeCheck(array $items, string $carrierName, ?int $storeId = null): bool
+    private function forcesAgeCheck(array $items, string $carrierName, ?int $storeId = null): bool
     {
         return $this->isOptionForcedOn($items, $carrierName, ShipmentOption::AGE_CHECK, $storeId);
     }
