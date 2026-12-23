@@ -11,560 +11,61 @@ declare(strict_types=1);
 
 namespace MyParcelNL\Magento\Cron;
 
-use DateTime;
 use Exception;
-use Magento\Framework\App\ObjectManager;
-use Magento\Framework\Exception\AlreadyExistsException;
 use Magento\Framework\Exception\LocalizedException;
-use Magento\Framework\ObjectManagerInterface;
-use Magento\Sales\Model\Order;
-use Magento\Sales\Model\ResourceModel\Order\Shipment\Track\Collection;
-use MyParcelNL\Magento\Api\ShipmentStatus;
-use MyParcelNL\Magento\Facade\Logger;
-use MyParcelNL\Magento\Model\Sales\MagentoCollection;
-use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
+use MyParcelNL\Magento\Model\Sales\MagentoOrderCollectionFactory;
 use MyParcelNL\Magento\Service\Config;
-use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
-use MyParcelNL\Magento\Service\LogContext;
-use MyParcelNL\Magento\Service\TrackTrace\MyParcelTracks;
-use MyParcelNL\Magento\Service\TrackTrace\TrackNumber;
-use MyParcelNL\Sdk\Collection\Fulfilment\OrderCollection;
-use MyParcelNL\Sdk\Model\Fulfilment\Order as FulfilmentOrder;
-use Throwable;
+use MyParcelNL\Magento\Service\TrackTrace\PpsBarcodeUpdate;
+use MyParcelNL\Magento\Service\TrackTrace\StatusOrderSelection;
 
 /**
  * Brings MyParcel shipment status, barcode and track & trace back into Magento.
  *
- * Polls once per API key, grouped by each order's own store, and skips a store that has none: it
- * never lends one store another store's key. It never creates a shipment at MyParcel.
+ * It never creates a shipment at MyParcel.
  */
 class UpdateStatus
 {
-    public const ORDER_STATUS_EXPORTED = 'Exported';
-    public const PATH_MODEL_ORDER_TRACK = Collection::class;
+    private Config                        $config;
+    private StatusOrderSelection          $orderSelection;
+    private PpsBarcodeUpdate              $ppsBarcodeUpdate;
+    private MagentoOrderCollectionFactory $orderCollectionFactory;
 
-    /** Matches addOrdersToCollection()'s window: an order it will not load is not worth polling. */
-    private const POLL_WINDOW_DAYS = 14;
-
-    private const PAGE_SIZE = 300;
-
-    private ObjectManagerInterface $objectManager;
-    private \Magento\Sales\Model\ResourceModel\Order $orderResource;
-    private MagentoOrderCollection $orderCollection;
-    private Config                 $config;
-
-    /**
-     * UpdateStatus constructor.
-     *
-     * @param \Magento\Sales\Model\ResourceModel\Order $orderResource
-     */
     public function __construct(
-        \Magento\Sales\Model\ResourceModel\Order $orderResource
+        Config                        $config,
+        StatusOrderSelection          $orderSelection,
+        PpsBarcodeUpdate              $ppsBarcodeUpdate,
+        MagentoOrderCollectionFactory $orderCollectionFactory
     )
     {
-        $this->objectManager   = $objectManager = ObjectManager::getInstance();
-        $this->config          = $objectManager->get(Config::class);
-        $this->orderCollection = new MagentoOrderCollection($this->objectManager);
-        $this->orderResource   = $orderResource;
+        $this->config                 = $config;
+        $this->orderSelection         = $orderSelection;
+        $this->ppsBarcodeUpdate       = $ppsBarcodeUpdate;
+        $this->orderCollectionFactory = $orderCollectionFactory;
     }
 
     /**
-     * Run the cron job
+     * Run the cron job: update the status and the barcode of the recent MyParcel orders.
      *
-     * @return $this
      * @throws LocalizedException
      * @throws Exception
      */
     public function execute(): self
     {
+        // One collection per run: loadRecentOrders() replaces the orders the PPS pass loaded.
+        $collection = $this->orderCollectionFactory->create();
+
         // PPS only acquires barcodes, and drops an order the moment one arrives. The poll below
         // carries a shipment on from there; it selects on the track's own status, so it suits
         // either export mode.
         if (Config::EXPORT_MODE_PPS === $this->config->getExportMode()) {
-            $this->updateStatusPPS();
+            $this->ppsBarcodeUpdate->update($collection);
         }
 
-        return $this->pollShipmentStatuses();
-    }
-
-    /**
-     * Add a Magento shipment for each order exported as a whole order (PPS) that the API says has shipped.
-     *
-     * Each order_shipments entry gets its own track; updateMagentoTrack() expands a multicollo entry
-     * from the shipment API. The API's reference is the increment_id, the track table holds entity_id.
-     * An order whose MyParcel tracks carry no real barcode gets its barcode on the order row, decided
-     * by outcome and not by canShip(): a failed shipment rolls back, so canShip() stays true.
-     *
-     * @return $this
-     * @throws AlreadyExistsException
-     * @throws Exception
-     */
-    private function updateStatusPPS(): self
-    {
-        $orderRows  = $this->ordersAwaitingBarcode();
-        $fulfilment = [];
-        $tally = ['awaiting' => count($orderRows), 'accounts' => 0, 'returned' => 0, 'matched' => 0,
-                  'shipped'  => 0, 'shipments' => 0, 'without_id' => 0, 'order_row' => 0];
-
-        foreach ($this->incrementIdsByApiKey($orderRows) as $apiKey => $orderIdsToCheck) {
-            try {
-                $apiOrders = $this->queryApiOrders($apiKey);
-            } catch (Throwable $e) {
-                // One unreachable account must not cost the other accounts their update.
-                Logger::warning('PPS: could not poll one account', LogContext::of($e));
-                continue;
-            }
-
-            $tally['accounts']++;
-            $tally['returned'] += count($apiOrders);
-
-            foreach ($apiOrders->getIterator() as $apiOrder) {
-                $incrementId = $apiOrder->getExternalIdentifier();
-
-                if (! $incrementId
-                    || isset($fulfilment[$incrementId])
-                    || ! isset($orderIdsToCheck[$incrementId])) {
-                    continue;
-                }
-
-                $tally['matched']++;
-                $shipments = $this->shippedShipments($apiOrder);
-
-                // Count it only after it shipped: an order that is still a concept gets no Magento shipment.
-                if (! $shipments) {
-                    continue;
-                }
-
-                $tally['shipped']++;
-                $tally['shipments'] += count($shipments);
-
-                foreach ($shipments as $shipment) {
-                    if (null === $shipment['shipmentId']) {
-                        $tally['without_id']++;
-                    }
-                }
-
-                $fulfilment[$incrementId] = $shipments;
-            }
-        }
-
-        // Every run logs this; the notices below log only a change.
-        Logger::debug(sprintf(
-            'PPS: %d order(s) awaiting a barcode over %d account(s); the API returned %d, of which '
-            . '%d matched and %d shipped, carrying %d shipment(s)',
-            $tally['awaiting'],
-            $tally['accounts'],
-            $tally['returned'],
-            $tally['matched'],
-            $tally['shipped'],
-            $tally['shipments']
-        ));
-
-        if (! $fulfilment) {
-            return $this;
-        }
-
-        $orderIncrementIds     = array_keys($fulfilment);
-        $entityIdByIncrementId = [];
-
-        foreach ($orderRows as $arrayWithIds) {
-            if (! isset($fulfilment[$arrayWithIds['increment_id']])) {
-                continue;
-            }
-            $entityIdByIncrementId[(string) $arrayWithIds['increment_id']] = (int) $arrayWithIds['entity_id'];
-        }
-
-        if (! $entityIdByIncrementId) {
-            return $this;
-        }
-
-        Logger::notice(sprintf('PPS: update orders %s', implode(', ', $orderIncrementIds)));
-        $this->addOrdersToCollection(array_values($entityIdByIncrementId));
-
-        // Do not call setNewMyParcelTracks(): it builds a v11 Shipment per track for a create this
-        // cron never issues. An order that already has a track reaches setMagentoTrack(), so turn
-        // off create_track_if_one_already_exist, or every run adds another track.
-        $this->orderCollection->setOption('create_track_if_one_already_exist', false)
-                              ->setNewMagentoShipment(false)
-                              ->setMagentoTrack()
-                              ->setFulfilmentTrackData($fulfilment)
-                              ->updateMagentoTrack();
-
-        $tally['order_row'] = $this->writeBarcodeWhereNoTrack($fulfilment, $entityIdByIncrementId);
-
-        if ($tally['order_row'] || $tally['without_id']) {
-            Logger::notice(sprintf(
-                'PPS: %d order(s) got their barcode on the order row, as no MyParcel track carries a real barcode; '
-                . '%d shipment(s) came back with no id, so they get no status',
-                $tally['order_row'],
-                $tally['without_id']
-            ));
-        }
+        // Carry every exported shipment on to its next status, whatever export mode made it. Do not
+        // call setNewMyParcelTracks(): this cron creates no shipments.
+        $this->orderSelection->loadRecentOrders($collection, $this->orderSelection->getOrderIdsToPoll());
+        $collection->updateMagentoTrack();
 
         return $this;
-    }
-
-    /**
-     * The PPS orders still waiting for a barcode.
-     *
-     * Keyed on the export marker and on the absence of a real barcode, on a track or on the order
-     * row. Do not key on sales_order.track_number being null: a placeholder there is not a barcode.
-     *
-     * @return array[] sales_order rows carrying increment_id, entity_id and store_id
-     */
-    protected function ordersAwaitingBarcode(): array
-    {
-        /** @var \Magento\Sales\Model\ResourceModel\Order\Collection $orders */
-        $orders = $this->objectManager->create(MagentoCollection::PATH_MODEL_ORDER_COLLECTION);
-        $since  = (new DateTime(sprintf('now -%d day', self::POLL_WINDOW_DAYS)))->format('Y-m-d H:i:s');
-
-        $orders
-            ->addFieldToSelect('increment_id')
-            ->addFieldToSelect('entity_id')
-            ->addFieldToSelect('store_id')
-            ->addFieldToFilter('myparcel_uuid', ['notnull' => true])
-            ->addFieldToFilter('created_at', ['gteq' => $since])
-            ->setPageSize(self::PAGE_SIZE)
-            ->setOrder('entity_id', 'DESC');
-
-        $connection = $orders->getConnection();
-
-        $track = $orders->getTable('sales_shipment_track');
-
-        $withRealBarcode = $connection->select()
-            ->from(['t' => $track], [new \Zend_Db_Expr('1')])
-            ->where('t.order_id = main_table.entity_id')
-            ->where('t.track_number IS NOT NULL')
-            ->where('t.track_number NOT IN (?)', TrackNumber::PLACEHOLDERS);
-
-        $withAnyTrack = $connection->select()
-            ->from(['a' => $track], [new \Zend_Db_Expr('1')])
-            ->where('a.order_id = main_table.entity_id');
-
-        MyParcelTracks::scopeSelect($withRealBarcode, 't');
-        MyParcelTracks::scopeSelect($withAnyTrack, 'a');
-
-        $placeholderOnOrder = array_map(
-            static function (string $placeholder): string {
-                return TrackNumber::toOrderRow([$placeholder]);
-            },
-            TrackNumber::PLACEHOLDERS
-        );
-
-        // Done means a real barcode on a track. The order row only settles it for an order that has
-        // no track at all: a barcode there is the fallback's, and must not mask a track still
-        // holding a placeholder.
-        $orders->getSelect()
-               ->where(sprintf('NOT EXISTS (%s)', $withRealBarcode))
-               ->where(
-                   sprintf(
-                       'EXISTS (%s) OR main_table.track_number IS NULL OR main_table.track_number IN (?)',
-                       $withAnyTrack
-                   ),
-                   $placeholderOnOrder
-               );
-
-        return $orders->getData();
-    }
-
-    /**
-     * Every shipped shipment of one fulfilment order, in the order the API listed them.
-     *
-     * order_shipments passes through the SDK as a raw array with no model behind it, so each key is
-     * read defensively. The shipped check is per entry: a fulfilment order can hold a concept or a
-     * cancelled shipment beside shipped ones, in any position.
-     *
-     * @return array<int,array{barcode: string, shipmentId: int|null}>
-     */
-    private function shippedShipments(FulfilmentOrder $apiOrder): array
-    {
-        $shipments = [];
-        $seenIds   = [];
-
-        foreach ($apiOrder->getOrderShipments() as $orderShipment) {
-            $shipment = is_array($orderShipment) ? ($orderShipment['shipment'] ?? null) : null;
-
-            if (! is_array($shipment) || ! $this->apiShipmentIsShipped($shipment)) {
-                continue;
-            }
-
-            $shipmentId = isset($shipment['id']) ? (int) $shipment['id'] : null;
-
-            // A repeated id in one response would otherwise earn a second track.
-            if (null !== $shipmentId) {
-                if (isset($seenIds[$shipmentId])) {
-                    continue;
-                }
-
-                $seenIds[$shipmentId] = true;
-            }
-
-            $shipments[] = [
-                // ?: not ??: an empty identifier is no barcode either, and the selector must poll it again.
-                'barcode'    => (string) ($shipment['external_identifier'] ?? '') ?: TrackNumber::PRINTED,
-                'shipmentId' => $shipmentId,
-            ];
-        }
-
-        return $shipments;
-    }
-
-    /**
-     * Write the barcode to the order row for an order whose MyParcel tracks carry no real barcode.
-     *
-     * No track holds a stored link for it, so LinkResolver::forOrders() builds one from the barcode.
-     *
-     * @param array<string,array<int,array{barcode: string, shipmentId: int|null}>> $fulfilment
-     * @param array<string,int>                                                    $entityIdByIncrementId
-     *
-     * @return int how many orders were written
-     */
-    private function writeBarcodeWhereNoTrack(array $fulfilment, array $entityIdByIncrementId): int
-    {
-        $barcodesByIncrementId = [];
-
-        foreach ($fulfilment as $incrementId => $shipments) {
-            $barcodes = array_values(array_unique(array_filter(
-                array_column($shipments, 'barcode'),
-                static function (string $barcode): bool {
-                    return TrackNumber::isRealBarcode($barcode);
-                }
-            )));
-
-            if ($barcodes && isset($entityIdByIncrementId[(string) $incrementId])) {
-                $barcodesByIncrementId[(string) $incrementId] = $barcodes;
-            }
-        }
-
-        if (! $barcodesByIncrementId) {
-            return 0;
-        }
-
-        $orders  = $this->ordersByEntityId(
-            array_values(array_intersect_key($entityIdByIncrementId, $barcodesByIncrementId))
-        );
-        $onTrack = $this->ordersWithABarcodeOnTrack($orders);
-        $written = 0;
-
-        foreach ($orders as $incrementId => $magentoOrder) {
-            $barcodes = $barcodesByIncrementId[$incrementId] ?? null;
-
-            if (null === $barcodes || isset($onTrack[(int) $magentoOrder->getId()])) {
-                continue;
-            }
-
-            $this->setShippedWithoutShipment($magentoOrder, $barcodes);
-            $written++;
-        }
-
-        return $written;
-    }
-
-    /**
-     * Load the orders in one collection, not a loadByIncrementId() each.
-     *
-     * By entity id: a numeric increment id becomes an int, and MySQL then matches '100000001-1' too.
-     *
-     * @param int[] $entityIds
-     *
-     * @return array<string,Order> keyed by increment id
-     */
-    private function ordersByEntityId(array $entityIds): array
-    {
-        $collection = $this->objectManager->create(MagentoCollection::PATH_MODEL_ORDER_COLLECTION);
-        $collection->addFieldToFilter('entity_id', ['in' => $entityIds]);
-
-        $orders = [];
-
-        foreach ($collection as $magentoOrder) {
-            $orders[(string) $magentoOrder->getIncrementId()] = $magentoOrder;
-        }
-
-        return $orders;
-    }
-
-    /**
-     * Get the orders whose MyParcel track carries a real barcode, in one query.
-     *
-     * @param array<string,Order> $orders
-     *
-     * @return array<int,true> keyed by order id
-     */
-    private function ordersWithABarcodeOnTrack(array $orders): array
-    {
-        $orderIds = [];
-
-        foreach ($orders as $magentoOrder) {
-            $orderIds[] = (int) $magentoOrder->getId();
-        }
-
-        if (! $orderIds) {
-            return [];
-        }
-
-        /** @var Collection $trackCollection */
-        $trackCollection = $this->objectManager->create(self::PATH_MODEL_ORDER_TRACK);
-        $trackCollection->addAttributeToFilter('order_id', ['in' => $orderIds]);
-        MyParcelTracks::scopeCollection($trackCollection);
-
-        $found = [];
-
-        foreach ($trackCollection as $track) {
-            $number = (string) $track->getTrackNumber();
-
-            if (TrackNumber::isRealBarcode($number)) {
-                $found[(int) $track->getOrderId()] = true;
-            }
-        }
-
-        return $found;
-    }
-
-    /**
-     * Query the account's orders. A seam, because OrderCollection::query() is static.
-     *
-     * @throws \MyParcelNL\Sdk\Exception\AccountNotActiveException
-     * @throws \MyParcelNL\Sdk\Exception\ApiException
-     * @throws \MyParcelNL\Sdk\Exception\MissingFieldException
-     */
-    protected function queryApiOrders(string $apiKey): OrderCollection
-    {
-        return OrderCollection::query($apiKey);
-    }
-
-    /**
-     * Group the increment ids to poll by their own store's API key; skip a store without a key.
-     *
-     * @param array[] $orderRows sales_order rows carrying increment_id and store_id
-     *
-     * @return array<string,string[]>
-     */
-    private function incrementIdsByApiKey(array $orderRows): array
-    {
-        $apiProvider = $this->objectManager->get(ShipmentApiProvider::class);
-        $grouped     = [];
-
-        foreach ($orderRows as $orderRow) {
-            $apiKey = $apiProvider->apiKeyForStoreOrNull(
-                isset($orderRow['store_id']) ? (int) $orderRow['store_id'] : null
-            );
-
-            if (null === $apiKey) {
-                continue;
-            }
-
-            $incrementId = (string) $orderRow['increment_id'];
-            // Keyed by value: the same increment id can appear twice in the row set.
-            $grouped[$apiKey][$incrementId] = $incrementId;
-        }
-
-        return $grouped;
-    }
-
-    /**
-     * Carry every exported shipment on to its next status, whatever export mode made it.
-     *
-     * It selects on the track rather than on the order (a MyParcel shipment id and a status that
-     * is not final yet), and a PPS shipment answers to both. setOrdersToUpdate() replaces the
-     * collection the PPS pass left behind.
-     *
-     * @throws LocalizedException
-     * @throws Exception
-     */
-    private function pollShipmentStatuses(): self
-    {
-        // Do not call setNewMyParcelTracks(): this cron creates no shipments.
-        $this->setOrdersToUpdate();
-        $this->orderCollection->updateMagentoTrack();
-
-        return $this;
-    }
-
-    /**
-     * Overwrite the order's barcode list; every run recomputes the full list, so no merge is needed.
-     *
-     * @param string[] $barcodes
-     * @throws AlreadyExistsException
-     */
-    private function setShippedWithoutShipment(Order $magentoOrder, array $barcodes): void
-    {
-        Logger::notice(
-            sprintf(
-                'Order %s set to shipped without shipment, carrying %d barcode(s)',
-                $magentoOrder->getIncrementId(),
-                count($barcodes)
-            )
-        );
-
-        $magentoOrder->setData('track_number', TrackNumber::toOrderRow($barcodes));
-        $this->orderResource->save($magentoOrder);
-    }
-
-    /**
-     * @param array $shipment
-     *
-     * @return bool
-     */
-    private function apiShipmentIsShipped(array $shipment): bool
-    {
-        $status = $shipment['status'] ?? null;
-
-        return $status >= ShipmentStatus::PRINTED_MINIMUM
-            && (! in_array($status, [ShipmentStatus::CREDITED, ShipmentStatus::CANCELLED], true));
-    }
-
-    /**
-     * Get all order to update the data
-     *
-     * @throws LocalizedException
-     */
-    private function setOrdersToUpdate()
-    {
-        $this->addOrdersToCollection(
-            $this->getOrderIdFromTrackToUpdate()
-        );
-
-        return $this;
-    }
-
-    /**
-     * Get all ids from orders that need to be updated
-     *
-     * @return array
-     */
-    private function getOrderIdFromTrackToUpdate()
-    {
-        /**
-         * @var Order\Shipment\Track $magentoTrack
-         * @var Collection           $trackCollection
-         */
-        $trackCollection = $this->objectManager->create(self::PATH_MODEL_ORDER_TRACK);
-        $trackCollection
-            ->addFieldToSelect('order_id')
-            ->addAttributeToFilter('myparcel_status', [1, 2, 3, 4, 5, 6, 8])
-            ->addAttributeToFilter('myparcel_consignment_id', ['notnull' => true])
-            ->setPageSize(self::PAGE_SIZE)
-            ->setOrder('order_id', 'DESC');
-        MyParcelTracks::scopeCollection($trackCollection);
-
-        return array_unique(array_column($trackCollection->getData(), 'order_id'));
-    }
-
-    /**
-     * Get collection from order ids
-     *
-     * @param int[] $orderIds
-     */
-    private function addOrdersToCollection(array $orderIds): void
-    {
-        /**
-         * @var \Magento\Sales\Model\ResourceModel\Order\Collection $collection
-         */
-        $now        = new DateTime(sprintf('now -%d day', self::POLL_WINDOW_DAYS));
-        $collection = $this->objectManager->create(MagentoCollection::PATH_MODEL_ORDER_COLLECTION);
-        $collection
-            ->addAttributeToFilter('entity_id', ['in' => $orderIds])
-            ->addFieldToFilter('created_at', ['gteq' => $now->format('Y-m-d H:i:s')]);
-        $this->orderCollection->setOrderCollection($collection);
     }
 }

@@ -10,13 +10,9 @@ use Magento\Sales\Model\Order;
 use Magento\Sales\Model\Order\Shipment as MagentoShipment;
 use Magento\Sales\Model\Order\Shipment\Track;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
-use MyParcelNL\Magento\Model\Carrier\Carrier as MagentoCarrier;
 use MyParcelNL\Magento\Model\Shipment\BuiltShipment;
 use MyParcelNL\Magento\Model\Shipment\Carrier;
-use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
-use MyParcelNL\Magento\Service\Config;
-use MyParcelNL\Magento\Service\TrackTrace\TrackNumber;
 use MyParcelNL\Magento\Service\Weight;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\RefShipmentPickup;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\ShipmentPostShipmentsRequestV11DataShipmentsInnerGeneralSettings as GeneralSettings;
@@ -95,7 +91,11 @@ class ShipmentBuilder
         $shipmentOptions = $this->shipmentOptionsFor($magentoShipment, $options);
         $deliveryOptions = $shipmentOptions->deliveryOptions();
         $packageType     = $shipmentOptions->packageType();
-        $weight          = $this->weightInGrams($magentoTrack, $options, $packageType);
+        $weight          = $this->weight->getShipmentWeightInGrams(
+            $magentoTrack,
+            $packageType,
+            $this->getDigitalStampPreset($options)
+        );
 
         $shipment = (new Shipment())
             ->setCarrier($shipmentOptions->carrierId())
@@ -130,27 +130,6 @@ class ShipmentBuilder
     private static function referenceIdentifierFor(string $shipmentKey, int $colloNumber): string
     {
         return "$shipmentKey-$colloNumber";
-    }
-
-    /**
-     * What a MyParcel track row looks like before it has a barcode. Static because the grid path
-     * builds one without an order in hand; MagentoCollection::setNewMagentoTrack() saves it.
-     *
-     * Sets parent_id itself: TrackRepository::save() checks it before the resource model would.
-     */
-    public static function newTrackFor(ObjectManagerInterface $objectManager, MagentoShipment $magentoShipment): Track
-    {
-        /** @var Track $track */
-        $track = $objectManager->create(Track::class);
-
-        return $track
-            ->setOrderId($magentoShipment->getOrderId())
-            ->setParentId($magentoShipment->getId())
-            ->setShipment($magentoShipment)
-            ->setCarrierCode(MagentoCarrier::CODE)
-            ->setTitle(Config::MYPARCEL_TRACK_TITLE)
-            ->setQty($magentoShipment->getTotalQty())
-            ->setTrackNumber(TrackNumber::EMPTY);
     }
 
     private function recipient($address, ?string $carrier): array
@@ -202,27 +181,12 @@ class ShipmentBuilder
     }
 
     /**
-     * A digital stamp weight is always grams, whatever the weight type setting says. A preset of
-     * zero (nothing posted and no default configured) falls through to the item weights: the API
-     * refuses a zero weight.
+     * Get the digital stamp weight posted with the export, else the configured default; 0 when neither
+     * is set. Read for every package type; Weight uses it for a digital stamp only.
      */
-    private function weightInGrams(Track $magentoTrack, array $options, int $packageType): int
+    private function getDigitalStampPreset(array $options): int
     {
-        if (PackageType::DIGITAL_STAMP === $packageType) {
-            $preset = (int) (($options['digital_stamp_weight'] ?? null) ?: $this->defaultOptions->getDigitalStampDefaultWeight());
-
-            if (0 < $preset) {
-                return $preset;
-            }
-        }
-
-        $total = 0.0;
-
-        foreach ($magentoTrack->getShipment()->getItems() as $item) {
-            $total += (float) $item['weight'] * (float) $item['qty'];
-        }
-
-        return $this->weight->getParcelWeightInGrams($total, $packageType);
+        return (int) (($options['digital_stamp_weight'] ?? null) ?: $this->defaultOptions->getDigitalStampDefaultWeight());
     }
 
     /** @throws \RuntimeException with the problems, so one bad shipment does not fail the batch */

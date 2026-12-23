@@ -2,29 +2,18 @@
 
 declare(strict_types=1);
 
-use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
-use MyParcelNL\Magento\Adapter\DeliveryOptions\ShipmentOptions as ResolvedOptions;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
+use MyParcelNL\Magento\Service\Export\OrderShipmentOptions;
 
 /** Precedence only: the explicit option, then what the checkout stored, then package. */
-function packageTypeOf(
-    array $options,
-    array $stored,
-    bool  $ageCheck = false,
-    int   $fallbackType = PackageType::PACKAGE
-): int
+function packageTypeOf(array $options, array $stored, int $fallbackType = PackageType::PACKAGE): int
 {
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getPackageType')->andReturn($fallbackType);
 
-    return createOrderShipmentOptions([
-        'options'         => $options,
-        'defaultOptions'  => $defaultOptions,
-        'deliveryOptions' => DeliveryOptions::fromOrderFallback($stored),
-        'resolved'        => ResolvedOptions::of([ShipmentOption::AGE_CHECK => $ageCheck]),
-    ])->packageType();
+    return createOrderShipmentOptions($options, $stored, $defaultOptions)->packageType();
 }
 
 it('lets an explicit numeric package type option win', function () {
@@ -51,6 +40,10 @@ it('falls through to package when nothing is chosen anywhere', function () {
     expect($result)->toBe(PackageType::PACKAGE);
 });
 
+it('falls through to the default package type when the checkout stored none', function () {
+    expect(packageTypeOf([], [], PackageType::MAILBOX))->toBe(PackageType::MAILBOX);
+});
+
 it('falls back to package when the explicit option name is unmapped and nothing is stored', function () {
     $result = packageTypeOf(['package_type' => 'not-a-real-type'], []);
 
@@ -59,7 +52,7 @@ it('falls back to package when the explicit option name is unmapped and nothing 
 
 it('keeps the stored package type when an age check applies', function () {
     // Whether a mailbox can carry an age check is the account's answer, asked at checkout.
-    $result = packageTypeOf([ShipmentOption::AGE_CHECK => true], ['packageType' => 'mailbox'], true);
+    $result = packageTypeOf([ShipmentOption::AGE_CHECK => true], ['packageType' => 'mailbox']);
 
     expect($result)->toBe(PackageType::MAILBOX);
 });
@@ -74,12 +67,12 @@ it('reads an empty delivery options column as no choice, rather than failing to 
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getCarrierName')->andReturn('postnl');
 
-    $options = createOrderShipmentOptions([
-        'options'        => [],
-        'defaultOptions' => $defaultOptions,
-        'jsonSerializer' => new Magento\Framework\Serialize\Serializer\Json(),
-        'order'          => createOrder(['deliveryOptions' => '']),
-    ]);
+    $objectManager = Mockery::mock(Magento\Framework\ObjectManagerInterface::class);
+    $objectManager->shouldReceive('get')
+        ->with(Magento\Framework\Serialize\Serializer\Json::class)
+        ->andReturn(new Magento\Framework\Serialize\Serializer\Json());
 
-    expect(invokePrivateMethod($options, 'storedDeliveryOptions', []))->toBe(['carrier' => 'postnl']);
+    $options = new OrderShipmentOptions($objectManager, createOrder(['deliveryOptions' => '']), [], $defaultOptions);
+
+    expect($options->deliveryOptions()->getCarrier())->toBe('postnl');
 });

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use MyParcelNL\Magento\Model\Shipment\Carrier;
-use MyParcelNL\Magento\Service\Export\FulfilmentOrderBuilder;
+use MyParcelNL\Magento\Service\Export\FulfilmentRecipients;
 use MyParcelNL\Magento\Service\Export\RecipientFields;
 use MyParcelNL\Sdk\Model\Recipient;
 
@@ -26,14 +26,7 @@ function recipientForAddress(
         $orderOverrides
     ));
 
-    $builder = newInstanceWithoutConstructor(FulfilmentOrderBuilder::class);
-    setPrivateProperty($builder, 'recipientFields', new RecipientFields());
-
-    return invokePrivateMethod(
-        $builder,
-        'shippingRecipient',
-        [$order, $carrier]
-    );
+    return (new FulfilmentRecipients(new RecipientFields()))->getShippingRecipient($order, $carrier);
 }
 
 it('joins a multi-line street before splitting it', function () {

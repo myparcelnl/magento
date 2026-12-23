@@ -33,7 +33,7 @@ abstract class LabelExportAction extends Action implements HttpPostActionInterfa
     /** Without this, Action falls back to Magento_Backend::admin: the ACL root, which any role passes. */
     public const ADMIN_RESOURCE = 'Magento_Sales::shipment';
 
-    protected ExportResponse $response;
+    private ExportResponse $response;
 
     public function __construct(Context $context, ExportResponse $response)
     {

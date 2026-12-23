@@ -14,7 +14,7 @@ define(
                     this.translations = this.options.getTranslations;
                     this.conditionOptionsList = [
                         {value: '', text: this.translations['Select a condition']},
-                        // highest rank first, the order of DeliveryCosts::CONDITIONS
+                        // highest rank first, the order of Service\DeliveryCostsMatrix::CONDITIONS
                         {value: 'country', text: this.translations['Country']},
                         {value: 'country_part_of', text: this.translations['Country part of']},
                         {value: 'delivery_type', text: this.translations['Delivery type']},

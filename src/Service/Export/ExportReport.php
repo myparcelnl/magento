@@ -107,13 +107,6 @@ class ExportReport
         return $this->blamed;
     }
 
-    /** @return string[] increment ids that did not ship and were not blamed */
-    public function collateral(): array
-    {
-        // strval: PHP turns a numeric key such as '100000004' into an int.
-        return array_map('strval', array_keys($this->collateral));
-    }
-
     /**
      * Get one line per blamed order, then at most one line for the collateral, without increment ids.
      *

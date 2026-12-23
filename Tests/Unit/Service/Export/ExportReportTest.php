@@ -14,7 +14,8 @@ it('names an order whose other collo timed out after one collo shipped', functio
     $report->succeed('100000001', 9001);
     $report->failCollateral('100000001', 'Operation timed out', false);
 
-    expect($report->collateral())->toBe([])
+    // One line for the named order, and no count line: nothing is left as collateral.
+    expect($report->failureMessages())->toHaveCount(1)
         ->and($report->failureReasons())->toHaveKey('100000001')
         ->and(implode('; ', $report->failureReasons()['100000001']))
         ->toContain('It is unknown whether MyParcel created every collo of this order: Operation timed out.');
@@ -25,7 +26,8 @@ it('names an order whose other collo shipped after one collo timed out', functio
     $report->failCollateral('100000001', 'Operation timed out', false);
     $report->succeed('100000001', 9002);
 
-    expect($report->collateral())->toBe([])
+    // One line for the named order, and no count line: nothing is left as collateral.
+    expect($report->failureMessages())->toHaveCount(1)
         ->and($report->failureReasons())->toHaveKey('100000001')
         ->and(implode('; ', $report->failureReasons()['100000001']))
         ->toContain('It is unknown whether MyParcel created every collo of this order: Operation timed out.');
@@ -36,7 +38,8 @@ it('names an order whose other collo was refused after one collo shipped', funct
     $report->succeed('100000001', 9001);
     $report->failCollateral('100000001', 'The postal code is invalid', true);
 
-    expect($report->collateral())->toBe([])
+    // One line for the named order, and no count line: nothing is left as collateral.
+    expect($report->failureMessages())->toHaveCount(1)
         ->and($report->failureReasons())->toHaveKey('100000001')
         ->and(implode('; ', $report->failureReasons()['100000001']))
         ->toContain('Not every collo of this order was exported: The postal code is invalid');
@@ -108,5 +111,5 @@ it('words the collateral line by the orders still in it', function () {
     $messages = $report->failureMessages();
 
     expect(end($messages))->toStartWith('Orders that were not exported because MyParcel refused this batch: 1.')
-        ->and($report->collateral())->toBe(['100000004']);
+        ->and($report->failureReasons())->not->toHaveKey('100000004');
 });

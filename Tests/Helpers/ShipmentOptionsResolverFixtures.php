@@ -97,7 +97,7 @@ function storedDeliveryOptions(?array $stored): DeliveryOptions
 }
 
 /**
- * Resolver wired to a connection that records the select getLabelDescription() builds.
+ * Resolver wired to a connection that records the select resolve() builds for the label description.
  *
  * @param array[]|null $shipmentItems the Magento shipment's items in memory, or null for the PPS path
  *
@@ -163,8 +163,13 @@ function createLabelDescriptionResolver(?array $shipmentItems, string $template,
         ->andReturn(createConfig(['print/label_description' => $template]));
     $objectManager->shouldReceive('get')->with(ResourceConnection::class)->andReturn($resource);
 
+    // resolve() also reads insurance and the toggles; they stay off here.
+    $defaultOptions = Mockery::mock(DefaultOptions::class);
+    $defaultOptions->shouldReceive('getDefaultInsurance')->andReturn(0);
+    $defaultOptions->shouldReceive('hasOptionSet')->andReturn(false);
+
     $resolver = new ShipmentOptionsResolver(
-        Mockery::mock(DefaultOptions::class),
+        $defaultOptions,
         createOrder(['getId' => 7]),
         storedDeliveryOptions(null),
         $objectManager,

@@ -4,21 +4,18 @@ declare(strict_types=1);
 
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
+use MyParcelNL\Magento\Service\Config;
 
-/**
- * The constructor is skipped throughout: it resolves Config from the live ObjectManager, while
- * these methods read only $chosenOptions.
- */
+/** DefaultOptions for an order whose checkout stored $chosenOptions, on top of a standard delivery. */
 function createDefaultOptionsWithChosen(array $chosenOptions): DefaultOptions
 {
-    $options = newInstanceWithoutConstructor(DefaultOptions::class);
-    setPrivateProperty($options, 'chosenOptions', $chosenOptions);
+    $stored = $chosenOptions + ['carrier' => 'postnl', 'deliveryType' => 'standard'];
 
-    return $options;
+    return new DefaultOptions(createOrder(['deliveryOptions' => json_encode($stored)]));
 }
 
 it('resolves a known package type name without logging', function () {
-    $logger = mockLoggerFacade();
+    $logger = mockLoggerFacade([Config::class => createConfig()]);
     $logger->shouldNotReceive('warning');
 
     $options = createDefaultOptionsWithChosen(['packageType' => 'digital_stamp']);
@@ -27,7 +24,7 @@ it('resolves a known package type name without logging', function () {
 });
 
 it('resolves pallet and envelope', function () {
-    mockLoggerFacade();
+    mockLoggerFacade([Config::class => createConfig()]);
 
     expect(createDefaultOptionsWithChosen(['packageType' => 'pallet'])->getPackageType())
         ->toBe(PackageType::PALLET)
@@ -36,7 +33,7 @@ it('resolves pallet and envelope', function () {
 });
 
 it('falls back to package and logs when the stored name is unknown', function () {
-    $logger = mockLoggerFacade();
+    $logger = mockLoggerFacade([Config::class => createConfig()]);
     $logger->shouldReceive('warning')
         ->once()
         ->withArgs(function (string $message): bool {
@@ -50,14 +47,14 @@ it('falls back to package and logs when the stored name is unknown', function ()
 });
 
 it('defaults silently when no package type was stored at all', function () {
-    $logger = mockLoggerFacade();
+    $logger = mockLoggerFacade([Config::class => createConfig()]);
     $logger->shouldNotReceive('warning');
 
     expect(createDefaultOptionsWithChosen([])->getPackageType())->toBe(PackageType::PACKAGE);
 });
 
 it('returns an unrecognised package type name verbatim, without logging', function () {
-    $logger = mockLoggerFacade();
+    $logger = mockLoggerFacade([Config::class => createConfig()]);
     $logger->shouldNotReceive('warning');
 
     expect(createDefaultOptionsWithChosen(['packageType' => 'pallet_xl'])->getPackageTypeName())
@@ -66,14 +63,14 @@ it('returns an unrecognised package type name verbatim, without logging', functi
 });
 
 it('returns a recognised package type name verbatim too', function () {
-    mockLoggerFacade();
+    mockLoggerFacade([Config::class => createConfig()]);
 
     expect(createDefaultOptionsWithChosen(['packageType' => 'digital_stamp'])->getPackageTypeName())
         ->toBe('digital_stamp');
 });
 
 it('returns null when the order stores no package type', function () {
-    mockLoggerFacade();
+    mockLoggerFacade([Config::class => createConfig()]);
 
     expect(createDefaultOptionsWithChosen([])->getPackageTypeName())->toBeNull();
 });

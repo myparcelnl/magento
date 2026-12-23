@@ -34,13 +34,14 @@ function mappedOptionKeys(string $moduleOption): array
     return array_keys((array) ObjectSerializer::sanitizeForSerialization($core->getOptions()));
 }
 
-/** @return string[] every option name the module defines as a constant */
+/** @return string[] every option name the module defines: a DEFINITIONS row, or an option without one */
 function moduleOptionNames(): array
 {
-    return array_values(array_filter(
-        (new ReflectionClass(ShipmentOption::class))->getConstants(),
-        'is_string'
-    ));
+    return array_values(array_unique([
+        ...array_keys(ShipmentOption::DEFINITIONS),
+        ShipmentOption::INSURANCE,
+        ShipmentOption::SAME_DAY_DELIVERY,
+    ]));
 }
 
 it('agrees with the SDK request mapper on every option wire key', function () {

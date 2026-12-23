@@ -57,7 +57,7 @@ it('re-sends the chunk without the refused order, so only that order fails', fun
         ->and($calls[1])->toBe(['000000116-1', '000000117-1'])
         ->and($report->succeeded())->toHaveKeys(['000000116', '000000117'])
         ->and(array_map('strval', array_keys($report->failureReasons())))->toBe(['3000000033'])
-        ->and($report->collateral())->toBeEmpty();
+        ->and($report->failureMessages())->toHaveCount(1);
 });
 
 it('keeps every reason the response gave for the refused order', function () {
@@ -110,7 +110,6 @@ it('retries once only, and reports every order that still did not ship', functio
     // only the one nobody ever blamed is left as collateral.
     expect($calls)->toHaveCount(2)
         ->and(array_map('strval', array_keys($report->failureReasons())))->toBe(['3000000033', '000000116'])
-        ->and($report->collateral())->toBe(['000000117'])
         ->and($report->failureMessages())->toHaveCount(3)
         ->and($report->failureMessages()[2])
         ->toBe('Orders that were not exported because MyParcel refused this batch: 1. Reason: Verzending validatiefout');
@@ -128,7 +127,6 @@ it('does not retry when the response blames nobody', function () {
 
     expect($calls)->toHaveCount(1)
         ->and($report->failureReasons())->toBeEmpty()
-        ->and($report->collateral())->toBe(['000000116', '000000117'])
         ->and($report->failureMessages())->toBe([
             'Orders that were not exported because MyParcel refused this batch: 2. Reason: Verzending validatiefout Account problem (your account is not active)',
         ]);
@@ -147,7 +145,7 @@ it('does not retry a failure that may have created shipments', function () {
 
     // And the admin is told so: "not exported" would invite the retry that bills twice.
     expect($calls)->toHaveCount(1)
-        ->and($report->collateral())->toBe(['000000116', '000000117'])
+        ->and($report->failureMessages()[0])->toStartWith('Orders that MyParcel did not confirm: 2.')
         ->and($report->failureMessages()[0])->toContain('It is unknown whether they shipped')
         ->and($report->failureMessages()[0])->not->toContain('were not exported');
 });
