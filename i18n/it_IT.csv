@@ -40,6 +40,7 @@ Go to the general settings in the back office of MyParcel to generate the API Ke
 The API Key,Inserisci qui la chiave API
 Default shipment settings,Impostazioni di spedizione predefinite
 "This description will appear on the shipment label. The following parts can be used: %order_nr%, %delivery_date%, %product_id%, %product_name%, %product_qty%.","Questa descrizione apparirà sull'etichetta di spedizione. Si possono usare i seguenti componenti: %order_nr%, %delivery_date%, %product_id%, %product_name%, %product_qty%."
+Print MyParcel labels,Stampa le etichette MyParcel
 Print MyParcel labels directly,Stampa direttamente le etichette MyParcel
 Print settings,Impostazioni di stampa
 Paper type,Orientamento di stampa

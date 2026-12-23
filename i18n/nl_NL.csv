@@ -41,6 +41,7 @@ Go to the general settings in the back office of MyParcel to generate the API Ke
 The API Key,Stel hier de API key in
 Default shipment settings,Standaard verzendinstellingen
 "This description will appear on the shipment label. The following parts can be used: %order_nr%, %delivery_date%, %product_id%, %product_name%, %product_qty%.","Deze beschrijving verschijnt op het verzendlabel. De volgende onderdelen kunnen worden gebruikt: %order_nr%, %delivery_date%, %product_id%, %product_name%, %product_qty%."
+Print MyParcel labels,Print MyParcel labels
 Print MyParcel labels directly,Print MyParcel labels direct
 Print settings,Print instellingen
 Paper type,Print oriëntatie

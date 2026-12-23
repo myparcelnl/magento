@@ -44,7 +44,6 @@ define(
                  * @protected
                  */
                 _setMyParcelMassAction: function () {
-                    var massSelectorLoadInterval;
                     var parentThis = this;
 
                     // The order and shipment pages show this button beside the shipping information.
@@ -67,34 +66,14 @@ define(
                         );
                     }
 
+                    // The order and shipment pages print at once; their options button opens the modal.
+                    // The grids get their actions from the massaction in their ui_component XML.
                     if (this.options['button_present']) {
-                        // The order and shipment pages print at once; their options button opens the modal.
                         $('.action-myparcel').on(
                             "click",
                             function () {
                                 parentThis._printDirectly();
                             }
-                        );
-                    } else {
-                        /* In order grid, button don't exist. Append a button */
-                        massSelectorLoadInterval = setInterval(
-                            function () {
-                                var actionSelector = $('.action-select-wrap .action-menu');
-                                if (actionSelector.length) {
-                                    clearInterval(massSelectorLoadInterval);
-                                    actionSelector.append(
-                                        '<li><span class="action-menu-item action-myparcel">Print MyParcel labels</span></li>'
-                                    );
-
-                                    $('.action-myparcel').on(
-                                        "click",
-                                        function () {
-                                            parentThis._showMyParcelModal();
-                                        }
-                                    );
-                                }
-                            },
-                            1000
                         );
                     }
                 },
@@ -416,6 +395,25 @@ define(
                  */
                 openOptionsRow: function (actionIndex, recordId) {
                     this._showMyParcelModal([String(recordId)]);
+                },
+
+                /**
+                 * The grids' "Print MyParcel labels" action: the shipment options modal for the
+                 * selection. Named as a callback by the massaction in the grids' ui_component XML.
+                 *
+                 * @protected
+                 */
+                openOptionsSelected: function (action, data) {
+                    var ids = data.selected || [];
+
+                    // Selecting every page sets excludeMode and no ids, which this cannot express.
+                    if (!ids.length) {
+                        alert({title: $.mage.__('Please select an item from the list')});
+
+                        return;
+                    }
+
+                    this._showMyParcelModal(ids.map(String));
                 },
 
                 /**
