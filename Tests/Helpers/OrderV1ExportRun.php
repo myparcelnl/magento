@@ -7,8 +7,8 @@ use Magento\Sales\Model\Order;
 use Magento\Sales\Model\ResourceModel\Order as OrderResource;
 use Magento\Sales\Model\ResourceModel\Order\Status\History\CollectionFactory as OrderStatusHistoryCollectionFactory;
 use MyParcelNL\Magento\Service\Export\ExportErrorRecorder;
-use MyParcelNL\Magento\Service\Export\OrderV1Export;
 use MyParcelNL\Magento\Service\Export\OrderV1Builder;
+use MyParcelNL\Magento\Service\Export\OrderV1Export;
 use MyParcelNL\Magento\Service\UserAgent;
 use MyParcelNL\Sdk\Helper\MyParcelCurl;
 use MyParcelNL\Sdk\Model\Carrier\CarrierPostNL;
@@ -73,7 +73,7 @@ function createHistoryRows(array $rows): object
 }
 
 /**
- * Create a OrderV1Export and one Magento order per increment id (entity id 11, 12, ...). Order saves
+ * Create an OrderV1Export and one Magento order per increment id (entity id 11, 12, ...). Order saves
  * go to $save; errors and warnings land in $did->errors and $did->warnings, export errors in $did->rows.
  *
  * @param string[] $incrementIds

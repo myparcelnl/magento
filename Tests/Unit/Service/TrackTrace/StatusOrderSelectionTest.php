@@ -193,5 +193,6 @@ it('polls only tracks with a MyParcel shipment id whose status is not final', fu
     expect(array_values($orderIds))->toBe([7, 9])
         ->and($filters)->toHaveKey('myparcel_shipment_id')
         ->and($filters['myparcel_shipment_id'])->toBe(['notnull' => true])
+        ->and($filters['myparcel_status'])->toBe([1, 2, 3, 4, 5, 6, 8])
         ->and($filters['carrier_code'])->toBe(Carrier::CODE);
 });
