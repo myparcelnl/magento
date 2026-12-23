@@ -43,7 +43,7 @@ function capabilityOptions(array $overrides = []): array
 }
 
 /**
- * One `results` entry, shaped like the V2 response: camelCase wire keys, `carrier` a bare enum
+ * One `results` entry, shaped like the V2 response: camelCase response keys, `carrier` a bare enum
  * string, option values carrying their own properties.
  */
 function capabilityResult(array $overrides = []): array
