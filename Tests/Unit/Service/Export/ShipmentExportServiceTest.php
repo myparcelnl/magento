@@ -139,10 +139,10 @@ it('reports an unattributable chunk rejection once, not once per order', functio
     // The spy fails with a plain RuntimeException, which is not a 422, so the wording is the
     // cautious one. Nothing here knows whether the call was processed.
     expect($report->failureMessages())->toBe([
-            'Orders that MyParcel did not confirm: 2. It is unknown whether they shipped.'
+        'Orders that MyParcel did not confirm: 2. It is unknown whether they shipped.'
             . ' Check them in the MyParcel backoffice before you export them again. Reason:'
             . ' the API refused this chunk',
-        ]);
+    ]);
 });
 
 it('makes zero create calls when every order already carries a shipment id', function () {
