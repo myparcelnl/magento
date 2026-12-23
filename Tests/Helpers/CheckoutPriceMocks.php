@@ -6,7 +6,6 @@ use Magento\Quote\Model\Quote;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
-use MyParcelNL\Magento\Model\Source\PriceDeliveryOptionsView;
 use MyParcelNL\Magento\Service\CartShippingRules;
 use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
 use MyParcelNL\Magento\Service\Config;
@@ -29,11 +28,8 @@ function checkoutPriceConfig(bool $totalView, array $floatConfig = [], array $co
     $config->shouldReceive('getFloatConfig')->andReturnUsing(static fn ($path, $key) => $floatConfig[$key] ?? 0.0)->byDefault();
     $config->shouldReceive('getTimeConfig')->andReturn('')->byDefault();
     $config->shouldReceive('getDefaultCarrierName')->andReturn($carrier)->byDefault();
-    $config->shouldReceive('getConfigValue')->andReturnUsing(static function ($path) use ($totalView, $configValues) {
-        if (false !== strpos((string) $path, 'delivery_options_prices')) {
-            return $totalView ? PriceDeliveryOptionsView::TOTAL : PriceDeliveryOptionsView::SURCHARGE;
-        }
-
+    $config->shouldReceive('isPriceShownAsSurcharge')->andReturn(! $totalView)->byDefault();
+    $config->shouldReceive('getConfigValue')->andReturnUsing(static function ($path) use ($configValues) {
         foreach ($configValues as $part => $value) {
             if (false !== strpos((string) $path, $part)) {
                 return $value;

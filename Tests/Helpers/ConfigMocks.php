@@ -47,6 +47,7 @@ function configAnswering(callable $lookup): Config
     $config->shouldReceive('getGeneralConfig')
            ->andReturnUsing(static fn(string $code = '', ?int $storeId = null) => $lookup(Config::XML_PATH_GENERAL . $code, $storeId));
     $config->shouldReceive('getBoolConfig')->passthru();
+    $config->shouldReceive('isPriceShownAsSurcharge')->passthru();
     $config->shouldReceive('getScopedConfig')
            ->andReturnUsing(static fn(string $path, string $scopeName = 'default', $scopeId = null) => $lookup($path, 'default' === $scopeName ? null : (int) $scopeId));
 
@@ -98,6 +99,7 @@ function createConfig(
                 ?? ('default' === $scopeName ? $config->getConfigValue($path) : null);
         });
     $config->shouldReceive('getExportChunkSize')->passthru();
+    $config->shouldReceive('isPriceShownAsSurcharge')->passthru();
 
     // The module version, which UserAgent reads. byDefault() so a test can name its own.
     $config->shouldReceive('getVersion')->andReturn('5.9.0')->byDefault();
@@ -160,6 +162,7 @@ function createPermissiveConfig(): Config
     $config->shouldReceive('getTimeConfig')->andReturn('')->byDefault();
     $config->shouldReceive('getStringConfig')->andReturn('')->byDefault();
     $config->shouldReceive('getIntegerConfig')->andReturn(0)->byDefault();
+    $config->shouldReceive('isPriceShownAsSurcharge')->andReturn(false)->byDefault();
 
     return $config;
 }
