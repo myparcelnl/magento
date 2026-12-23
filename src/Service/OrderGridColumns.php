@@ -62,8 +62,7 @@ class OrderGridColumns
     }
 
     /**
-     * The same write for a caller that already holds the tracks. The shipment observer does: its
-     * tracks have no entity id yet, so the query writeFor() runs cannot see them.
+     * Write the columns for a caller that already holds them, from columnsForOrder().
      *
      * @param array{track_status: string, track_number: string} $columns
      *
@@ -103,6 +102,29 @@ class OrderGridColumns
     }
 
     /**
+     * Get the columns for one order from its stored tracks plus the tracks of an unsaved shipment.
+     * Both are needed: from the new shipment alone, a second part shipment replaces the first
+     * one's barcode in the grid.
+     *
+     * @param iterable<\Magento\Sales\Model\Order\Shipment\Track> $unsavedTracks
+     *
+     * @return array{track_status: string, track_number: string}
+     */
+    public function columnsForOrder(int $orderId, iterable $unsavedTracks): array
+    {
+        $tracks = $this->tracksByOrder([$orderId])[$orderId] ?? [];
+
+        foreach ($unsavedTracks as $track) {
+            // A track with an id is already one of the stored rows.
+            if (! $track['entity_id']) {
+                $tracks[] = $track;
+            }
+        }
+
+        return $this->columnsForTracks($tracks);
+    }
+
+    /**
      * Get the two column values one order's tracks add up to; '' where they say nothing.
      * Filters to MyParcel tracks itself: the shipment observer passes every carrier's tracks, and a
      * manual DHL barcode must not get a MyParcel portal link.
@@ -111,7 +133,7 @@ class OrderGridColumns
      *
      * @return array{track_status: string, track_number: string}
      */
-    public function columnsForTracks(iterable $tracks): array
+    private function columnsForTracks(iterable $tracks): array
     {
         $statuses = [];
         $numbers  = [];

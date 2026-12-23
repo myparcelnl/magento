@@ -15,9 +15,11 @@ use Throwable;
 /**
  * Gets capabilities through the cache, per API key and request.
  *
- * - Fail open: any failure returns CapabilitySet::permissive(), so a lookup never stops a label.
+ * - Fail open: a failure serves the last stored answer, else CapabilitySet::permissive(), so a
+ *   lookup never stops a label.
  * - Cache forever: a success entry has no expiry. cache:clean, an API key change and a settings
  *   import clean the capabilities cache type, and only then is it fetched again.
+ *   StoredAnswers keeps a copy outside the cache, so a failed fetch after a clean finds it.
  * - A failure is remembered for FAILURE_LIFETIME_SECONDS, and is read after the success entry.
  */
 class CapabilitiesProvider
@@ -38,6 +40,7 @@ class CapabilitiesProvider
     private CapabilitiesCache   $cache;
     private Fingerprint         $fingerprint;
     private LockManagerInterface $lockManager;
+    private StoredAnswers        $storedAnswers;
 
     /** @var array<string,CapabilitySet> per-request memo, so one page render decodes once */
     private array $memo = [];
@@ -46,44 +49,47 @@ class CapabilitiesProvider
         Client               $client,
         CapabilitiesCache    $cache,
         Fingerprint          $fingerprint,
-        LockManagerInterface $lockManager
+        LockManagerInterface $lockManager,
+        StoredAnswers        $storedAnswers
     )
     {
-        $this->client      = $client;
-        $this->cache       = $cache;
-        $this->fingerprint = $fingerprint;
-        $this->lockManager = $lockManager;
+        $this->client        = $client;
+        $this->cache         = $cache;
+        $this->fingerprint   = $fingerprint;
+        $this->lockManager   = $lockManager;
+        $this->storedAnswers = $storedAnswers;
     }
 
     /**
-     * Get the capabilities for this API key and request. Answers permissive when the request cannot
-     * be built or the lookup throws.
+     * Get the capabilities for this API key and request. When the lookup throws, serves the last stored
+     * answer. Answers permissive when the request cannot be built or was never answered.
      */
     public function forApiKey(string $apiKey, CapabilitiesRequest $request): CapabilitySet
     {
         try {
             $body = $this->client->serialize($request);
-        } catch (Throwable $e) {
-            $this->logFailure($apiKey, 'could not build the request: ' . $e->getMessage());
-
-            return CapabilitySet::permissive();
+        } catch (Throwable $exception) {
+            return $this->failed(
+                $apiKey,
+                'could not build the request: ' . $exception->getMessage(),
+                CapabilitySet::permissive()
+            );
         }
+
+        $requestKey = $this->fingerprint->of($apiKey . '|' . $body);
 
         // The cache and the lock can throw too, and the first rule above covers them as well.
         try {
-            return $this->lookup($apiKey, $body);
-        } catch (Throwable $e) {
-            $this->logFailure($apiKey, $e->getMessage());
-
-            return CapabilitySet::permissive();
+            return $this->lookup($apiKey, $body, $requestKey);
+        } catch (Throwable $exception) {
+            return $this->failed($apiKey, $exception->getMessage(), $this->stored($apiKey, $requestKey));
         }
     }
 
-    private function lookup(string $apiKey, string $body): CapabilitySet
+    private function lookup(string $apiKey, string $body, string $requestKey): CapabilitySet
     {
-        $requestKey = $this->fingerprint->of($apiKey . '|' . $body);
-        $cacheId    = self::CACHE_ID_PREFIX . $requestKey;
-        $failureId  = self::FAILURE_ID_PREFIX . $requestKey;
+        $cacheId   = self::CACHE_ID_PREFIX . $requestKey;
+        $failureId = self::FAILURE_ID_PREFIX . $requestKey;
 
         if (isset($this->memo[$cacheId])) {
             return $this->memo[$cacheId];
@@ -101,31 +107,29 @@ class CapabilitiesProvider
 
         if (false !== $this->cache->load($failureId)) {
             // Asked recently and it failed. Do not ask again yet.
-            return $this->memo[$cacheId] = CapabilitySet::permissive();
+            return $this->memo[$cacheId] = $this->stored($apiKey, $requestKey);
         }
 
-        // One fetch per request at a time. After a deploy or cache:clean every concurrent checkout
-        // misses the same request at once, and without this each one calls out. Waiting is not the
-        // alternative (that queues them all behind one request), so the rest answer permissively,
-        // exactly as they would if the fetch had failed.
+        // One fetch per request at a time: after a cache:clean, every checkout misses at once. The
+        // others use the stored answer and do not wait.
         $lockName = self::CACHE_ID_PREFIX . 'fetch_' . $requestKey;
 
         // 0: try once and move on. Waiting is the thing being avoided.
         if (! $this->lockManager->lock($lockName, 0)) {
-            return $this->memo[$cacheId] = CapabilitySet::permissive();
+            return $this->memo[$cacheId] = $this->stored($apiKey, $requestKey);
         }
 
         try {
             $results = $this->client->send($apiKey, $body);
-        } catch (Throwable $e) {
-            $this->logFailure($apiKey, $e->getMessage());
+        } catch (Throwable $exception) {
             $this->cache->save('1', $failureId, [], self::FAILURE_LIFETIME_SECONDS);
 
-            return $this->memo[$cacheId] = CapabilitySet::permissive();
+            return $this->memo[$cacheId] = $this->failed($apiKey, $exception->getMessage(), $this->stored($apiKey, $requestKey));
         } finally {
             $this->lockManager->unlock($lockName);
         }
 
+        $this->store($apiKey, $requestKey, $results);
         $this->cache->save((string) json_encode($results), $cacheId, [], null);
 
         $set = CapabilitySet::fromApiResults($results);
@@ -148,13 +152,48 @@ class CapabilitiesProvider
         }
     }
 
-    /** The key is fingerprinted and truncated: enough to correlate lines, never the key itself. */
-    private function logFailure(string $apiKey, string $reason): void
+    /** Get the last stored answer for this request, or permissive when it was never answered. */
+    private function stored(string $apiKey, string $requestKey): CapabilitySet
+    {
+        try {
+            $results = $this->storedAnswers->load($apiKey, $requestKey);
+        } catch (Throwable $exception) {
+            $results = null;
+        }
+
+        return null === $results ? CapabilitySet::permissive() : CapabilitySet::fromApiResults($results);
+    }
+
+    /** Store the answer before the cache entry, so a cache that refuses the save keeps the copy. */
+    private function store(string $apiKey, string $requestKey, array $results): void
+    {
+        try {
+            $this->storedAnswers->save($apiKey, $requestKey, $results);
+        } catch (Throwable $exception) {
+            Logger::warning(sprintf(
+                'Could not store the capabilities answer for account %s: %s',
+                $this->accountLabel($apiKey),
+                $exception->getMessage()
+            ));
+        }
+    }
+
+    /** Logged once per failure: the stored-answer reads on the other paths stay silent. */
+    private function failed(string $apiKey, string $reason, CapabilitySet $served): CapabilitySet
     {
         Logger::warning(sprintf(
-            'Capabilities lookup failed for account %s: %s. Offering everything instead.',
-            substr($this->fingerprint->of($apiKey), 0, Fingerprint::LABEL_LENGTH),
-            $reason
+            'Capabilities lookup failed for account %s: %s. %s',
+            $this->accountLabel($apiKey),
+            $reason,
+            $served->isPermissive() ? 'Offering everything instead.' : 'Serving the last stored answer.'
         ));
+
+        return $served;
+    }
+
+    /** The key is fingerprinted and truncated: enough to correlate lines, never the key itself. */
+    private function accountLabel(string $apiKey): string
+    {
+        return substr($this->fingerprint->of($apiKey), 0, Fingerprint::LABEL_LENGTH);
     }
 }

@@ -20,8 +20,11 @@ class Fingerprint
      */
     public const LABEL_LENGTH = 12;
 
+    /** Length of a fingerprint: a sha256 digest in hex. */
+    public const LENGTH = 64;
+
     /**
-     * 64 lowercase hex characters.
+     * LENGTH lowercase hex characters.
      */
     public function of(string $value): string
     {
@@ -34,6 +37,6 @@ class Fingerprint
      */
     public function isFingerprint(string $value): bool
     {
-        return 1 === preg_match('/^[a-f0-9]{64}$/', $value);
+        return 1 === preg_match('/^[a-f0-9]{' . self::LENGTH . '}$/', $value);
     }
 }

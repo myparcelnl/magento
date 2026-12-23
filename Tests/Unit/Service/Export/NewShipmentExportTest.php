@@ -25,16 +25,19 @@ use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
  * and the grid columns answer, so a label build for a PPS export fails the test.
  *
  * @param array<string,string> $columns what the tracks add up to
+ * @param mixed                $tracks  the shipment's unsaved tracks the grid columns must get
  */
 function ppsShipmentExport(
     array          &$written,
     array          $columns = ['track_status' => '', 'track_number' => ''],
-    ?StoredAccount $storedAccount = null
+    ?StoredAccount $storedAccount = null,
+    $tracks = null
 ): NewShipmentExport {
     $storedAccount ??= Mockery::mock(StoredAccount::class, ['hasOrderV1ForExport' => true]);
 
     $gridColumns = Mockery::mock(OrderGridColumns::class);
-    $gridColumns->shouldReceive('columnsForTracks')->andReturn($columns);
+    // Every order in this file is order 7: its stored tracks count too, so the id must be the order's.
+    $gridColumns->shouldReceive('columnsForOrder')->with(7, $tracks ?? Mockery::any())->andReturn($columns);
     $gridColumns->shouldReceive('writeColumns')->andReturnUsing(function (int $orderId, array $values) use (&$written) {
         $written[] = [$orderId, $values];
 
@@ -99,9 +102,11 @@ function ppsExportGridWrites(?string $uuidBefore, ?string $uuidAfter): array
     $written = [];
     $order   = orderRecordingSetData($set);
     $order->shouldReceive('getData')->with(Config::FIELD_MYPARCEL_UUID)->andReturn($uuidBefore, $uuidAfter);
+    // A part shipment: the grid columns need this shipment's tracks, which are not saved yet.
+    $tracks = [createShipmentTrack()];
 
-    ppsShipmentExport($written)
-        ->export(createShipment(['getOrder' => $order, 'getTracksCollection' => []]), ppsOrderCollection());
+    ppsShipmentExport($written, ['track_status' => '', 'track_number' => ''], null, $tracks)
+        ->export(createShipment(['getOrder' => $order, 'getTracksCollection' => $tracks]), ppsOrderCollection());
 
     return array_column($written, 1);
 }
@@ -146,7 +151,7 @@ function labelExportRun(array $options, array $columns = ['track_status' => '', 
     $storedAccount->shouldReceive('hasOrderV1ForExport')->andReturn(false);
 
     $gridColumns = Mockery::mock(OrderGridColumns::class);
-    $gridColumns->shouldReceive('columnsForTracks')->andReturn($columns);
+    $gridColumns->shouldReceive('columnsForOrder')->andReturn($columns);
     $gridColumns->shouldReceive('writeColumns')->andReturnUsing(static function (int $orderId, array $values) use ($did) {
         $did->written[] = [$orderId, $values];
 

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Magento\Framework\DataObject;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
@@ -146,12 +147,12 @@ it('writes nothing and reads nothing for no orders', function () {
 it('does not treat a placeholder as a track number', function () {
     [$columns] = gridColumnsWriter([], []);
 
-    $html = $columns->columnsForTracks([
-        ['track_number' => TrackNumber::EMPTY, 'myparcel_status' => null],
-        ['track_number' => TrackNumber::PRINTED, 'myparcel_status' => null],
+    $gridValues = $columns->columnsForOrder(7, [
+        new DataObject(['track_number' => TrackNumber::EMPTY, 'myparcel_status' => null]),
+        new DataObject(['track_number' => TrackNumber::PRINTED, 'myparcel_status' => null]),
     ]);
 
-    expect($html['track_number'])->toBe('');
+    expect($gridValues['track_number'])->toBe('');
 });
 
 it('ignores a track belonging to another carrier', function () {
@@ -160,13 +161,13 @@ it('ignores a track belonging to another carrier', function () {
     // offered a MyParcel portal link that portal never issued.
     [$columns] = gridColumnsWriter([], []);
 
-    $html = $columns->columnsForTracks([
-        ['track_number' => 'DHL-999', 'myparcel_status' => 7, 'carrier_code' => 'dhl'],
-        ['track_number' => '3SMYPA123', 'myparcel_status' => null, 'carrier_code' => Carrier::CODE],
+    $gridValues = $columns->columnsForOrder(7, [
+        new DataObject(['track_number' => 'DHL-999', 'myparcel_status' => 7, 'carrier_code' => 'dhl']),
+        new DataObject(['track_number' => '3SMYPA123', 'myparcel_status' => null, 'carrier_code' => Carrier::CODE]),
     ]);
 
-    expect($html['track_number'])->toBe(json_encode(['3SMYPA123']))
-        ->and($html['track_status'])->toBe('');
+    expect($gridValues['track_number'])->toBe(json_encode(['3SMYPA123']))
+        ->and($gridValues['track_status'])->toBe('');
 });
 
 it('keeps a track that names no carrier, which is its own not-yet-saved row', function () {
@@ -174,26 +175,26 @@ it('keeps a track that names no carrier, which is its own not-yet-saved row', fu
     // blank the barcode the same pass just minted.
     [$columns] = gridColumnsWriter([], []);
 
-    $html = $columns->columnsForTracks([['track_number' => '3SMYPA123', 'myparcel_status' => null]]);
+    $gridValues = $columns->columnsForOrder(7, [new DataObject(['track_number' => '3SMYPA123', 'myparcel_status' => null])]);
 
-    expect($html['track_number'])->toBe(json_encode(['3SMYPA123']));
+    expect($gridValues['track_number'])->toBe(json_encode(['3SMYPA123']));
 });
 
 it('still reports a real barcode alongside a placeholder', function () {
     [$columns] = gridColumnsWriter([], []);
 
-    $html = $columns->columnsForTracks([
-        ['track_number' => '3SMYPA123', 'myparcel_status' => null],
-        ['track_number' => TrackNumber::EMPTY, 'myparcel_status' => null],
+    $gridValues = $columns->columnsForOrder(7, [
+        new DataObject(['track_number' => '3SMYPA123', 'myparcel_status' => null]),
+        new DataObject(['track_number' => TrackNumber::EMPTY, 'myparcel_status' => null]),
     ]);
 
-    expect($html['track_number'])->toBe(json_encode(['3SMYPA123']));
+    expect($gridValues['track_number'])->toBe(json_encode(['3SMYPA123']));
 });
 
 /**
- * writeColumns() is the same write for a caller that already holds its tracks: the shipment
- * observer, whose tracks have no entity id yet and so cannot be queried. It reads only the current
- * values, which is the fixture's first fetch.
+ * writeColumns() is the same write for a caller that already holds the columns: the shipment
+ * observer, from columnsForOrder(). It reads only the current values, which is the fixture's first
+ * fetch.
  */
 it('writes the columns a caller hands it, without querying the tracks', function () {
     [$columns, $did] = gridColumnsWriter([orderRow(7)], []);
@@ -225,6 +226,24 @@ it('leaves a stored track number alone when the caller has none to offer', funct
 
     expect($did->updates[0]['bind'])->toHaveKey('track_status')
         ->and($did->updates[0]['bind'])->not->toHaveKey('track_number');
+});
+
+/** A second part shipment: the first track is stored, the new one is not saved yet; the grid needs both. */
+it('builds the columns from the order\'s stored tracks and the unsaved ones', function () {
+    [$columns] = gridColumnsWriter([trackRowFor(7, '3SFIRST')], []);
+
+    $gridValues = $columns->columnsForOrder(7, [new DataObject(['track_number' => '3SSECOND', 'myparcel_status' => 2])]);
+
+    expect($gridValues['track_number'])->toBe('["3SFIRST","3SSECOND"]');
+});
+
+it('counts an unsaved track that already has an id only once', function () {
+    $stored = trackRowFor(7, '3SFIRST');
+    [$columns] = gridColumnsWriter([$stored], []);
+
+    $gridValues = $columns->columnsForOrder(7, [new DataObject($stored)]);
+
+    expect($gridValues['track_number'])->toBe('["3SFIRST"]');
 });
 
 /** A manual track of another carrier must not reach sales_order.track_number. */
