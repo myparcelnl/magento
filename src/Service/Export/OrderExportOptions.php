@@ -32,13 +32,11 @@ use RuntimeException;
 /**
  * What one Magento order is to be shipped as: carrier, package type and the v11 ShipmentOptions.
  * ShipmentBuilder and OrderV1Builder both read it.
- *
- * Generated-model trap: setLabelDescription() throws above its limit.
  */
 class OrderExportOptions
 {
     /**
-     * Copy of the maxLength RefShipmentShipmentOptions::setLabelDescription() enforces.
+     * Copy of the maxLength RefShipmentShipmentOptions::setLabelDescription() enforces: it throws above it.
      * Read it from the SDK once the generator exposes it.
      */
     public const LABEL_DESCRIPTION_MAX_LENGTH = 45;
@@ -130,7 +128,9 @@ class OrderExportOptions
         $options = (new SdkShipmentOptions())
             ->setPackageType($this->packageTypeToShip())
             ->setDeliveryType($this->deliveryTypeId($deliveryOptions))
-            ->setLabelDescription($this->labelDescriptionWithinLimit($chosen));
+            ->setLabelDescription(
+                Str::limit((string) $chosen->getLabelDescription(), self::LABEL_DESCRIPTION_MAX_LENGTH)
+            );
 
         $this->setKnownToggles($options, $chosen);
         $this->setDiscoveredOptions($options, $chosen);
@@ -139,12 +139,6 @@ class OrderExportOptions
         $this->setInsuranceInCents($options, $chosen);
 
         return $options;
-    }
-
-    /** The label description cut to the SDK's limit; setLabelDescription() throws above it. */
-    private function labelDescriptionWithinLimit(ResolvedOptions $chosen): string
-    {
-        return Str::limit((string) $chosen->getLabelDescription(), self::LABEL_DESCRIPTION_MAX_LENGTH);
     }
 
     /** Every known toggle as 1 or 0. One the SDK cannot set is a bug in the module, so it throws. */
