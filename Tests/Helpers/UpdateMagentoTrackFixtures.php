@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use MyParcelNL\Magento\Model\Carrier\Carrier;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
+use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Export\ShipmentExportService;
 use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
 use MyParcelNL\Magento\Service\TrackTrace\TrackNumber;
@@ -58,9 +59,7 @@ function collectionRefreshing(int $myParcelShipmentId, array $latest, bool $chan
             },
         ],
         [
-            'getData'        => static function (?string $key = null) use ($myParcelShipmentId) {
-                return 'myparcel_shipment_id' === $key ? $myParcelShipmentId : null;
-            },
+            'getData'        => trackShipmentIdGetter($myParcelShipmentId),
             // False models a refresh that brought nothing new; the caller then skips the save.
             'hasDataChanges' => $changed,
         ]
@@ -110,9 +109,7 @@ function collectionRefreshingTracks(array $myParcelShipmentIds, array $latest): 
                     $saved->rows[$index]['data'][$key] = $value;
                 },
             ],
-            ['getData' => static function (?string $key = null) use ($myParcelShipmentId) {
-                return 'myparcel_shipment_id' === $key ? $myParcelShipmentId : null;
-            }]
+            ['getData' => trackShipmentIdGetter($myParcelShipmentId)]
         );
     }
 
@@ -232,7 +229,7 @@ function collectionWithTracks(string $incrementId, array $tracks, int $shipmentC
                 'setData'        => static function ($key, $value) use ($saved): void {
                     $saved->data[$key] = $value;
 
-                    if ('myparcel_shipment_id' === $key) {
+                    if (Config::FIELD_MYPARCEL_SHIPMENT_ID === $key) {
                         $saved->ids[] = $value;
                     }
                 },
@@ -240,9 +237,7 @@ function collectionWithTracks(string $incrementId, array $tracks, int $shipmentC
             [
                 'getCarrierCode' => $track['carrier'] ?? Carrier::CODE,
                 'getTrackNumber' => $track['number'],
-                'getData'        => static function (string $key) use ($track) {
-                    return 'myparcel_shipment_id' === $key ? ($track['myParcelShipmentId'] ?? null) : null;
-                },
+                'getData'        => trackShipmentIdGetter($track['myParcelShipmentId'] ?? null),
             ]
         );
     };

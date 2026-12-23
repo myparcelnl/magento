@@ -44,9 +44,7 @@ function collectionWhoseFirstTrackCannotSave(): array
                 },
             ],
             [
-                'getData' => static function (?string $key = null) use ($myParcelShipmentId) {
-                    return 'myparcel_shipment_id' === $key ? $myParcelShipmentId : null;
-                },
+                'getData' => trackShipmentIdGetter($myParcelShipmentId),
             ]
         );
     };
