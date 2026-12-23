@@ -89,8 +89,9 @@ class Checkout
 
     /**
      * The country, package type and carrierSettings the widget is offered: what a checkout choice may hold.
+     * Permissive when capabilities could not be read: carrierSettings is then empty.
      *
-     * @return array{country: string, packageType: string, carrierSettings: array<string, array>}
+     * @return array{country: string, packageType: string, carrierSettings: array<string, array>, permissive: bool}
      */
     public function getWidgetOffer(?string $country = null): array
     {
@@ -107,6 +108,7 @@ class Checkout
             'country'         => $country,
             'packageType'     => $packageType,
             'carrierSettings' => $this->carrierSettings->getCarrierSettings($this->quote, $this->storeId, $packageType, $country, $this->getActiveCarriers($country)),
+            'permissive'      => $this->getCapabilities($country)->isPermissive(),
         ];
     }
 

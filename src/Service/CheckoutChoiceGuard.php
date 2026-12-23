@@ -8,28 +8,18 @@ use Magento\Quote\Model\Quote;
 use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Model\Quote\Checkout;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
-use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use Throwable;
 
 /**
  * Leaves out of a checkout choice (the delivery options the customer chose in the widget) what the widget offer
  * does not allow, so a forged request cannot ship it.
- * It reads only the allow flags of Checkout::getWidgetOffer(), which the widget reads too.
- * When the check itself fails, it keeps the choice.
+ * It reads the carriers, the package type and the allow flags of Checkout::getWidgetOffer(), the offer the widget
+ * config is built from. When the check fails or capabilities could not be read, it keeps the choice.
  */
 class CheckoutChoiceGuard
 {
-    /** An option passes only when its flag is on, and an option without a flag is left out. Widget v7 does not show receipt code yet. */
-    public const OPTION_FLAGS = [
-        ShipmentOption::SIGNATURE         => 'allowSignature',
-        ShipmentOption::ONLY_RECIPIENT    => 'allowOnlyRecipient',
-        ShipmentOption::PRIORITY_DELIVERY => 'allowPriorityDelivery',
-        ShipmentOption::RECEIPT_CODE      => 'allowReceiptCode',
-        ShipmentOption::SAME_DAY_DELIVERY => 'allowSameDayDelivery',
-    ];
-
     /** The widget sends "standard" for an express or Monday moment too, so keep those two flags here. */
-    public const DELIVERY_TYPE_FLAGS = [
+    private const DELIVERY_TYPE_FLAGS = [
         DeliveryType::STANDARD_NAME => ['allowStandardDelivery', 'allowExpressDelivery', 'allowMondayDelivery'],
         DeliveryType::MORNING_NAME  => ['allowMorningDelivery'],
         DeliveryType::EVENING_NAME  => ['allowEveningDelivery'],
@@ -55,6 +45,12 @@ class CheckoutChoiceGuard
             $offer = $this->checkout->forQuote($quote)->getWidgetOffer($country);
         } catch (Throwable $e) {
             Logger::error('MyParcel checkout choice could not be checked; it is kept', LogContext::of($e));
+
+            return $choice;
+        }
+
+        if ($offer['permissive']) {
+            Logger::warning('MyParcel checkout choice not checked: capabilities could not be read; it is kept', ['quote' => $quote->getId()]);
 
             return $choice;
         }
@@ -92,10 +88,9 @@ class CheckoutChoiceGuard
 
         $leftOut = [];
 
+        // An option without a flag in the offer, such as label_description, is left out.
         foreach ((array) ($choice['shipmentOptions'] ?? []) as $option => $value) {
-            $flag = self::OPTION_FLAGS[$option] ?? null;
-
-            if (true !== $value || (null !== $flag && self::anyOn($settings, [$flag]))) {
+            if (true !== $value || self::anyOn($settings, [self::allowFlagFor($option)])) {
                 continue;
             }
 
@@ -104,6 +99,12 @@ class CheckoutChoiceGuard
         }
 
         return [$choice, $leftOut];
+    }
+
+    /** Get the flag CheckoutCarrierSettings sends the widget for an option: only_recipient -> allowOnlyRecipient. */
+    private static function allowFlagFor(string $option): string
+    {
+        return 'allow' . str_replace('_', '', ucwords($option, '_'));
     }
 
     private static function anyOn(array $settings, array $flags): bool

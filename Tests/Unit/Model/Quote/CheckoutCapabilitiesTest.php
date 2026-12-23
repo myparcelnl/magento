@@ -679,19 +679,31 @@ it('offers the widget the carrierSettings and package type that a checkout choic
         ]
     );
 
-    $checkoutSetup = createCheckoutWith(['' => CapabilitySet::permissive()], 'NL', [], array_merge(widgetCollaborators(), [
-        'carrierSettings' => $carrierSettings,
-    ]));
+    $collaborators = array_merge(widgetCollaborators(), ['carrierSettings' => $carrierSettings]);
+    $checkoutSetup = createCheckoutWith(['' => CapabilitySet::permissive()], 'NL', [], $collaborators);
     $checkoutSetup['cartRules']->shouldReceive('getDropOffDelay')->andReturn(0)->byDefault();
     $checkoutSetup['cartRules']->shouldReceive('excludesParcelLockers')->andReturn(false);
 
     $widget = widgetConfigOf($checkoutSetup['checkout']);
     $offer  = $checkoutSetup['checkout']->getWidgetOffer('NL');
 
-    expect($offer['carrierSettings'])->toBe($widget['carrierSettings'])
-        ->and($offer['packageType'])->toBe($widget['packageType'])
-        ->and($offer['country'])->toBe('NL');
+    expect($offer['carrierSettings'])->toBe([
+        'postnl' => ['quote' => spl_object_id($collaborators['quote']), 'store' => 1, 'packageType' => PackageType::PACKAGE_NAME, 'country' => 'NL'],
+    ])
+        ->and($offer['packageType'])->toBe(PackageType::PACKAGE_NAME)
+        ->and($offer['country'])->toBe('NL')
+        ->and($widget['carrierSettings'])->toBe($offer['carrierSettings'])
+        ->and($widget['packageType'])->toBe($offer['packageType']);
 });
+
+it('says whether capabilities could be read for the offer', function (CapabilitySet $capabilities, bool $permissive) {
+    $checkout = createCheckoutWith(['' => $capabilities], 'NL', [], widgetCollaborators())['checkout'];
+
+    expect($checkout->getWidgetOffer('NL')['permissive'])->toBe($permissive);
+})->with([
+    'unreadable' => [CapabilitySet::permissive(), true],
+    'read'       => [CapabilitySet::fromApiResults([capabilityResult()]), false],
+]);
 
 it('reads the quote it is given instead of the session quote', function () {
     $given = Mockery::mock(Quote::class);

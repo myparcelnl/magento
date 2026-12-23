@@ -57,7 +57,8 @@ form.
 `checkout` adds the settings fields, the fee in the rate and the price in the widget. The checkout
 widget must support the option, and `Service\CheckoutCarrierSettings::getCarrierSettings()` must
 switch it on: add its `allow<Name>` key, from `hasOption()` and `delivery/<name>_active`, as
-`signature` does.
+`signature` does. `Service\CheckoutChoiceGuard` reads that key at Place order and leaves out an
+option that has none.
 
 ### A rule that capabilities do not give
 

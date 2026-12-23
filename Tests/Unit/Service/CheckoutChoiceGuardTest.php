@@ -5,8 +5,8 @@ declare(strict_types=1);
 use Magento\Quote\Model\Quote;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
 use MyParcelNL\Magento\Model\Quote\Checkout;
-use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\ShipmentOptions;
+use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Service\CheckoutChoiceGuard;
@@ -50,6 +50,7 @@ function guardOffer(array $flags = []): array
             'allowPriorityDelivery' => true,
             'allowReceiptCode'      => true,
         ]],
+        'permissive'      => false,
     ];
 }
 
@@ -86,6 +87,8 @@ it('keeps every choice the widget can make from its offer', function (array $wid
     'priority delivery in NL'                    => [['shipmentOptions' => ['priorityDelivery' => true]]],
     'receipt code when its flag is on (sent by a custom checkout)' => [['shipmentOptions' => ['receiptCode' => true]]],
     'an express moment, sent as standard'        => [[], ['allowStandardDelivery' => false, 'allowExpressDelivery' => true]],
+    'a Monday moment, sent as standard'          => [[], ['allowStandardDelivery' => false, 'allowMondayDelivery' => true]],
+    'same day delivery when its flag is on'      => [['deliveryType' => DeliveryType::SAME_DAY_NAME, 'shipmentOptions' => ['sameDayDelivery' => true]], ['allowSameDayDelivery' => true]],
     'options the customer left off'              => [['shipmentOptions' => ['signature' => false, 'onlyRecipient' => false]], ['allowSignature' => false]],
     'no package type'                            => [['packageType' => null]],
 ]);
@@ -97,6 +100,7 @@ it('drops a choice with a carrier, delivery type or package type that was not of
     'no carrier'                       => [['carrier' => null], [], 'carrier'],
     'morning switched off'             => [['deliveryType' => DeliveryType::MORNING_NAME], ['allowMorningDelivery' => false], 'deliveryType'],
     'standard and express off'         => [[], ['allowStandardDelivery' => false], 'deliveryType'],
+    'same day switched off'            => [['deliveryType' => DeliveryType::SAME_DAY_NAME], [], 'deliveryType'],
     'another package type'             => [['packageType' => PackageType::MAILBOX_NAME], [], 'packageType'],
 ]);
 
@@ -112,9 +116,11 @@ it('leaves out an option that was not offered and keeps the rest', function (arr
     'label description, no flag'    => [['shipmentOptions' => ['labelDescription' => true]], [], ShipmentOptions::LABEL_DESCRIPTION],
     'age check, no flag'            => [['shipmentOptions' => ['ageCheck' => true]], [], ShipmentOption::AGE_CHECK],
     'priority delivery switched off' => [['shipmentOptions' => ['priorityDelivery' => true]], ['allowPriorityDelivery' => false], ShipmentOption::PRIORITY_DELIVERY],
+    'only recipient switched off'    => [['shipmentOptions' => ['onlyRecipient' => true]], ['allowOnlyRecipient' => false], ShipmentOption::ONLY_RECIPIENT],
+    'same day switched off'          => [['shipmentOptions' => ['sameDayDelivery' => true]], [], ShipmentOption::SAME_DAY_DELIVERY],
 ]);
 
-it('reads exactly the flags the checkout sends the widget', function () {
+it('reads the flags the checkout sends the widget, for every checkout option and delivery type', function (bool $on) {
     $deliveryCosts = Mockery::mock(DeliveryCosts::class);
     $deliveryCosts->shouldReceive('getOrderAmount')->andReturn(0.0);
     $deliveryCosts->shouldReceive('getBasePriceForClient')->andReturn(5.0);
@@ -123,16 +129,27 @@ it('reads exactly the flags the checkout sends the widget', function () {
     $quote = Mockery::mock(Quote::class)->shouldIgnoreMissing();
     $quote->shouldReceive('getAllItems')->andReturn([]);
 
-    $sent = checkoutCarrierSettings(checkoutPriceConfig(true), $tax, $deliveryCosts, $quote);
+    // Every flag the checkout sends, all on or all off: a flag the guard reads but the checkout does not send stays off.
+    $sent  = checkoutCarrierSettings(checkoutPriceConfig(true), $tax, $deliveryCosts, $quote);
+    $flags = array_filter($sent, static fn (string $key) => 0 === strpos($key, 'allow'), ARRAY_FILTER_USE_KEY);
+    $offer = guardOffer(array_fill_keys(array_keys($flags), $on));
 
-    $read = array_unique(array_merge(array_values(CheckoutChoiceGuard::OPTION_FLAGS), ...array_values(CheckoutChoiceGuard::DELIVERY_TYPE_FLAGS)));
-    $sentFlags = array_filter(array_keys($sent), static fn (string $key) => 0 === strpos($key, 'allow'));
+    foreach (ShipmentOption::having('checkout') as $option) {
+        $widgetName       = lcfirst(str_replace('_', '', ucwords($option, '_')));
+        $standardOn       = guardOffer(['allowStandardDelivery' => true] + array_fill_keys(array_keys($flags), $on));
+        [$kept, $leftOut] = guardResult(guardedChoice(['shipmentOptions' => [$widgetName => true]]), $standardOn);
 
-    // The guard reads a missing flag as off, and leaves out a paid option it has no flag for, so both lists must match.
-    // Widget v7 does not read allowDeliveryOptions.
-    expect($sent)->toHaveKeys($read)
-        ->and(array_values(array_diff($sentFlags, $read)))->toBe(['allowDeliveryOptions']);
-});
+        expect($leftOut)->toBe($on ? [] : ['shipmentOptions.' . $option], $option);
+    }
+
+    foreach ([DeliveryType::STANDARD_NAME, DeliveryType::MORNING_NAME, DeliveryType::EVENING_NAME, DeliveryType::SAME_DAY_NAME] as $deliveryType) {
+        expect(guardResult(guardedChoice(['deliveryType' => $deliveryType]), $offer)[1])->toBe($on ? [] : ['deliveryType'], $deliveryType);
+    }
+
+    $pickup = guardedChoice(['deliveryType' => DeliveryType::PICKUP_NAME, 'isPickup' => true, 'pickupLocation' => pickupLocationData()]);
+
+    expect(guardResult($pickup, $offer)[1])->toBe($on ? [] : ['deliveryType']);
+})->with(['every flag on' => [true], 'every flag off' => [false]]);
 
 it('logs what it leaves out, by name only', function () {
     $checkout = Mockery::mock(Checkout::class);
@@ -146,6 +163,16 @@ it('logs what it leaves out, by name only', function () {
     $kept = (new CheckoutChoiceGuard($checkout))->keepOffered($quote, 'NL', guardedChoice(['shipmentOptions' => ['signature' => true]]));
 
     expect($kept['shipmentOptions']['signature'])->toBeNull();
+});
+
+it('keeps the choice when capabilities could not be read', function () {
+    $checkout = Mockery::mock(Checkout::class);
+    $checkout->shouldReceive('forQuote')->andReturnSelf();
+    $checkout->shouldReceive('getWidgetOffer')->andReturn(array_merge(guardOffer(), ['carrierSettings' => [], 'permissive' => true]));
+    mockLoggerFacade()->shouldReceive('warning')->once()->with(Mockery::type('string'), ['quote' => 7]);
+    $choice = guardedChoice(['shipmentOptions' => ['signature' => true]]);
+
+    expect((new CheckoutChoiceGuard($checkout))->keepOffered(Mockery::mock(Quote::class, ['getId' => 7]), 'NL', $choice))->toBe($choice);
 });
 
 it('keeps the choice when the check itself fails', function () {
