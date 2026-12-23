@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
-use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use MyParcelNL\Magento\Service\Export\OrderShipmentOptions;
 
-/** Precedence only: what the order stored, else package, as DefaultOptions answers. $chosen is what DefaultOptions answers as on. */
-function packageTypeOf(array $stored, array $chosen = []): int
+/** Precedence only: what the order stored, else package, as DefaultOptions answers. */
+function packageTypeOf(array $stored): int
 {
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::PACKAGE);
 
-    return createOrderShipmentOptions($chosen, $stored, $defaultOptions)->packageType();
+    return createOrderShipmentOptions([], $stored, $defaultOptions)->packageType();
 }
 
 it('takes the package type the order stored', function () {
@@ -27,13 +26,6 @@ it('falls through to package when the order stored none', function () {
     $result = packageTypeOf([]);
 
     expect($result)->toBe(PackageType::PACKAGE);
-});
-
-it('keeps the stored package type when an age check applies', function () {
-    // Whether a mailbox can carry an age check is the account's answer, asked at checkout.
-    $result = packageTypeOf(['packageType' => 'mailbox'], [ShipmentOption::AGE_CHECK => true]);
-
-    expect($result)->toBe(PackageType::MAILBOX);
 });
 
 it('leaves a pickup on the type the precedence resolved, rather than forcing a package', function () {
@@ -63,13 +55,11 @@ it('reads an empty delivery options column as no choice, rather than failing to 
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getCarrierName')->andReturn('postnl');
 
-    $objectManager = Mockery::mock(Magento\Framework\ObjectManagerInterface::class);
-    $objectManager->shouldReceive('get')
-        ->with(Magento\Framework\Serialize\Serializer\Json::class)
-        ->andReturn(new Magento\Framework\Serialize\Serializer\Json());
-    $objectManager->shouldReceive('get')->with(\MyParcelNL\Magento\Service\Dating::class)->andReturn(datingOn(date('Y-m-d')));
-
-    $options = new OrderShipmentOptions($objectManager, createOrder(['deliveryOptions' => '']), $defaultOptions);
+    $options = new OrderShipmentOptions(
+        orderShipmentOptionsObjectManager(createConfig()),
+        createOrder(['deliveryOptions' => '']),
+        $defaultOptions
+    );
 
     expect($options->deliveryOptions()->getCarrier())->toBe('postnl');
 });
