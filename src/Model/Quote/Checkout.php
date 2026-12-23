@@ -26,7 +26,7 @@ use MyParcelNL\Magento\Service\PackageTypeResolver;
 use MyParcelNL\Sdk\Services\CountryCodes;
 
 /**
- * The delivery options the checkout widget is offered for the current quote.
+ * The delivery options the checkout widget is offered for a quote: the session quote, or the one forQuote() gives.
  *
  * The one place a package type is ruled out because an option the order forces cannot ride on it
  * (checkPackageType()); the API stays the validator. A permissive capability set rules out no package
@@ -47,6 +47,7 @@ class Checkout
     private CapabilitiesLookup      $capabilityLookup;
     private ActiveCarriers          $activeCarriers;
     private StoredAccount           $storedAccount;
+    private Session                 $checkoutSession;
 
     /** The quote's store, for the reads of the cart rules, the package type resolver and capabilities. */
     private int $storeId;
@@ -74,9 +75,41 @@ class Checkout
         $this->capabilityLookup    = $capabilityLookup;
         $this->activeCarriers      = $activeCarriers;
         $this->storedAccount       = $storedAccount;
-        $this->quote               = $checkoutSession->getQuote();
-        // A quote without a store id resolves as store 0, which is not the same as null.
-        $this->storeId             = (int) $this->quote->getStoreId();
+        $this->checkoutSession     = $checkoutSession;
+    }
+
+    /** Get a copy that works on this quote instead of the session's. */
+    public function forQuote(Quote $quote): self
+    {
+        $checkout = clone $this;
+        $checkout->useQuote($quote);
+
+        return $checkout;
+    }
+
+    /**
+     * The country, package type and carrierSettings the widget is offered: what a checkout choice may hold.
+     * Permissive when capabilities could not be read: carrierSettings is then empty.
+     *
+     * @return array{country: string, packageType: string, carrierSettings: array<string, array>, permissive: bool}
+     */
+    public function getWidgetOffer(?string $country = null): array
+    {
+        $this->loadSessionQuoteIfUnset();
+
+        if (! $country || ! in_array($country, CountryCodes::ALL, true)) {
+            $country = $this->quote->getShippingAddress()->getCountryId()
+                ?? $this->storedAccount->fallbackCountryForStore($this->storeId);
+        }
+
+        $packageType = $this->getPackageType($country);
+
+        return [
+            'country'         => $country,
+            'packageType'     => $packageType,
+            'carrierSettings' => $this->carrierSettings->getCarrierSettings($this->quote, $this->storeId, $packageType, $country, $this->getActiveCarriers($country)),
+            'permissive'      => $this->getCapabilities($country)->isPermissive(),
+        ];
     }
 
     /**
@@ -90,6 +123,8 @@ class Checkout
      */
     public function getDeliveryOptions(array $forAddress = []): array
     {
+        $this->loadSessionQuoteIfUnset();
+
         $country = $forAddress['countryId'] ?? null;
 
         if ($country
@@ -98,12 +133,13 @@ class Checkout
         ) {
             $this->setFreeShippingAvailability($this->quote, $forAddress);
         } else {
-            $country = $this->quote->getShippingAddress()->getCountryId()
-                ?? $this->storedAccount->fallbackCountryForStore($this->storeId);
+            $country = null;
         }
 
-        $packageType     = $this->getPackageType($country);
-        $carrierSettings = $this->carrierSettings->getCarrierSettings($this->quote, $this->storeId, $packageType, $country, $this->getActiveCarriers($country));
+        $offer           = $this->getWidgetOffer($country);
+        $country         = $offer['country'];
+        $packageType     = $offer['packageType'];
+        $carrierSettings = $offer['carrierSettings'];
 
         $data = [
             'carrierCode'     => Carrier::CODE,
@@ -184,6 +220,22 @@ class Checkout
         return $packageType;
     }
 
+    private function useQuote(Quote $quote): void
+    {
+        $this->quote                   = $quote;
+        // A quote without a store id resolves as store 0, which is not the same as null.
+        $this->storeId                 = (int) $quote->getStoreId();
+        $this->activeCarriersByCountry = [];
+    }
+
+    /** Use the session's quote unless forQuote() gave one: an observer or an API call may have no session. */
+    private function loadSessionQuoteIfUnset(): void
+    {
+        if (! isset($this->quote)) {
+            $this->useQuote($this->checkoutSession->getQuote());
+        }
+    }
+
     /** @see CapabilitiesLookup::forRequest() for what a null package type asks, and what it must not be used for. */
     private function getCapabilities(string $country, ?string $packageType = null): CapabilitySet
     {
@@ -193,6 +245,8 @@ class Checkout
     /** @return string[] the carriers the checkout offers for $country, see ActiveCarriers */
     public function getActiveCarriers(string $country): array
     {
+        $this->loadSessionQuoteIfUnset();
+
         return $this->activeCarriersByCountry[$country]
             ?? ($this->activeCarriersByCountry[$country] = $this->activeCarriers->forCountry($this->storeId, $country));
     }
@@ -279,6 +333,8 @@ class Checkout
      */
     public function checkPackageType(string $carrierName, string $country): string
     {
+        $this->loadSessionQuoteIfUnset();
+
         // The package-type-agnostic question: this method is what decides the package type, so
         // there is none to narrow by yet.
         $capabilities = $this->getCapabilities($country);

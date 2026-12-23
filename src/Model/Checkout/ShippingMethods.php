@@ -10,8 +10,10 @@ use Magento\Framework\App\ObjectManager;
 use Magento\Quote\Model\QuoteRepository\SaveHandler;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
 use MyParcelNL\Magento\Api\ShippingMethodsInterface;
+use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Model\Carrier\Carrier;
 use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Magento\Service\LogContext;
 
 /**
  * @since 3.0.0
@@ -47,8 +49,18 @@ class ShippingMethods implements ShippingMethodsInterface
             return [];
         }
 
-        // save the delivery options in the quote
-        $adapted = DeliveryOptions::fromWidgetOutput($deliveryOptions[0]);
+        // save the delivery options in the quote; the order observer leaves out what was not offered
+        $adapted = DeliveryOptions::tryFromWidgetOutput((array) $deliveryOptions[0]);
+
+        if (null === $adapted) {
+            Logger::warning(
+                'Checkout sent delivery options that cannot be read',
+                ['delivery_options' => LogContext::shapeOf(json_encode($deliveryOptions[0]) ?: null)]
+            );
+
+            return [];
+        }
+
         $quote = $this->session->getQuote();
         $quote->addData([Config::FIELD_DELIVERY_OPTIONS => json_encode($adapted->toArray(), JSON_THROW_ON_ERROR)]);
         $saver = ObjectManager::getInstance()->get(SaveHandler::class);

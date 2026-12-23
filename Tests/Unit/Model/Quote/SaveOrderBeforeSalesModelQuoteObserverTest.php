@@ -8,6 +8,7 @@ use Magento\Quote\Model\Quote;
 use Magento\Sales\Model\Order;
 use MyParcelNL\Magento\Model\Quote\SaveOrderBeforeSalesModelQuoteObserver;
 use MyParcelNL\Magento\Model\Sales\Repository\DeliveryRepository;
+use MyParcelNL\Magento\Service\CheckoutChoiceGuard;
 use MyParcelNL\Magento\Service\Config;
 
 /**
@@ -15,7 +16,7 @@ use MyParcelNL\Magento\Service\Config;
  *
  * @return array<string, mixed> what the order was given, by field
  */
-function orderDataAfterQuote(?string $stored): array
+function orderDataAfterQuote(?string $stored, ?CheckoutChoiceGuard $guard = null): array
 {
     $quote = Mockery::mock(Quote::class);
     $quote->shouldReceive('hasData')->with(Config::FIELD_DELIVERY_OPTIONS)->andReturnTrue();
@@ -25,7 +26,7 @@ function orderDataAfterQuote(?string $stored): array
 
     $written = [];
     $order   = Mockery::mock(Order::class);
-    $order->shouldReceive('getShippingAddress')->andReturn(new DataObject());
+    $order->shouldReceive('getShippingAddress')->andReturn(new DataObject(['country_id' => 'BE']));
     $order->shouldReceive('setData')->andReturnUsing(static function ($key, $value) use (&$written, $order) {
         $written[$key] = $value;
 
@@ -38,7 +39,7 @@ function orderDataAfterQuote(?string $stored): array
 
     $observer = new Observer(['event' => new DataObject(['quote' => $quote, 'order' => $order])]);
 
-    (new SaveOrderBeforeSalesModelQuoteObserver($delivery))->execute($observer);
+    (new SaveOrderBeforeSalesModelQuoteObserver($delivery, $guard ?? passingCheckoutChoiceGuard()))->execute($observer);
 
     return $written;
 }
@@ -91,4 +92,22 @@ it('gives the order no delivery options when the quote holds none it can read', 
 
     // Without deliveryType the export would read the stored data through its degrade path, label amount included.
     expect(orderDataAfterQuote('{"carrier":"postnl","labelAmount":100000}'))->toBe([]);
+});
+
+it('gives the order only what the checkout offered for the order address', function () {
+    $guard = Mockery::mock(CheckoutChoiceGuard::class);
+    $guard->shouldReceive('keepOffered')->once()
+        ->with(Mockery::type(Quote::class), 'BE', Mockery::on(static fn (array $choice) => 'morning' === $choice['deliveryType']))
+        ->andReturnUsing(static fn ($quote, $country, array $choice) => ['deliveryType' => 'standard'] + $choice);
+
+    $written = orderDataAfterQuote('{"carrier":"postnl","deliveryType":"morning","packageType":"package"}', $guard);
+
+    expect(json_decode($written[Config::FIELD_DELIVERY_OPTIONS], true)['deliveryType'])->toBe('standard');
+});
+
+it('gives the order no delivery options when the check drops the whole choice', function () {
+    $guard = Mockery::mock(CheckoutChoiceGuard::class);
+    $guard->shouldReceive('keepOffered')->once()->andReturnNull();
+
+    expect(orderDataAfterQuote('{"carrier":"dpd","deliveryType":"standard","packageType":"package"}', $guard))->toBe([]);
 });

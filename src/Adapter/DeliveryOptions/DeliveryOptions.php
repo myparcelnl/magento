@@ -235,20 +235,23 @@ class DeliveryOptions
         }, ARRAY_FILTER_USE_BOTH);
     }
 
-    /** Run fromWidgetOutput() on JSON and encode it as toArray(); null when it cannot be read. */
-    public static function normaliseWidgetOutputJson(string $json): ?string
+    /** Run fromWidgetOutput(); null when the widget output cannot be read. */
+    public static function tryFromWidgetOutput(array $data): ?self
     {
-        $data = json_decode($json, true);
-
-        if (! is_array($data)) {
-            return null;
-        }
-
         try {
-            return json_encode(self::fromWidgetOutput($data)->toArray(), JSON_THROW_ON_ERROR);
+            return self::fromWidgetOutput($data);
         } catch (BadMethodCallException|InvalidArgumentException|TypeError $exception) {
             return null;
         }
+    }
+
+    /** Run fromWidgetOutput() on JSON and encode it as toArray(); null when it cannot be read. */
+    public static function normaliseWidgetOutputJson(string $json): ?string
+    {
+        $data    = json_decode($json, true);
+        $adapted = is_array($data) ? self::tryFromWidgetOutput($data) : null;
+
+        return null === $adapted ? null : json_encode($adapted->toArray(), JSON_THROW_ON_ERROR);
     }
 
     /** @return array<string,int> the positive whole length, width and height, in that order */
