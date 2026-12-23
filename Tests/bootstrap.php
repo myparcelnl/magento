@@ -69,7 +69,8 @@ spl_autoload_register(function (string $class) use ($knownStubConstants): void {
     $ns          = substr($class, 0, strrpos($class, '\\'));
     $keyword     = $isInterface ? 'interface' : 'class';
 
-    $body = '';
+    // A no-op constructor, so a module class can call parent::__construct() and a test can use it.
+    $body = $isInterface ? '' : 'public function __construct(...$args) {}';
     foreach ($knownStubConstants[$class] ?? [] as $name => $value) {
         $body .= sprintf('const %s = %s;', $name, var_export($value, true));
     }

@@ -24,7 +24,10 @@ $form     = $block->getNewShipmentForm();
 </div>
 <?php if ($block->hasUnverifiedCapabilities()): ?>
     <div class="message message-warning warning js--mypa-options" style="margin: 10px 0;">
-        <div><?= $escaper->escapeHtml(__('MyParcel could not confirm which options this account has, so every option is shown. An option the account does not carry is refused when the shipment is exported.')) ?></div>
+        <div><?= $escaper->escapeHtml([] === $carriers
+            ? __('MyParcel could not read the carriers of this account, so no carrier is shown. Check the API key.')
+            : __('MyParcel could not confirm which options this account has, so every option is shown. An option the account does not carry is refused when the shipment is exported.')
+        ) ?></div>
     </div>
 <?php endif; ?>
 <?php foreach ($carriers as $carrier): ?>
@@ -65,7 +68,7 @@ $form     = $block->getNewShipmentForm();
                         class="admin__field-label"
                         for="mypa_package_type-<?= $ptName ?>_<?= $escaper->escapeHtmlAttr($carrier['name']) ?>"><?= $escaper->escapeHtml(__($packageType['human'])) ?></label>
                     <?php if (null !== $packageType['weights']): ?>
-                        <span data-for_mypa_package_type="<?= $ptName ?>" data-weight="<?= (int) $block->getDigitalStampWeight() ?>">
+                        <span data-for_mypa_package_type="<?= $ptName ?>" data-weight="<?= (int) $block->getDigitalStampWeight($carrier['name']) ?>">
                             <select
                                 name="mypa_digital_stamp_weight"
                                 id="mypa_digital_stamp_weight_<?= $escaper->escapeHtmlAttr($carrier['name']) ?>"

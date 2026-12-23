@@ -72,7 +72,6 @@ Automate 'Insurance € 500',Automatiseer 'Verzekerd tot € 500'
 Automate 'Insure shipments to Belgium',Automatiseer 'Verzeker zendingen naar België'
 Automate Priority delivery (mailbox),Automatiseer Prio levering (brievenbus)
 Automatically enable priority delivery for mailbox packages during export,Automatisch prioriteitslevering inschakelen voor brievenbuspakketten tijdens export
-Note: Monday delivery is only possible when the package is delivered before 15.00 on Saturday at the designated PostNL locations.,Let op: Maandagbezorging is alleen mogelijk als het pakket op zaterdag voor 15.00 uur is afgeleverd op de daarvoor bestemde PostNL locaties.
 'Signature on receipt' operates above a certain order total amount,'Handtekening voor ontvangst' wordt geactiveerd als het totaal bedrag meer is dan bovenstaande bedrag
 The age check is intended for parcel shipments for which the recipient must show 18+ by means of a proof of identity. With this shipping option Signature on receipt and Only recipient are included. The age 18+ is further excluded from the delivery options morning and evening delivery.,De leeftijdscontrole is bedoeld voor pakketzendingen waarvoor de ontvanger 18+ dient te tonen door middel van een identiteitsbewijs. Bij deze verzendoptie zijn handtekening voor ontvangst en alleen ontvanger inbegrepen. De leeftijd van 18+ is verder uitgesloten van de bezorgopties 's morgens en 's avonds.
 'Insurance € 500' operates above a certain order total amount.,'Verzekerd tot € 500' wordt geactiveerd als het totaal bedrag meer is dan bovenstaande bedrag.
@@ -98,8 +97,6 @@ If age check is active then the evening delivery is not possible,Als de leeftijd
 If age check is active then the morning delivery is not possible,Als de leeftijdscontrole actief is dan is ochtendbezorging niet mogelijk
 Morning delivery fee,Ochtendlevering kosten
 Evening delivery active,Avondlevering ingeschakeld
-Monday delivery,Maandag levering
-Delivery on monday may require special conditions compared to other (week)days including but not limited to fee and cutoff time.,"Levering op maandag kan speciale voorwaarden vereisen in vergelijking met andere (week)dagen, waaronder maar niet beperkt tot kosten en laatste bestelmoment."
 Number of days,Aantal dagen
 Delivery enabled,Bezorging ingeschakeld
 Receipt code,Ontvangstcode
@@ -165,6 +162,7 @@ Installation and configuration manual,Installatie en configuratie handleiding
 Full changelog,Volledige release notes
 Installation and configuration instructions,Installatie en configuratie handleiding
 Do you want to know what they are doing in the near future? Below you can find the schedule for Magento 2. Do you have any suggestions or ideas? They are always welcome. That way we will continue to improve the extension together.,Wil je weten waar ze de komende tijd mee bezig zijn? Hieronder vind je de planning voor Magento 2. Heb je zelf suggesties of ideeën? Ze zijn altijd welkom. Op die manier blijven we samen de extensie verbeteren.
+API key,API key
 API key is not known. Go to the settings in the backoffice to create an API key. Fill the API key in the settings.,API key is niet bekend. Ga naar de instellingen in de backoffice om een API key te maken. Vul de API key in bij de instellingen.
 Basic settings,Basis instellingen
 Delivery settings,Bezorging
@@ -364,7 +362,6 @@ Pop-up map title,Titel pop-up kaart
 Pop-up map open button text,Tekst knop 'kaart openen' pop-up
 Pop-up map confirm button text,Tekst bevestigingsknop pop-up kaart
 Delivery options header,Bezorgopties koptekst
-Monday delivery title,Titel maandagbezorging
 Receipt code title,Titel ontvangstcode
 Exclude parcel lockers,Pakketkluizen uitsluiten
 Price shown in delivery options,Prijs getoond in bezorgopties
@@ -389,7 +386,6 @@ Insure orders up to (Local),Verzeker bestellingen tot (Lokaal)
 Insure orders up to (ROW),Verzeker bestellingen tot (Rest van wereld)
 International mailbox,Internationale brievenbus
 Mode,Modus
-Monday delivery fee,Maandag levering kosten
 Only recipient,Alleen ontvanger
 Only recipient fee,Alleen ontvanger kosten
 Only recipient from price (€),Alleen ontvanger vanaf prijs (€)
@@ -398,11 +394,11 @@ Pickup at DHL location,Ophalen bij een DHL locatie
 Pickup at DPD location,Ophalen bij een DPD locatie
 Pickup at GLS location,Ophalen bij een GLS locatie
 PostNL settings,PostNL instellingen
+%1 settings,%1 instellingen
 Priority delivery fee,Prio levering kosten
 Priority delivery title,Prio levering titel
 Receipt code from price (€),Ontvangstcode vanaf prijs (€)
 Saturday delivery,Zaterdag bezorging
-Saturday delivery fee,Zaterdag bezorging kosten
 Signature from price (€),Handtekening voor ontvangst vanaf prijs (€)
 Small Package settings,Klein pakket instellingen
 Small Package weight,Klein pakket gewicht
@@ -455,7 +451,7 @@ A token is currently configured at this scope.,Er is op dit bereik momenteel een
 Covers every store not tokened separately at website or store-view scope.,Dekt elke store die niet apart op website- of store-view-bereik een eigen token heeft.
 24 hour priority,Prio levering
 "When enabled, the 24 hour priority checkbox will be shown in the checkout when this product is in the cart, even when the general priority delivery setting is off.","Indien ingeschakeld wordt de checkbox prio levering in de checkout getoond wanneer dit product in de winkelwagen zit, ook als de algemene prio levering instelling uit staat."
-"Your API key was saved, but the MyParcel account settings could not be imported: %1. Check the API key, then use the Import MyParcel Backoffice settings button.","Uw API key is opgeslagen, maar de MyParcel-accountinstellingen konden niet worden geïmporteerd: %1. Controleer de API key en gebruik daarna de knop MyParcel Backoffice-instellingen importeren."
+"Your API key was saved, but the MyParcel account settings could not be imported: %1. Check the API key.","Uw API key is opgeslagen, maar de MyParcel-accountinstellingen konden niet worden geïmporteerd: %1. Controleer de API key."
 "MyParcel could not confirm which options this account has, so every option is shown. An option the account does not carry is refused when the shipment is exported.","MyParcel kon niet vaststellen welke opties dit account heeft, daarom worden alle opties getoond. Een optie die het account niet heeft, wordt geweigerd bij het exporteren van de zending."
 No standard weight,Geen standaardgewicht
 Create MyParcel consignment,MyParcel zending aanmaken
@@ -502,7 +498,7 @@ An unexpected error occurred. Please check the log.,Er is een onverwachte fout o
 Configuration scope id must be a number.,Het id van het configuratiebereik moet een getal zijn.
 "Configuration scope ""%1"" has no id %2.","Configuratiebereik ""%1"" heeft geen id %2."
 Customs declaration: %1,Douaneaangifte: %1
-"carrier ""%1"" is not one this module knows","vervoerder ""%1"" is niet bekend in deze module"
+"carrier ""%1"" is not one the SDK knows","vervoerder ""%1"" is niet bekend bij de SDK"
 This order is a pickup but its pickup location cannot be read (%1),"Deze bestelling wordt opgehaald, maar de afhaallocatie kan niet worden gelezen (%1)"
 this order is a pickup but carries no pickup location,"deze bestelling wordt opgehaald, maar heeft geen afhaallocatie"
 %1 label file(s) could not be merged. Please check the log.,%1 labelbestand(en) konden niet worden samengevoegd. Controleer het log.
@@ -518,3 +514,15 @@ this order is a pickup but carries no pickup location,"deze bestelling wordt opg
 "Careful: product weight is not a global attribute in this installation, so a product can weigh a different number per scope. MyParcel still reads every one of them with the unit above.","Let op: productgewicht is in deze installatie geen globaal attribuut, dus een product kan per scope een ander getal wegen. MyParcel leest ze toch allemaal met de eenheid hierboven."
 Additional insurance,Extra verzekering
 Drop off at a postal point,Zelf afgeven bij een postpunt
+"Automate 'Fresh food'","Automatiseer 'Verse producten'"
+"Automate 'Frozen'","Automatiseer 'Bevroren'"
+"Automate 'Same day delivery'","Automatiseer 'Zelfde dag bezorgd'"
+"Automate 'Additional insurance'","Automatiseer 'Extra verzekering'"
+"Automate 'Drop off at a postal point'","Automatiseer 'Zelf afgeven bij een postpunt'"
+"Automate 'No tracking'","Automatiseer 'Geen track & trace'"
+"Automate 'Saturday delivery'","Automatiseer 'Zaterdag bezorging'"
+"This carrier needs a module update before orders can ship with it.","Deze vervoerder heeft een module-update nodig voordat er zendingen mee verstuurd kunnen worden."
+"MyParcel could not read the carriers of this account, so no carrier is shown. Check the API key.","MyParcel kon de vervoerders van dit account niet lezen, daarom wordt geen vervoerder getoond. Controleer de API key."
+"%1 needs a module update before orders can ship with it","%1 heeft een module-update nodig voordat er zendingen mee verstuurd kunnen worden"
+MyParcel Backoffice settings imported. Reload the page to see them. Save your other changes first: a reload does not keep them.,MyParcel Backoffice-instellingen geïmporteerd. Laad de pagina opnieuw om ze te zien. Sla eerst je andere wijzigingen op: opnieuw laden bewaart ze niet.
+Reload the page,Pagina opnieuw laden

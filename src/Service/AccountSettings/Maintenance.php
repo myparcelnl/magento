@@ -138,8 +138,7 @@ class Maintenance
      */
     private function collectKey(array &$keys, string $value): void
     {
-        $value = trim($value);
-
+        // As stored, not trimmed: the importer and every reader fingerprint the key as it is.
         if ('' !== $value) {
             $keys[$value] = true;
         }
