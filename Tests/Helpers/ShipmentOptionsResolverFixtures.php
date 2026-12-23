@@ -12,6 +12,7 @@ use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Magento\Service\Dating;
 use MyParcelNL\Magento\Service\ShipmentOptionsResolver;
 
 /**
@@ -39,6 +40,7 @@ function createShipmentOptions(
 
     $objectManager = Mockery::mock(ObjectManagerInterface::class);
     $objectManager->shouldReceive('get')->with(Config::class)->andReturn($config);
+    $objectManager->shouldReceive('get')->with(Dating::class)->andReturn(datingOn(date('Y-m-d')));
 
     // Absent on purpose when no provider is supplied: the resolver must fall open on a capabilities
     // lookup it cannot make, and a test that stubs one would not prove that.
@@ -54,6 +56,7 @@ function createShipmentOptions(
     $defaultOptions->shouldReceive('hasOptionSet')->andReturn($defaultOptionSet)->byDefault();
     $defaultOptions->shouldReceive('hasDefaultOption')->andReturn($defaultOptionSet)->byDefault();
     $defaultOptions->shouldReceive('getDefaultInsurance')->andReturn(0)->byDefault();
+    $defaultOptions->shouldReceive('getSourceOf')->andReturn(null)->byDefault();
 
     $deliveryOptions = storedDeliveryOptions($storedDeliveryOptions);
 
@@ -161,11 +164,13 @@ function createLabelDescriptionResolver(?array $shipmentItems, string $template,
         ->with(Config::class)
         ->andReturn(createConfig(['print/label_description' => $template]));
     $objectManager->shouldReceive('get')->with(ResourceConnection::class)->andReturn($resource);
+    $objectManager->shouldReceive('get')->with(Dating::class)->andReturn(datingOn(date('Y-m-d')));
 
     // resolve() also reads insurance and the toggles; they stay off here.
     $defaultOptions = Mockery::mock(DefaultOptions::class);
     $defaultOptions->shouldReceive('getDefaultInsurance')->andReturn(0);
     $defaultOptions->shouldReceive('hasOptionSet')->andReturn(false);
+    $defaultOptions->shouldReceive('getSourceOf')->andReturn(null);
 
     $resolver = new ShipmentOptionsResolver(
         $defaultOptions,

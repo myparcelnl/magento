@@ -21,6 +21,7 @@ function orderDataAfterQuote(?string $stored): array
     $quote->shouldReceive('hasData')->with(Config::FIELD_DELIVERY_OPTIONS)->andReturnTrue();
     $quote->shouldReceive('getData')->with(Config::FIELD_DELIVERY_OPTIONS)->andReturn($stored);
     $quote->shouldReceive('getShippingAddress')->andReturn(new DataObject(['shipping_method' => 'myparcel_postnl']));
+    $quote->shouldReceive('getId')->andReturn(9);
 
     $written = [];
     $order   = Mockery::mock(Order::class);
@@ -51,11 +52,43 @@ it('copies no delivery options from an empty column', function (?string $stored)
 ]);
 
 it('copies the delivery options, drop-off day and carrier of a choice', function () {
-    $json = '{"carrier":"postnl","deliveryType":"standard"}';
+    $written = orderDataAfterQuote('{"carrier":"postnl","deliveryType":"standard"}');
+    $stored  = json_decode($written[Config::FIELD_DELIVERY_OPTIONS], true);
 
-    expect(orderDataAfterQuote($json))->toBe([
-        Config::FIELD_DELIVERY_OPTIONS => $json,
-        Config::FIELD_DROP_OFF_DAY     => '2026-11-25',
-        Config::FIELD_MYPARCEL_CARRIER => 'postnl',
+    expect($stored)->toMatchArray(['carrier' => 'postnl', 'deliveryType' => 'standard', 'isPickup' => false])
+        ->and($written[Config::FIELD_DROP_OFF_DAY])->toBe('2026-11-25')
+        ->and($written[Config::FIELD_MYPARCEL_CARRIER])->toBe('postnl');
+});
+
+/** The quote holds the widget's output; the order must store an unticked option as inherit. */
+it('stores an option the customer did not tick as inherit on the order', function () {
+    $raw = json_encode([
+        'carrier'         => 'postnl',
+        'deliveryType'    => 'standard',
+        'shipmentOptions' => ['signature' => false, 'onlyRecipient' => true],
     ]);
+
+    expect(json_decode(orderDataAfterQuote($raw)[Config::FIELD_DELIVERY_OPTIONS], true)['shipmentOptions'])
+        ->toMatchArray(['signature' => null, 'only_recipient' => true]);
+});
+
+it('copies no field to the order that only the merchant sets', function () {
+    $raw = json_encode([
+        'carrier'            => 'postnl',
+        'deliveryType'       => 'standard',
+        'labelAmount'        => 100000,
+        'digitalStampWeight' => 2000,
+        'physicalProperties' => ['height' => 99999],
+        'merchantOptions'    => ['large_format'],
+    ]);
+
+    expect(json_decode(orderDataAfterQuote($raw)[Config::FIELD_DELIVERY_OPTIONS], true))
+        ->not->toHaveKeys(['labelAmount', 'digitalStampWeight', 'physicalProperties', 'merchantOptions']);
+});
+
+it('gives the order no delivery options when the quote holds none it can read', function () {
+    mockLoggerFacade()->shouldReceive('warning')->once();
+
+    // Without deliveryType the export would read the stored data through its degrade path, label amount included.
+    expect(orderDataAfterQuote('{"carrier":"postnl","labelAmount":100000}'))->toBe([]);
 });

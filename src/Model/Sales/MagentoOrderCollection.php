@@ -126,16 +126,11 @@ class MagentoOrderCollection extends MagentoCollection
          * @var Shipment $shipment
          */
         foreach ($this->getShipmentsCollection() as $shipment) {
-            $i = 1;
-
             if (
                 ! isset($withTrack[(int) $shipment->getId()]) ||
                 $this->getOption('create_track_if_one_already_exist')
             ) {
-                while ($i <= $this->getOption('label_amount')) {
-                    $this->setNewMagentoTrack($shipment);
-                    $i++;
-                }
+                $this->setNewMagentoTracks($shipment);
             }
         }
 
@@ -154,6 +149,20 @@ class MagentoOrderCollection extends MagentoCollection
     {
         $builder   = new FulfilmentOrderBuilder($this->objectManager);
         $chunkSize = $this->config->getExportChunkSize();
+        $sentAgain = [];
+
+        // Sent again on purpose, but said: MyParcel creates a second order for each one.
+        foreach ($this->getOrders() as $magentoOrder) {
+            if ($magentoOrder->getData('myparcel_uuid')) {
+                $sentAgain[] = (string) $magentoOrder->getIncrementId();
+            }
+        }
+
+        if ($sentAgain) {
+            $this->messageManager->addNoticeMessage(
+                __('These orders were already sent to MyParcel before, and are sent again: %1', implode(', ', $sentAgain))
+            );
+        }
 
         foreach ($this->ordersByApiKey() as $magentoOrders) {
             foreach (array_chunk($magentoOrders, $chunkSize) as $chunk) {

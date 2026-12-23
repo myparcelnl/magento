@@ -11,9 +11,14 @@
         <css src="MyParcelNL_Magento::css/massaction-options.css"/>
     </head>
     <body>
-        <referenceBlock name="order_tab_info">
-            <block class="MyParcelNL\Magento\Block\Sales\View" name="order_shipping_view" template="order_view.phtml"/>
-        </referenceBlock>
+        <!-- The shipment page has no order_tab_info block; its form renders this container. -->
+        <referenceContainer name="extra_shipment_info">
+            <block class="MyParcelNL\Magento\Block\Sales\View" name="order_shipping_view" template="order_view.phtml">
+                <arguments>
+                    <argument name="hide_shipping_method" xsi:type="boolean">true</argument>
+                </arguments>
+            </block>
+        </referenceContainer>
         <referenceContainer name="content">
             <block class="MyParcelNL\Magento\Block\Sales\ShipmentAction" name="myparcel.order" template="shipment_view_action.phtml" after="-" />
         </referenceContainer>

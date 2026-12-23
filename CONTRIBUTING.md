@@ -11,11 +11,12 @@ option, update the SDK first. The key in the request body comes from `ShipmentOp
 module keeps no alias.
 
 An option that capabilities offer needs no code. `CapabilitySet::optionsFor()` derives its module
-name from the capabilities response key (`noTracking` becomes `no_tracking`). The New Shipment form
-renders it under a label read from that name, and `MagentoCollection` reads its checkbox through
-`mypa_rendered_options[]`. `ShipmentOptionsResolver::resolve()` decides it, and
-`OrderShipmentOptions` sends it. Combination rules come from the capabilities `requires` and
-`excludes`, which `resolve()` applies. The settings form adds an `Automate '<label>'` toggle for it.
+name from the capabilities response key (`noTracking` becomes `no_tracking`). The shipment options
+modal renders it under a label read from that name and stores it on the order. `ShipmentOptionsResolver::resolve()`
+decides it, and `OrderShipmentOptions` sends it when the SDK has a setter. Combination rules come from
+the capabilities `requires` and `excludes`, which `resolve()` applies. At export, the module leaves
+off an option that capabilities do not offer for the shipment. The settings form adds an
+`Automate '<label>'` toggle for it, or `<label>` and `<label> fee` for a mailbox option.
 
 The option's label and each settings form text is a msgid with a row in every locale file in `i18n/`
 except `en_US.csv`. The form builds some msgids from the label, so a new label needs a row for each of

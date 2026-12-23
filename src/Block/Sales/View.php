@@ -26,10 +26,12 @@ use Magento\Framework\Registry;
 use Magento\Sales\Block\Adminhtml\Order\AbstractOrder;
 use Magento\Sales\Helper\Admin;
 use Magento\Sales\Model\Order;
+use Magento\Sales\Model\Order\Shipment;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptionsFactory;
-use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
+use MyParcelNL\Magento\Facade\Logger;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\LogContext;
 use MyParcelNL\Magento\Service\TrackTrace\LinkResolver;
@@ -38,19 +40,42 @@ use Throwable;
 
 class View extends AbstractOrder
 {
-    private LinkResolver $links;
+    private LinkResolver  $links;
+    private StoredAccount $storedAccount;
+    private Registry      $registry;
 
     public function __construct(
         Context      $context,
         Registry     $registry,
         Admin        $adminHelper,
-        LinkResolver $links,
-        array        $data = []
+        LinkResolver  $links,
+        StoredAccount $storedAccount,
+        array         $data = []
     )
     {
         parent::__construct($context, $registry, $adminHelper, $data);
 
-        $this->links = $links;
+        $this->links         = $links;
+        $this->storedAccount = $storedAccount;
+        $this->registry      = $registry;
+    }
+
+    /** The page's order; a shipment page registers only the shipment, so its order comes from there. */
+    public function getOrder()
+    {
+        $shipment = $this->registry->registry('current_shipment');
+
+        if ($shipment instanceof Shipment && null === $this->registry->registry('current_order')) {
+            return $shipment->getOrder();
+        }
+
+        return parent::getOrder();
+    }
+
+    /** Order v1 sends the order to MyParcel, which makes the label in its backoffice. */
+    public function hasOrderV1(Order $order): bool
+    {
+        return $this->storedAccount->hasOrderV1ForStore((int) $order->getStoreId());
     }
 
     /**
@@ -89,10 +114,12 @@ class View extends AbstractOrder
             return '';
         }
 
-        $deliveryOptions = DeliveryOptionsFactory::create((array) $data);
-        $returnString    = '';
+        $returnString = '';
 
+        // Inside the try: a parse error must not drop the block, which holds the export error and the options button.
         try {
+            $deliveryOptions = DeliveryOptionsFactory::create((array) $data);
+
             if ($deliveryOptions->isPickup()) {
                 $returnString = htmlentities($this->getCheckoutOptionsPickupHtml($deliveryOptions));
             }

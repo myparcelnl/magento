@@ -22,9 +22,9 @@ use MyParcelNL\Sdk\Services\CountryService;
  *
  * @return object{collection: MagentoOrderCollection, chunks: array} filled once setFulfilment() runs
  */
-function ppsChunkCollection(array $storeIdsByIncrementId, $chunkSize = null): object
+function ppsChunkCollection(array $storeIdsByIncrementId, $chunkSize = null, array $sentBefore = []): object
 {
-    $did = new class { public array $chunks = []; public array $options = []; public $collection = null; };
+    $did = new class { public array $chunks = []; public array $options = []; public $collection = null; public array $notices = []; };
 
     $config = createConfig(['print/export_chunk_size' => $chunkSize]);
 
@@ -46,13 +46,23 @@ function ppsChunkCollection(array $storeIdsByIncrementId, $chunkSize = null): ob
         $order = Mockery::mock(Order::class);
         $order->shouldReceive('getStoreId')->andReturn($storeId);
         $order->shouldReceive('getIncrementId')->andReturn((string) $incrementId);
+        $order->shouldReceive('getData')->with('myparcel_uuid')
+            ->andReturn(in_array((string) $incrementId, $sentBefore, true) ? 'uuid-' . $incrementId : null);
         $orders[] = $order;
     }
+
+    $messages = Mockery::mock(\Magento\Framework\Message\ManagerInterface::class);
+    $messages->shouldReceive('addNoticeMessage')->andReturnUsing(static function ($message) use ($did) {
+        $did->notices[] = (string) $message;
+
+        return null;
+    });
 
     $did->collection = orderCollectionOver([], [
         Config::class              => $config,
         ShipmentApiProvider::class => $apiProvider,
         FulfilmentExport::class    => $fulfilmentExport,
+        \Magento\Framework\Message\ManagerInterface::class => $messages,
         Weight::class              => new Weight($config),
         FulfilmentRecipients::class => new FulfilmentRecipients(new RecipientFields()),
         CountryService::class      => new CountryService(),
@@ -107,4 +117,15 @@ it('hands the admin options of the collection to every chunk', function () {
         ->and($did->options[0])->toBe($did->collection->getOptions())
         ->and($did->options[0]['package_type'])->toBe('mailbox')
         ->and($did->options[1])->toBe($did->collection->getOptions());
+});
+
+it('sends an order again, and says which orders were sent before', function () {
+    $did = ppsChunkCollection(['1' => 1, '2' => 1], 10, ['2']);
+
+    $did->collection->setFulfilment();
+
+    expect($did->chunks)->toBe([['1', '2']])
+        ->and($did->notices)->toHaveCount(1)
+        ->and($did->notices[0])->toContain('2')
+        ->and($did->notices[0])->not->toContain('1,');
 });

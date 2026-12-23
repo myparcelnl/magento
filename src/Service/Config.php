@@ -38,11 +38,11 @@ class Config extends AbstractHelper
     public const FIELD_DROP_OFF_DAY                 = 'drop_off_day';
     public const FIELD_MYPARCEL_CARRIER             = 'myparcel_carrier';
     public const FIELD_DELIVERY_OPTIONS             = 'myparcel_delivery_options';
+    public const FIELD_EXPORT_ERROR                 = 'myparcel_export_error';
     public const FIELD_TRACK_STATUS                 = 'track_status';
     public const FIELD_MYPARCEL_UUID                = 'myparcel_uuid';
     /** The track_status of an order that the Order v1 API confirmed. */
     public const ORDER_STATUS_EXPORTED              = 'Exported';
-    public const DEFAULT_LABEL_AMOUNT               = 1;
     public const MYPARCEL_TRACK_TITLE               = 'MyParcel';
     /** The mypa_request_type of an export that makes concepts and no labels. */
     public const REQUEST_TYPE_CONCEPT               = 'concept';

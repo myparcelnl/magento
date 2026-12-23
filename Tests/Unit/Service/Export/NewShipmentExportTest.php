@@ -8,6 +8,7 @@ use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
 use MyParcelNL\Magento\Model\Shipment\BuiltShipment;
 use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Magento\Service\Export\ExportErrorRecorder;
 use MyParcelNL\Magento\Service\Export\ExportReport;
 use MyParcelNL\Magento\Service\Export\NewShipmentExport;
 use MyParcelNL\Magento\Service\Export\ShipmentBuilder;
@@ -50,7 +51,8 @@ function ppsShipmentExport(
         Mockery::mock(ShipmentTracks::class),
         Mockery::mock(ShipmentExportService::class),
         Mockery::mock(ShipmentBuilderFactory::class),
-        Mockery::mock(ManagerInterface::class)
+        Mockery::mock(ManagerInterface::class),
+        Mockery::spy(ExportErrorRecorder::class)
     );
 }
 
@@ -129,11 +131,21 @@ it('leaves the grid alone when the PPS export did not confirm the order', functi
  * A new track has no consignment id; createConcepts() stores one per built shipment, from
  * $run['storedIds'] by position (null: the API refused it), else 11, 12, ...
  *
+ * @param int|null $labelAmount the label amount in the order's delivery options; null stores none
  * @param array{storedIds?: array<int,int|null>, multiCollo?: bool, failAtCollo?: int} $run
- * @return object{factoryArguments: array, builds: array, concepts: array, addedTracks: array, written: array, errors: array, multiColloArguments: array, order: object}
+ *
+ * @return object{factoryArguments: array, builds: array, concepts: array, addedTracks: array, written: array, errors: array, multiColloArguments: array, order: object, recorder: object, report: ?ExportReport}
  */
-function labelExportRun(array $options, array $columns = ['track_status' => '', 'track_number' => ''], array $run = []): object
+function labelExportRun(
+    array $options,
+    array $columns = ['track_status' => '', 'track_number' => ''],
+    ?int  $labelAmount = null,
+    array $run = []
+): object
 {
+    // DefaultOptions reads the label amount, and takes Config from the object manager.
+    mockLoggerFacade([Config::class => createConfig()]);
+
     $did = new class {
         public array $factoryArguments = [];
         public array $builds = [];
@@ -144,7 +156,10 @@ function labelExportRun(array $options, array $columns = ['track_status' => '', 
         public array $multiColloArguments = [];
         public array $set = [];
         public $order = null;
+        public $recorder = null;
+        public ?ExportReport $report = null;
     };
+    $did->recorder = Mockery::spy(ExportErrorRecorder::class);
     $consignmentIdOf = new SplObjectStorage();
 
     $storedAccount = Mockery::mock(StoredAccount::class);
@@ -158,7 +173,11 @@ function labelExportRun(array $options, array $columns = ['track_status' => '', 
         return true;
     });
 
-    $did->order = orderRecordingSetData($did->set, ['getIncrementId' => '100000007']);
+    $did->order = orderRecordingSetData(
+        $did->set,
+        ['getIncrementId' => '100000007']
+        + (null === $labelAmount ? [] : ['deliveryOptions' => json_encode(['deliveryType' => 'standard', 'labelAmount' => $labelAmount])])
+    );
     $shipment   = createShipment(['getOrder' => $did->order, 'getTracksCollection' => []]);
     $shipment->shouldReceive('addTrack')->andReturnUsing(static function ($track) use ($did, $shipment) {
         $did->addedTracks[] = $track;
@@ -210,7 +229,7 @@ function labelExportRun(array $options, array $columns = ['track_status' => '', 
                     : 11 + $index;
             }
 
-            return new ExportReport();
+            return $did->report = new ExportReport();
         }
     );
 
@@ -245,26 +264,29 @@ function labelExportRun(array $options, array $columns = ['track_status' => '', 
         $shipmentTracks,
         $exportService,
         $builderFactory,
-        $messageManager
+        $messageManager,
+        $did->recorder
     ))->export($shipment, $collection);
 
     return $did;
 }
 
-it('builds one label per collo for the order and drops a carrier that is false', function () {
-    $did = labelExportRun(['label_amount' => 2, 'carrier' => false, 'package_type' => 'package']);
+it('builds one label per collo for the order', function () {
+    $did = labelExportRun(['package_type' => 'package'], ['track_status' => '', 'track_number' => ''], 2);
 
     expect($did->factoryArguments)->toBe([['order' => $did->order]])
         ->and(array_column($did->builds, 'collo'))->toBe([1, 2])
-        ->and($did->builds[0]['options'])->toBe(['label_amount' => 2, 'package_type' => 'package'])
+        ->and($did->builds[0]['options'])->toBe(['package_type' => 'package'])
         ->and($did->concepts)->toHaveCount(1)
         ->and($did->concepts[0])->toHaveCount(2)
         ->and($did->addedTracks)->toHaveCount(2)
         ->and(array_column($did->written, 0))->toBe([7]);
+
+    $did->recorder->shouldHaveReceived('record')->once()->with($did->report, $did->concepts[0]);
 });
 
 it('adds a track only for the shipments the API gave a consignment id', function () {
-    $did = labelExportRun(['label_amount' => 3], ['track_status' => '', 'track_number' => ''], ['storedIds' => [11, null, 13]]);
+    $did = labelExportRun([], ['track_status' => '', 'track_number' => ''], 3, ['storedIds' => [11, null, 13]]);
 
     $tracks = array_map(static fn($built) => $built->getTrack(), $did->concepts[0]);
 
@@ -272,7 +294,7 @@ it('adds a track only for the shipments the API gave a consignment id', function
 });
 
 it('sends one multicollo shipment instead of a shipment per collo when the carrier takes one', function () {
-    $did = labelExportRun(['label_amount' => 3], ['track_status' => '', 'track_number' => ''], ['multiCollo' => true]);
+    $did = labelExportRun([], ['track_status' => '', 'track_number' => ''], 3, ['multiCollo' => true]);
 
     expect(array_column($did->builds, 'collo'))->toBe([1])
         ->and($did->multiColloArguments[1])->toBe(3)
@@ -283,15 +305,18 @@ it('sends one multicollo shipment instead of a shipment per collo when the carri
 });
 
 it('names the order and sends nothing when a collo cannot be built', function () {
-    $did = labelExportRun(['label_amount' => 2], ['track_status' => '', 'track_number' => ''], ['failAtCollo' => 2]);
+    $did = labelExportRun([], ['track_status' => '', 'track_number' => ''], 2, ['failAtCollo' => 2]);
 
     expect($did->errors)->toBe(['100000007: Weight is missing'])
         ->and($did->concepts)->toBe([])
         ->and($did->addedTracks)->toBe([])
         ->and($did->written)->toBe([]);
+
+    $did->recorder->shouldHaveReceived('write')->once()->with($did->order, 'Weight is missing');
+    $did->recorder->shouldNotHaveReceived('record');
 });
 
-it('builds one label when the options carry no label amount', function () {
+it('builds one label when the order carries no label amount', function () {
     $did = labelExportRun(['carrier' => 'postnl']);
 
     expect(array_column($did->builds, 'collo'))->toBe([1])
@@ -302,7 +327,7 @@ it('writes the two grid columns without saving the order', function () {
     // $order->save() rewrote every column of a possibly stale order and re-synced the grid for it.
     // save() is deliberately left unstubbed: a call to it fails this test.
     $columns = ['track_status' => 'status_3', 'track_number' => '["3SA"]'];
-    $did     = labelExportRun(['label_amount' => 1], $columns);
+    $did     = labelExportRun([], $columns);
 
     // Set as well as written: Magento saves this order again after the observer.
     expect($did->written)->toBe([[7, $columns]])
@@ -310,7 +335,7 @@ it('writes the two grid columns without saving the order', function () {
 });
 
 it('does not blank a column on the order that the tracks cannot fill', function () {
-    $did = labelExportRun(['label_amount' => 1], ['track_status' => 'status_3', 'track_number' => '']);
+    $did = labelExportRun([], ['track_status' => 'status_3', 'track_number' => '']);
 
     expect($did->set)->toBe(['track_status' => 'status_3']);
 });

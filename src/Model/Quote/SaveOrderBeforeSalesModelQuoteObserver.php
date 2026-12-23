@@ -25,9 +25,12 @@ use Magento\Framework\Event\Observer;
 use Magento\Framework\Event\ObserverInterface;
 use Magento\Quote\Model\Quote;
 use Magento\Sales\Model\Order;
+use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
+use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Model\Carrier\Carrier;
 use MyParcelNL\Magento\Model\Sales\Repository\DeliveryRepository;
 use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Magento\Service\LogContext;
 use MyParcelNL\Sdk\Support\Str;
 
 class SaveOrderBeforeSalesModelQuoteObserver implements ObserverInterface
@@ -73,11 +76,24 @@ class SaveOrderBeforeSalesModelQuoteObserver implements ObserverInterface
                 return $this;
             }
 
-            $deliveryOptions = json_decode($jsonDeliveryOptions, true) ?? [];
+            // The quote holds what the customer sent, so the order takes only the widget's fields from it.
+            $stored              = $jsonDeliveryOptions;
+            $jsonDeliveryOptions = DeliveryOptions::normaliseWidgetOutputJson($stored);
+
+            if (null === $jsonDeliveryOptions) {
+                Logger::warning(
+                    'Quote holds delivery options that cannot be read; the order gets none',
+                    ['quote' => $quote->getId(), 'delivery_options' => LogContext::shapeOf($stored)]
+                );
+
+                return $this;
+            }
+
+            $deliveryOptions = json_decode($jsonDeliveryOptions, true);
 
             $order->setData(Config::FIELD_DELIVERY_OPTIONS, $jsonDeliveryOptions);
 
-            $dropOffDay = $this->delivery->getDropOffDayFromDeliveryOptions($deliveryOptions);
+            $dropOffDay = $this->delivery->getDropOffDayFromDeliveryOptions($deliveryOptions, $order);
             $order->setData(Config::FIELD_DROP_OFF_DAY, $dropOffDay);
 
             $selectedCarrier = $this->delivery->getCarrierFromDeliveryOptions($deliveryOptions);
