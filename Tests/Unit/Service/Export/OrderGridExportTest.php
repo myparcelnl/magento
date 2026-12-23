@@ -53,11 +53,11 @@ function createShipmentsModeCollection(string $requestType): MagentoOrderCollect
     return $collection;
 }
 
-it('reads the request options, then sends whole orders for order v1 accounts and makes no shipments or concepts', function () {
+it('sends whole orders for order v1 accounts and makes no shipments or concepts', function () {
     $collection = Mockery::mock(MagentoOrderCollection::class);
     $collection->shouldReceive('setOrderCollection')->once()->with(Mockery::type(OrderCollection::class))->andReturnSelf();
-    $collection->shouldReceive('setOptionsFromParameters')->once()->ordered()->andReturnSelf();
-    $collection->shouldReceive('setFulfilment')->once()->ordered()->andReturnSelf();
+    $collection->shouldReceive('setOptionsFromParameters')->once()->andReturnSelf();
+    $collection->shouldReceive('setFulfilment')->once()->andReturnSelf();
     $collection->shouldNotReceive('setNewMagentoShipment', 'createMyParcelConcepts');
 
     expect(buildOrderGridExport([1 => true, 2 => true])->export($collection, ['1', '2']))->toBeFalse();

@@ -27,9 +27,7 @@ function buildPpsOrder(string $incrementId): FulfilmentOrder
         createFulfilmentMagentoOrder(
             ['carrier' => CarrierPostNL::NAME, 'deliveryType' => 'standard'],
             ['getIncrementId' => $incrementId]
-        ),
-        []
-    );
+        ));
 }
 
 /** Create the answer of the Order v1 API that confirms these increment ids, each with uuid "uuid-<increment id>". */
@@ -197,11 +195,11 @@ function runPpsChunk(
     $builder = Mockery::mock(FulfilmentOrderBuilder::class);
 
     foreach ($magentoOrders as $order) {
-        $builder->shouldReceive('build')->with($order, Mockery::any())
+        $builder->shouldReceive('build')->with($order)
             ->andReturn($builtByIncrementId[$order->getIncrementId()]);
     }
 
-    $export->exportChunk($builder, $magentoOrders, []);
+    $export->exportChunk($builder, $magentoOrders);
 
     return [
         'errors'   => $did->errors,

@@ -20,7 +20,7 @@ use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use Throwable;
 
 /**
- * Decides what shipment options one shipment gets, from the posted options, the configured
+ * Decides what shipment options one shipment gets, from the order's stored options, the configured
  * defaults, the country, the carrier and per-product attributes. Answers with a ShipmentOptions.
  *
  * Takes the parsed DeliveryOptions, never the order column: one parse keeps every reader in step.
@@ -47,8 +47,6 @@ class ShipmentOptionsResolver
 
     private ObjectManagerInterface $objectManager;
 
-    private array $options;
-
     private Config $config;
 
     private Order $order;
@@ -63,8 +61,8 @@ class ShipmentOptionsResolver
     private ?Shipment $shipment;
 
     /**
-     * The type the shipment will actually carry, which is not always the one the checkout stored:
-     * the admin form may have changed it. Null narrows nothing, so no capability bound applies.
+     * The type the shipment will carry: the stored one, or package for an order that stored none, where
+     * the stored delivery options hold null. Null narrows nothing, so no capability bound applies.
      */
     private ?string $packageType;
 
@@ -82,7 +80,6 @@ class ShipmentOptionsResolver
         DeliveryOptions        $deliveryOptions,
         ObjectManagerInterface $objectManager,
         string                 $carrier,
-        array                  $options = [],
         ?Shipment              $shipment = null,
         ?string                $packageType = null
     )
@@ -93,7 +90,6 @@ class ShipmentOptionsResolver
         $this->order          = $order;
         $this->objectManager  = $objectManager;
         $this->carrier        = $carrier;
-        $this->options        = $options;
         $this->cc             = $order->getShippingAddress() ? $order->getShippingAddress()->getCountryId() : null;
         $this->shipment       = $shipment;
         $this->packageType    = $packageType;
@@ -106,13 +102,11 @@ class ShipmentOptionsResolver
      */
     private function getInsurance(): int
     {
-        $configured = $this->options['insurance'] ?? $this->defaultOptions->getDefaultInsurance($this->carrier);
-
-        return $this->clampInsurance((int) $configured);
+        return $this->clampInsurance($this->defaultOptions->getDefaultInsurance($this->carrier));
     }
 
     /**
-     * The only clamp: the posted, the configured and the required insurance amount all pass through it.
+     * The only clamp: the saved, the configured and the required insurance amount all pass through it.
      * Falls open: bounds we cannot resolve leave the amount alone and let the API decide, rather than
      * shipping a parcel less insured than the merchant asked for.
      */
@@ -186,10 +180,9 @@ class ShipmentOptionsResolver
 
         $this->requestAsked = true;
 
-        // The exported type, not the stored one. An admin who switches a mailbox order to a package
-        // would otherwise be clamped to the mailbox contract and ship under-insured. Both are needed
-        // to ask a question narrow enough to trust: without the package type the answer is a union
-        // across package types, and a union bound is not this shipment's bound.
+        // The exported type, not the stored one: an order that stored no type ships as a package.
+        // Both are needed to ask a question narrow enough to trust: without the package type the answer
+        // is a union across package types, and a union bound is not this shipment's bound.
         if (null === $this->cc || null === $this->packageType) {
             return null;
         }
@@ -362,11 +355,9 @@ class ShipmentOptionsResolver
         return $this->labelProductRows = $conn->fetchAll($select);
     }
 
-    /** The option as chosen, or else what DefaultOptions::hasOptionSet() says. */
-    private function optionIsEnabled(string $optionKey): bool
+    private function optionIsEnabled(string $option): bool
     {
-        return (bool) ($this->options[$optionKey] ??
-                       $this->defaultOptions->hasOptionSet($optionKey, $this->carrier));
+        return $this->defaultOptions->hasOptionSet($option, $this->carrier);
     }
 
     /**
@@ -375,15 +366,6 @@ class ShipmentOptionsResolver
      */
     private function getDecidingSource(string $option): int
     {
-        if (isset($this->options[$option])) {
-            // A product option keeps its tier when the merchant also set it.
-            return min(OptionSource::MERCHANT, $this->defaultOptions->getSourceOf($option, $this->carrier) ?? OptionSource::MERCHANT);
-        }
-
-        if (ShipmentOption::isAmount($option)) {
-            return OptionSource::CONFIGURATION;
-        }
-
         return $this->defaultOptions->getSourceOf($option, $this->carrier) ?? OptionSource::CONFIGURATION;
     }
 

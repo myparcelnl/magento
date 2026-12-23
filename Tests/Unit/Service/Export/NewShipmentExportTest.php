@@ -60,8 +60,6 @@ function ppsShipmentExport(
 function ppsOrderCollection(?array &$exported = null): MagentoOrderCollection
 {
     $collection = Mockery::mock(MagentoOrderCollection::class);
-    $collection->shouldReceive('setOptionsFromParameters')->andReturnSelf();
-    $collection->shouldReceive('getOptions')->andReturn(['label_amount' => 2]);
     $collection->shouldReceive('setOrderCollection')
                ->once()
                ->andReturnUsing(function ($orders) use (&$exported, $collection) {
@@ -126,7 +124,7 @@ it('leaves the grid alone when the PPS export did not confirm the order', functi
 });
 
 /**
- * Runs a shipments-mode export with these collection options and records what reaches each seam.
+ * Runs a shipments-mode export and records what reaches each seam.
  *
  * A new track has no consignment id; createConcepts() stores one per built shipment, from
  * $run['storedIds'] by position (null: the API refused it), else 11, 12, ...
@@ -137,7 +135,6 @@ it('leaves the grid alone when the PPS export did not confirm the order', functi
  * @return object{factoryArguments: array, builds: array, concepts: array, addedTracks: array, written: array, errors: array, multiColloArguments: array, order: object, recorder: object, report: ?ExportReport}
  */
 function labelExportRun(
-    array $options,
     array $columns = ['track_status' => '', 'track_number' => ''],
     ?int  $labelAmount = null,
     array $run = []
@@ -198,8 +195,8 @@ function labelExportRun(
     );
 
     $builder = Mockery::mock(ShipmentBuilder::class);
-    $builder->shouldReceive('build')->andReturnUsing(static function ($track, array $buildOptions, int $collo) use ($did, $run) {
-        $did->builds[] = ['options' => $buildOptions, 'collo' => $collo];
+    $builder->shouldReceive('build')->andReturnUsing(static function ($track, int $collo) use ($did, $run) {
+        $did->builds[] = ['collo' => $collo];
 
         if ($collo === ($run['failAtCollo'] ?? null)) {
             throw new RuntimeException('Weight is missing');
@@ -234,8 +231,6 @@ function labelExportRun(
     );
 
     $collection = Mockery::mock(MagentoOrderCollection::class);
-    $collection->shouldReceive('setOptionsFromParameters')->andReturnSelf();
-    $collection->shouldReceive('getOptions')->andReturn($options);
     $collection->shouldReceive('asMultiCollo')->andReturnUsing(
         static function (BuiltShipment $first, int $amount) use ($did, $run) {
             $did->multiColloArguments = [$first, $amount];
@@ -272,11 +267,10 @@ function labelExportRun(
 }
 
 it('builds one label per collo for the order', function () {
-    $did = labelExportRun(['package_type' => 'package'], ['track_status' => '', 'track_number' => ''], 2);
+    $did = labelExportRun(['track_status' => '', 'track_number' => ''], 2);
 
     expect($did->factoryArguments)->toBe([['order' => $did->order]])
         ->and(array_column($did->builds, 'collo'))->toBe([1, 2])
-        ->and($did->builds[0]['options'])->toBe(['package_type' => 'package'])
         ->and($did->concepts)->toHaveCount(1)
         ->and($did->concepts[0])->toHaveCount(2)
         ->and($did->addedTracks)->toHaveCount(2)
@@ -286,7 +280,7 @@ it('builds one label per collo for the order', function () {
 });
 
 it('adds a track only for the shipments the API gave a consignment id', function () {
-    $did = labelExportRun([], ['track_status' => '', 'track_number' => ''], 3, ['storedIds' => [11, null, 13]]);
+    $did = labelExportRun(['track_status' => '', 'track_number' => ''], 3, ['storedIds' => [11, null, 13]]);
 
     $tracks = array_map(static fn($built) => $built->getTrack(), $did->concepts[0]);
 
@@ -294,7 +288,7 @@ it('adds a track only for the shipments the API gave a consignment id', function
 });
 
 it('sends one multicollo shipment instead of a shipment per collo when the carrier takes one', function () {
-    $did = labelExportRun([], ['track_status' => '', 'track_number' => ''], 3, ['multiCollo' => true]);
+    $did = labelExportRun(['track_status' => '', 'track_number' => ''], 3, ['multiCollo' => true]);
 
     expect(array_column($did->builds, 'collo'))->toBe([1])
         ->and($did->multiColloArguments[1])->toBe(3)
@@ -305,7 +299,7 @@ it('sends one multicollo shipment instead of a shipment per collo when the carri
 });
 
 it('names the order and sends nothing when a collo cannot be built', function () {
-    $did = labelExportRun([], ['track_status' => '', 'track_number' => ''], 2, ['failAtCollo' => 2]);
+    $did = labelExportRun(['track_status' => '', 'track_number' => ''], 2, ['failAtCollo' => 2]);
 
     expect($did->errors)->toBe(['100000007: Weight is missing'])
         ->and($did->concepts)->toBe([])
@@ -317,17 +311,16 @@ it('names the order and sends nothing when a collo cannot be built', function ()
 });
 
 it('builds one label when the order carries no label amount', function () {
-    $did = labelExportRun(['carrier' => 'postnl']);
+    $did = labelExportRun();
 
-    expect(array_column($did->builds, 'collo'))->toBe([1])
-        ->and($did->builds[0]['options'])->toBe(['carrier' => 'postnl']);
+    expect(array_column($did->builds, 'collo'))->toBe([1]);
 });
 
 it('writes the two grid columns without saving the order', function () {
     // $order->save() rewrote every column of a possibly stale order and re-synced the grid for it.
     // save() is deliberately left unstubbed: a call to it fails this test.
     $columns = ['track_status' => 'status_3', 'track_number' => '["3SA"]'];
-    $did     = labelExportRun([], $columns);
+    $did     = labelExportRun($columns);
 
     // Set as well as written: Magento saves this order again after the observer.
     expect($did->written)->toBe([[7, $columns]])
@@ -335,19 +328,19 @@ it('writes the two grid columns without saving the order', function () {
 });
 
 it('does not blank a column on the order that the tracks cannot fill', function () {
-    $did = labelExportRun([], ['track_status' => 'status_3', 'track_number' => '']);
+    $did = labelExportRun(['track_status' => 'status_3', 'track_number' => '']);
 
     expect($did->set)->toBe(['track_status' => 'status_3']);
 });
 
-it('refuses the export with the import error, before it reads the options, when the account has no stored features', function () {
+it('refuses the export with the import error, before any export step, when the account has no stored features', function () {
     stubAccountSettingsReader([
         settingsPathFor('old-row-key') => accountSettingsRow([], ['account' => ['id' => 6, 'proposition_id' => 1]]),
     ]);
     $written = [];
     $export  = ppsShipmentExport($written, [], storedAccountForStores([4 => 'old-row-key']));
 
-    // Unstubbed: reading the options, the first step of an export, fails this test.
+    // Unstubbed, and the shipment has no order: any step of an export fails this test.
     expect(fn() => $export->export(createShipment(['getStoreId' => 4]), Mockery::mock(MagentoOrderCollection::class)))
         ->toThrow(LocalizedException::class, StoredAccount::ERROR_FEATURES_UNKNOWN);
 });

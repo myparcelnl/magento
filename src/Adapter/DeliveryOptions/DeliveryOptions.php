@@ -129,7 +129,7 @@ class DeliveryOptions
     }
 
     /**
-     * Stored data in no recognised shape, merged with the options the admin posted.
+     * Read stored data in no recognised shape.
      *
      * This is the degrade path: unlike fromCheckoutData(), it never refuses an absent pickup location.
      */
@@ -145,7 +145,7 @@ class DeliveryOptions
             $data['date'] ?? null,
             $data['deliveryType'] ?? null,
             $data['packageType'] ?? null,
-            ShipmentOptions::fromMagentoOptions($data),
+            ShipmentOptions::of([]),
             $pickup,
             self::intOrNull($data['labelAmount'] ?? null),
             self::intOrNull($data['digitalStampWeight'] ?? null),

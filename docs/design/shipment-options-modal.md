@@ -7,7 +7,7 @@ export or retry with them, like the PDK modal in WooCommerce and PrestaShop. On 
 ## Storage
 
 The options live on the order, in `sales_order.myparcel_delivery_options`. A shipment has none.
-A stored shipment option is tri-state: `null` inherits, `true` is on, `false` is off. A stored
+A stored toggle option is tri-state: `null` inherits, `true` is on, `false` is off. A stored
 `false` beats every default, an 18+ product included.
 
 - The checkout widget writes `false` for an option the customer did not tick. Every checkout write
@@ -17,6 +17,8 @@ A stored shipment option is tri-state: `null` inherits, `true` is on, `false` is
   change still reaches the others.
 - An option the merchant switches on also goes in `merchantOptions`, which ranks it above the
   checkout in an `excludes` conflict (`OptionSource`).
+- Insurance is an amount, not tri-state: `null` inherits, `0` is off, and an amount above 0 is on.
+  A save puts insurance in `merchantOptions` only for an amount above 0.
 
 ## Export
 

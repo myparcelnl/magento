@@ -8,13 +8,13 @@ use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
 
 /**
- * The one insurance clamp. Both inputs run through it: the posted admin amount and the
- * amount the merchant's configuration resolves to.
+ * The one insurance clamp. Both inputs run through it: the amount the merchant saved on the order
+ * and the amount the configuration resolves to.
  *
  * @param array<string, mixed> $insuranceOption the option value the account reports, in cents
  */
 function insuranceResolver(
-    $postedAmount,
+    $savedAmount,
     ?array $insuranceOption = null,
     ?int $configuredDefault = null,
     string $countryId = 'NL',
@@ -42,7 +42,7 @@ function insuranceResolver(
     return createShipmentOptions(
         $countryId,
         'postnl',
-        null === $postedAmount ? [] : ['insurance' => $postedAmount],
+        null === $savedAmount ? [] : ['insurance' => $savedAmount],
         false,
         ['deliveryType' => DeliveryType::STANDARD_NAME, 'packageType' => $packageType],
         $provider,
@@ -69,7 +69,7 @@ it('clamps an amount below the contract minimum up, never to zero', function () 
     expect(insuranceResolver(25, insuranceBounds(10000, 250000))->resolve()->getInsurance())->toBe(100);
 });
 
-it('clamps the configured default too, not only a posted amount', function () {
+it('clamps the configured default too, not only a saved amount', function () {
     mockLoggerFacade()->shouldReceive('notice')->once();
 
     expect(insuranceResolver(null, insuranceBounds(0, 250000), 5000)->resolve()->getInsurance())->toBe(2500);
@@ -153,17 +153,16 @@ it('does not ask at all for a package type it cannot name on the wire', function
         ->and($capabilities['history'])->toBeEmpty();
 });
 
-it('clamps against the type the admin switched to, not the one the checkout stored', function () {
-    // Nothing is clamped, so nothing is logged. Asking with the stored type would clamp and notice.
-    mockLoggerFacade()->shouldReceive('notice')->never();
+it('clamps against the package type an order without a stored type ships as', function () {
+    mockLoggerFacade()->shouldReceive('notice')->once();
 
-    // Two results in one answer, because the contracts differ: mailbox caps at EUR 100 where package
-    // caps at EUR 500. Asking with the stored type shipped a package insured for the mailbox bound.
+    // Package caps at EUR 500 where mailbox caps at EUR 1000. The stored options hold no type, so only
+    // the exported package type narrows the question; without it nothing would be clamped.
     $provider = makeCapabilitiesProvider([
         new GuzzleResponse(200, [], capabilitiesBody([
             capabilityResult([
                 'packageTypes' => ['MAILBOX'],
-                'options'      => capabilityOptions(['insurance' => insuranceBounds(0, 10000)]),
+                'options'      => capabilityOptions(['insurance' => insuranceBounds(0, 100000)]),
             ]),
             capabilityResult([
                 'packageTypes' => ['PACKAGE'],
@@ -175,9 +174,9 @@ it('clamps against the type the admin switched to, not the one the checkout stor
     $resolver = createShipmentOptions(
         'NL',
         'postnl',
-        ['insurance' => 500],
+        ['insurance' => 900],
         false,
-        ['deliveryType' => DeliveryType::STANDARD_NAME, 'packageType' => PackageType::MAILBOX_NAME],
+        ['deliveryType' => DeliveryType::STANDARD_NAME],
         $provider,
         null,
         PackageType::PACKAGE_NAME

@@ -28,27 +28,12 @@ use MyParcelNL\Sdk\Services\CountryCodes;
 use MyParcelNL\Sdk\Services\CountryService;
 use Psr\Log\LoggerInterface;
 
-/**
- * An OrderShipmentOptions for an order to $countryId with $stored as its delivery options column,
- * through its constructor. The real resolver runs over $configValues, and over $capabilities as the
- * answer to every capabilities request; without them it falls open.
- */
-function createOrderShipmentOptions(
-    array          $options,
-    ?array         $stored,
-    DefaultOptions $defaultOptions,
-    array          $configValues = [],
-    string         $countryId = 'NL',
-    ?CapabilitySet $capabilities = null
-): OrderShipmentOptions {
-    $defaultOptions->shouldReceive('getCarrierName')->andReturn('postnl')->byDefault();
-    $defaultOptions->shouldReceive('hasOptionSet')->andReturn(false)->byDefault();
-    $defaultOptions->shouldReceive('hasDefaultOption')->andReturn(false)->byDefault();
-    $defaultOptions->shouldReceive('getDefaultInsurance')->andReturn(0)->byDefault();
-
+/** The ObjectManager that OrderShipmentOptions reads its collaborators from. */
+function orderShipmentOptionsObjectManager(Config $config, ?CapabilitySet $capabilities = null): ObjectManagerInterface
+{
     $objectManager = Mockery::mock(ObjectManagerInterface::class);
     $objectManager->shouldReceive('get')->with(JsonSerializer::class)->andReturn(new JsonSerializer());
-    $objectManager->shouldReceive('get')->with(Config::class)->andReturn(createConfig($configValues));
+    $objectManager->shouldReceive('get')->with(Config::class)->andReturn($config);
     $objectManager->shouldReceive('get')->with(Dating::class)->andReturn(datingOn(date('Y-m-d')));
 
     if (null !== $capabilities) {
@@ -56,6 +41,34 @@ function createOrderShipmentOptions(
         $provider->shouldReceive('forApiKey')->andReturn($capabilities);
         $objectManager->shouldReceive('get')->with(CapabilitiesLookup::class)->andReturn(capabilitiesLookupOver($provider));
     }
+
+    return $objectManager;
+}
+
+/**
+ * An OrderShipmentOptions for an order to $countryId with $stored as its delivery options column,
+ * through its constructor. The real resolver runs over $configValues, and over $capabilities as the
+ * answer to every capabilities request; without them it falls open.
+ *
+ * @param array<string,mixed> $chosen the options the order holds on, as DefaultOptions answers them
+ */
+function createOrderShipmentOptions(
+    array          $chosen,
+    ?array         $stored,
+    DefaultOptions $defaultOptions,
+    array          $configValues = [],
+    string         $countryId = 'NL',
+    ?CapabilitySet $capabilities = null
+): OrderShipmentOptions {
+    $defaultOptions->shouldReceive('getCarrierName')->andReturn('postnl')->byDefault();
+    $defaultOptions->shouldReceive('hasOptionSet')->andReturnUsing(
+        static fn(string $option): bool => (bool) ($chosen[$option] ?? false)
+    )->byDefault();
+    $defaultOptions->shouldReceive('hasDefaultOption')->andReturn(false)->byDefault();
+    $defaultOptions->shouldReceive('getSourceOf')->andReturn(null)->byDefault();
+    $defaultOptions->shouldReceive('getDefaultInsurance')->andReturn(0)->byDefault();
+
+    $objectManager = orderShipmentOptionsObjectManager(createConfig($configValues), $capabilities);
 
     $order = createOrder([
         'getShippingAddress' => createAddress(['getCountryId' => $countryId]),
@@ -65,7 +78,7 @@ function createOrderShipmentOptions(
     // The resolver logs what it cannot resolve, such as the insurance range without capabilities.
     mockLoggerFacade()->shouldReceive('notice')->byDefault();
 
-    return new OrderShipmentOptions($objectManager, $order, $options, $defaultOptions);
+    return new OrderShipmentOptions($objectManager, $order, $defaultOptions);
 }
 
 /**
