@@ -189,8 +189,28 @@ abstract class MagentoCollection implements MagentoCollectionInterface
         return $this;
     }
 
+    /**
+     * Add MyParcel tracks to each shipment without a track of any carrier, or to every shipment
+     * when create_track_if_one_already_exist is set.
+     *
+     * @throws \Exception
+     */
+    protected function addMissingMagentoTracks(): void
+    {
+        $withTrack = $this->shipmentIdsWithAnyTrack();
+
+        /** @var Order\Shipment $shipment */
+        foreach ($this->getShipmentsCollection() as $shipment) {
+            if (! isset($withTrack[(int) $shipment->getId()]) ||
+                $this->getOption('create_track_if_one_already_exist')
+            ) {
+                $this->setNewMagentoTracks($shipment);
+            }
+        }
+    }
+
     /** Add one track for each label of the label amount saved on the shipment's order. */
-    protected function setNewMagentoTracks(Order\Shipment $shipment): void
+    private function setNewMagentoTracks(Order\Shipment $shipment): void
     {
         $amount = (new DefaultOptions($shipment->getOrder()))->getLabelAmount();
 
@@ -243,7 +263,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
     }
 
     /** @return array<int,true> the ids of the collection's shipments with a track of any carrier */
-    protected function shipmentIdsWithAnyTrack(): array
+    private function shipmentIdsWithAnyTrack(): array
     {
         return $this->shipmentTracks->getShipmentIdsWithAnyTrack($this->shipmentIds());
     }

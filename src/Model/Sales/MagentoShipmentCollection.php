@@ -60,17 +60,7 @@ class MagentoShipmentCollection extends MagentoCollection
      */
     public function setMagentoTrack(): self
     {
-        $withTrack = $this->shipmentIdsWithAnyTrack();
-
-        /** @var Order\Shipment $shipment */
-        foreach ($this->getShipmentsCollection() as $shipment) {
-            if (! isset($withTrack[(int) $shipment->getId()]) ||
-                $this->getOption('create_track_if_one_already_exist')
-            ) {
-                $this->setNewMagentoTracks($shipment);
-            }
-        }
-
+        $this->addMissingMagentoTracks();
         $this->getShipmentsCollection()->save();
 
         return $this;

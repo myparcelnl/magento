@@ -121,19 +121,7 @@ class MagentoOrderCollection extends MagentoCollection
      */
     public function setMagentoTrack(): MagentoOrderCollection
     {
-        $withTrack = $this->shipmentIdsWithAnyTrack();
-
-        /**
-         * @var Shipment $shipment
-         */
-        foreach ($this->getShipmentsCollection() as $shipment) {
-            if (
-                ! isset($withTrack[(int) $shipment->getId()]) ||
-                $this->getOption('create_track_if_one_already_exist')
-            ) {
-                $this->setNewMagentoTracks($shipment);
-            }
-        }
+        $this->addMissingMagentoTracks();
 
         return $this;
     }
