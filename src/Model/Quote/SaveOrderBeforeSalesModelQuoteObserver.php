@@ -75,13 +75,13 @@ class SaveOrderBeforeSalesModelQuoteObserver implements ObserverInterface
             }
 
             // The quote holds what the customer sent, so the order takes only the widget's fields from it.
-            $stored              = $jsonDeliveryOptions;
-            $jsonDeliveryOptions = DeliveryOptions::normaliseWidgetOutputJson($stored);
+            $sent    = json_decode($jsonDeliveryOptions, true);
+            $adapted = is_array($sent) ? DeliveryOptions::tryFromWidgetOutput($sent) : null;
 
-            if (null === $jsonDeliveryOptions) {
+            if (null === $adapted) {
                 Logger::warning(
                     'Quote holds delivery options that cannot be read; the order gets none',
-                    ['quote' => $quote->getId(), 'delivery_options' => LogContext::shapeOf($stored)]
+                    ['quote' => $quote->getId(), 'delivery_options' => LogContext::shapeOf($jsonDeliveryOptions)]
                 );
 
                 return $this;
@@ -91,7 +91,7 @@ class SaveOrderBeforeSalesModelQuoteObserver implements ObserverInterface
             $deliveryOptions = $this->guard->keepOffered(
                 $quote,
                 $order->getShippingAddress()->getCountryId(),
-                json_decode($jsonDeliveryOptions, true)
+                $adapted->toArray()
             );
 
             if (null === $deliveryOptions) {

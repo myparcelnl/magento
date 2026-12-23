@@ -14,11 +14,6 @@ use MyParcelNL\Magento\Service\DeliveryCosts;
 use MyParcelNL\Magento\Service\Tax;
 use MyParcelNL\Sdk\Support\Str;
 
-/**
- * The honest cases follow what the delivery options widget sends: a carrier key of carrierSettings, "standard" for an
- * express moment too, and an option only with its allow flag.
- */
-
 /** A choice as the checkout stores it: the widget output through DeliveryOptions::fromWidgetOutput(). */
 function guardedChoice(array $widget = []): array
 {
@@ -76,6 +71,8 @@ function guardResult(array $choice, array $offer): array
     return [$kept, $leftOut];
 }
 
+// The honest cases follow what the widget sends: a carrier key of carrierSettings, "standard" for an express or
+// Monday moment too, and an option only with its allow flag.
 it('keeps every choice the widget can make from its offer', function (array $widget, array $flags = []) {
     $choice = guardedChoice($widget);
 

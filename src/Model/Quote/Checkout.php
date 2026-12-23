@@ -26,7 +26,7 @@ use MyParcelNL\Magento\Service\PackageTypeResolver;
 use MyParcelNL\Sdk\Services\CountryCodes;
 
 /**
- * The delivery options the checkout widget is offered for the current quote.
+ * The delivery options the checkout widget is offered for a quote: the session quote, or the one forQuote() gives.
  *
  * The one place a package type is ruled out because an option the order forces cannot ride on it
  * (checkPackageType()); the API stays the validator. A permissive capability set rules out no package
