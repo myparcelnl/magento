@@ -196,7 +196,7 @@ class ShipmentOptionsResolver
         return $this->optionIsEnabled(ShipmentOption::RECEIPT_CODE);
     }
 
-    public function hasSameDayDelivery(): bool
+    private function hasSameDayDelivery(): bool
     {
         return $this->optionIsEnabled(ShipmentOption::SAME_DAY_DELIVERY);
     }
