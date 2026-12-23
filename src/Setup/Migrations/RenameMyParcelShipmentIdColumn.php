@@ -14,7 +14,7 @@ use MyParcelNL\Magento\Service\Config;
  * Safe to run twice: it renames only while the old column exists and the new one does not. The
  * definition is the one the 0.1.11 step created, so on MySQL 8 the rename changes only metadata.
  */
-final class RenameMyParcelShipmentIdColumn
+class RenameMyParcelShipmentIdColumn
 {
     private const OLD_COLUMN = 'myparcel_consignment_id';
 

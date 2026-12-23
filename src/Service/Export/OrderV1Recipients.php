@@ -10,7 +10,7 @@ use MyParcelNL\Sdk\Model\Recipient;
 use RuntimeException;
 
 /** Builds the shipping and billing recipients of an Order v1 order from its Magento addresses. */
-class FulfilmentRecipients
+class OrderV1Recipients
 {
     private RecipientFields $recipientFields;
 

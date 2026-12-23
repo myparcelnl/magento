@@ -3,7 +3,7 @@
 ## Adding a shipment option
 
 A `toggle` option needs its snake_case key in `RefShipmentShipmentOptions::setters()`:
-`OrderShipmentOptions` throws a `LogicException` without one. The form and the export take only an
+`OrderExportOptions` throws a `LogicException` without one. The form and the export take only an
 option that `ShipmentOption::isSendable()` accepts: a yes/no field of the SDK shipment model that the
 SDK maps (not `tracked`), or an amount that the export fills itself (insurance). An option
 with only a label, such as `extra_assurance`, needs such a field. If the SDK does not know the

@@ -16,7 +16,7 @@ use Magento\Sales\Model\ResourceModel\Order\Shipment as ShipmentResource;
 use Magento\Shipping\Model\ShipmentNotifier;
 use MyParcelNL\Magento\Facade\Logger;
 use MyParcelNL\Magento\Service\Config;
-use MyParcelNL\Magento\Service\Export\FulfilmentExport;
+use MyParcelNL\Magento\Service\Export\OrderV1Export;
 use MyParcelNL\Magento\Service\Export\OrderV1Builder;
 use MyParcelNL\Magento\Service\LogContext;
 use MyParcelNL\Magento\Service\TrackTrace\TrackNumber;
@@ -37,14 +37,14 @@ class MagentoOrderCollection extends MagentoCollection
     /** @var ShipmentResource\Collection|null loaded once; setOrderCollection() drops it */
     private $shipments = null;
 
-    private FulfilmentExport $fulfilmentExport;
+    private OrderV1Export $orderV1Export;
 
     /** @param \Magento\Framework\App\RequestInterface|null $request */
     public function __construct(ObjectManagerInterface $objectManager, $request = null)
     {
         parent::__construct($objectManager, $request);
 
-        $this->fulfilmentExport = $objectManager->get(FulfilmentExport::class);
+        $this->orderV1Export = $objectManager->get(OrderV1Export::class);
     }
 
     /**
@@ -167,7 +167,7 @@ class MagentoOrderCollection extends MagentoCollection
 
         foreach ($this->ordersByApiKey() as $magentoOrders) {
             foreach (array_chunk($magentoOrders, $chunkSize) as $chunk) {
-                $this->fulfilmentExport->exportChunk($builder, $chunk);
+                $this->orderV1Export->exportChunk($builder, $chunk);
             }
         }
 

@@ -321,7 +321,7 @@ Country part of,Land Teil von
 Minimum order amount,Mindestbestellwert
 Maximum order amount,Höchstbestellwert
 Delivery type,Lieferart
-"The order amount is the subtotal after discount, including tax and without shipping. Set the fees to 0 if the matrix sets the full price per delivery type.","Der Bestellwert ist die Zwischensumme nach Rabatt, inklusive MwSt. und ohne Versandkosten. Setzen Sie die Kosten pro Zustellart auf 0, wenn die Matrix den Preis pro Zustellart vollständig festlegt."
+"The order amount is the subtotal after discount, including tax and without shipping. Set the fees to 0 if the matrix sets the full price per delivery type.","Der Bestellwert ist die Zwischensumme nach Rabatt, inklusive MwSt. und ohne Versandkosten. Setzen Sie die Kosten pro Lieferart auf 0, wenn die Matrix den Preis pro Lieferart vollständig festlegt."
 No rules defined. Click Add rule to create a new rule.,"Keine Regeln definiert. Klicken Sie auf 'Regel hinzufügen', um eine neue Regel zu erstellen."
 Add rule,Regel hinzufügen
 Price,Preis
@@ -509,7 +509,7 @@ Drop off at a postal point,Selbst an einer Annahmestelle abgeben
 "Automate 'Additional insurance'","'Zusatzversicherung' automatisieren"
 "Automate 'Drop off at a postal point'","'Selbst an einer Annahmestelle abgeben' automatisieren"
 "Automate 'No tracking'","'Keine Sendungsverfolgung' automatisieren"
-"Automate 'Saturday delivery'","'Samstagslieferung' automatisieren"
+"Automate 'Saturday delivery'","'Samstagszustellung' automatisieren"
 "This carrier needs a module update before orders can ship with it.","Dieser Versanddienstleister benötigt ein Modul-Update, bevor Sendungen damit verschickt werden können."
 "MyParcel could not read the carriers of this account, so no carrier is shown. Check the API key.","MyParcel konnte die Versanddienstleister dieses Kontos nicht lesen. Daher wird kein Versanddienstleister angezeigt. Prüfen Sie den API-Schlüssel."
 "%1 needs a module update before orders can ship with it","%1 benötigt ein Modul-Update, bevor Sendungen damit verschickt werden können"
@@ -536,7 +536,7 @@ Reload the page,Seite neu laden
 "The pickup location belongs to the current carrier. With another carrier, the order ships as a home delivery.","Der Abholort gehört zum aktuellen Versanddienstleister. Mit einem anderen Versanddienstleister wird die Bestellung nach Hause geliefert."
 "Select orders of one MyParcel account. The selected orders belong to more than one.","Wählen Sie Bestellungen eines MyParcel-Kontos. Die ausgewählten Bestellungen gehören zu mehr als einem Konto."
 "%1: %2 is not available for this account.","%1: %2 ist für dieses Konto nicht verfügbar."
-"%1: %2 is not available for this delivery type.","%1: %2 ist für diese Zustellart nicht verfügbar."
+"%1: %2 is not available for this delivery type.","%1: %2 ist für diese Lieferart nicht verfügbar."
 "%1: %2 allows at most %3 labels.","%1: %2 erlaubt höchstens %3 Etiketten."
 "%1: the pickup location of this order cannot be read. Choose a carrier to ship it as a home delivery.","%1: Der Abholort dieser Bestellung kann nicht gelesen werden. Wählen Sie einen Versanddienstleister, um sie nach Hause zu liefern."
 "The MyParcel options could not be processed. Please check the log.","Die MyParcel-Optionen konnten nicht verarbeitet werden. Bitte prüfen Sie das Log."

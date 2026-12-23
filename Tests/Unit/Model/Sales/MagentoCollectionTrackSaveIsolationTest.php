@@ -12,8 +12,8 @@ use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
  * entity_id DESC. A row that throws on save gets the same place next tick, and every order behind it
  * stalls while the row stays broken.
  *
- * partialOrderCollection(), recordingExportService(), myParcelShipmentIdsStub() and apiShipment() live
- * in Tests/Helpers/UpdateMagentoTrackFixtures.php; recordingTrack() in Tests/Helpers/ExportFixtures.php.
+ * recordingExportService() and apiShipment() live in Tests/Helpers/UpdateMagentoTrackFixtures.php;
+ * recordingTrack() in Tests/Helpers/ExportFixtures.php.
  */
 
 /**

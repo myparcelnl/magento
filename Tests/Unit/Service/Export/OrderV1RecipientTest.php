@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use MyParcelNL\Magento\Service\Export\FulfilmentRecipients;
+use MyParcelNL\Magento\Service\Export\OrderV1Recipients;
 use MyParcelNL\Magento\Service\Export\RecipientFields;
 use MyParcelNL\Sdk\Model\Recipient;
 
@@ -21,7 +21,7 @@ function recipientForAddress(
         $orderOverrides
     ));
 
-    return (new FulfilmentRecipients(new RecipientFields()))->getShippingRecipient($order, $localCountry);
+    return (new OrderV1Recipients(new RecipientFields()))->getShippingRecipient($order, $localCountry);
 }
 
 it('joins a multi-line street before splitting it', function () {

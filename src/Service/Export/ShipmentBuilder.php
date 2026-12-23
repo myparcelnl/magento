@@ -25,7 +25,7 @@ use MyParcelNL\Sdk\Services\CountryService;
  * Turns one Magento shipment track into a v11 Shipment, paired with its track and API key.
  *
  * Carrier, package type and options come from OrderExportOptions. A shipment that cannot be built
- * fails on its own and names the order. An unknown stored carrier fails the shipment; it is never replaced.
+ * fails on its own; the caller names the order. An unknown stored carrier fails the shipment; it is never replaced.
  */
 class ShipmentBuilder
 {

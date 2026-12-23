@@ -7,7 +7,7 @@ use Magento\Sales\Model\Order;
 use Magento\Sales\Model\ResourceModel\Order as OrderResource;
 use Magento\Sales\Model\ResourceModel\Order\Status\History\CollectionFactory as OrderStatusHistoryCollectionFactory;
 use MyParcelNL\Magento\Service\Export\ExportErrorRecorder;
-use MyParcelNL\Magento\Service\Export\FulfilmentExport;
+use MyParcelNL\Magento\Service\Export\OrderV1Export;
 use MyParcelNL\Magento\Service\Export\OrderV1Builder;
 use MyParcelNL\Magento\Service\UserAgent;
 use MyParcelNL\Sdk\Helper\MyParcelCurl;
@@ -16,7 +16,7 @@ use MyParcelNL\Sdk\Model\Fulfilment\Order as SdkOrderV1;
 use MyParcelNL\Sdk\Model\MyParcelRequest;
 
 /**
- * Runs FulfilmentExport::exportChunk() against a fake cURL from MyParcelRequest::setCurlFactory(), so a
+ * Runs OrderV1Export::exportChunk() against a fake cURL from MyParcelRequest::setCurlFactory(), so a
  * chunk goes through the SDK's own request and error handling. Reset the factory in afterEach().
  */
 
@@ -73,12 +73,12 @@ function createHistoryRows(array $rows): object
 }
 
 /**
- * Create a FulfilmentExport and one Magento order per increment id (entity id 11, 12, ...). Order saves
+ * Create a OrderV1Export and one Magento order per increment id (entity id 11, 12, ...). Order saves
  * go to $save; errors and warnings land in $did->errors and $did->warnings, export errors in $did->rows.
  *
  * @param string[] $incrementIds
  *
- * @return array{0: FulfilmentExport, 1: Order[]}
+ * @return array{0: OrderV1Export, 1: Order[]}
  */
 function createOrderV1Export(array $incrementIds, object $did, callable $save, ?object $history = null): array
 {
@@ -118,7 +118,7 @@ function createOrderV1Export(array $incrementIds, object $did, callable $save, ?
         $magentoOrders[] = $order;
     }
 
-    $export = new FulfilmentExport($userAgent, $messageManager, $orderResource, $historyFactory, $errorRecorder);
+    $export = new OrderV1Export($userAgent, $messageManager, $orderResource, $historyFactory, $errorRecorder);
 
     return [$export, $magentoOrders];
 }

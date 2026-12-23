@@ -56,7 +56,7 @@ it('reads an empty delivery options column as no choice, rather than failing to 
     $defaultOptions->shouldReceive('getCarrierName')->andReturn('postnl');
 
     $options = new OrderExportOptions(
-        orderShipmentOptionsObjectManager(createConfig()),
+        orderExportOptionsObjectManager(createConfig()),
         createOrder(['deliveryOptions' => '']),
         $defaultOptions
     );

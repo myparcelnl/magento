@@ -29,7 +29,7 @@ use RuntimeException;
  * Turns one Magento order into an Order v1 order, with the API key of its store.
  *
  * Carrier, package type and options come from OrderExportOptions, as in ShipmentBuilder. This class
- * adds the order lines and the order weight; FulfilmentRecipients makes the two recipients.
+ * adds the order lines and the order weight; OrderV1Recipients makes the two recipients.
  */
 class OrderV1Builder
 {
@@ -37,7 +37,7 @@ class OrderV1Builder
     private Weight                 $weight;
     private ShipmentApiProvider    $apiProvider;
     private StoredAccount          $storedAccount;
-    private FulfilmentRecipients   $recipients;
+    private OrderV1Recipients      $recipients;
     private CountryService         $countryService;
 
     public function __construct(ObjectManagerInterface $objectManager)
@@ -45,7 +45,7 @@ class OrderV1Builder
         $this->objectManager  = $objectManager;
         $this->weight         = $objectManager->get(Weight::class);
         $this->apiProvider    = $objectManager->get(ShipmentApiProvider::class);
-        $this->recipients     = $objectManager->get(FulfilmentRecipients::class);
+        $this->recipients     = $objectManager->get(OrderV1Recipients::class);
         $this->storedAccount  = $objectManager->get(StoredAccount::class);
         $this->countryService = $objectManager->get(CountryService::class);
     }

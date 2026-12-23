@@ -39,7 +39,7 @@ function sdkOptionsFor(array $stored, ?CapabilitySet $capabilities = null): SdkS
         ])->toArray()),
     ]);
 
-    $objectManager = orderShipmentOptionsObjectManager($config, $capabilities);
+    $objectManager = orderExportOptionsObjectManager($config, $capabilities);
 
     return (new OrderExportOptions($objectManager, $order, new DefaultOptions($order)))->sdkShipmentOptions();
 }

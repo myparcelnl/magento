@@ -56,12 +56,12 @@ const LEGACY_ALLOWED_SOURCE_MODELS = [
     'myparcelnl_magento_postnl_settings/evening/active' => Yesno::class,
 ];
 
-// One label template: Trunkrs had its own wording, GLS one "(Local)" suffix.
 // A tooltip whose wording changed on purpose; the legacy fixture stays a byte copy.
 const LEGACY_ALLOWED_TOOLTIPS = [
     'myparcelnl_magento_general/print/country_of_origin' => 'This country will appear on the international shipment labels. This is where your products are shipped from. You can use NL, BE, DE etc. This will be overridden by country of manufacture on product level.',
 ];
 
+// One label template: Trunkrs had its own wording, GLS one "(Local)" suffix.
 const LEGACY_ALLOWED_LABELS = [
     'myparcelnl_magento_gls_settings/default_options/insurance_local_amount'        => 'Insure orders up to',
     'myparcelnl_magento_trunkrs_settings/default_options/signature_active'          => "Automate 'Signature on receipt'",

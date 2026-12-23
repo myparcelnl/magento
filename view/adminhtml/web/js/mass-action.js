@@ -120,7 +120,7 @@ define(
                             var total = parseInt(api.$content.find('[data-mypa-options]').attr('data-label-total'), 10) || 1;
 
                             // An Order v1 export sends whole orders: MyParcel makes the labels, so no label amount.
-                            if (parentThis._usePPSExportMode()) {
+                            if (parentThis._isOrderV1Export()) {
                                 api.$content.find('[data-mypa-field="label_amount"]').closest('.admin__field').hide();
                             }
 

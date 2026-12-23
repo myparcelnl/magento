@@ -60,5 +60,5 @@ it('does nothing when the old column is already gone', function () {
 });
 
 it('does nothing without the track table', function () {
-    expect(runRenameShipmentIdColumn([], false))->toBe([]);
+    expect(runRenameShipmentIdColumn(['myparcel_consignment_id'], false))->toBe([]);
 });

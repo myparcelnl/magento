@@ -7,8 +7,8 @@ describes.
 sends each order to the Order v1 API (`OrderV1Builder`, `MagentoOrderCollection::exportAsOrderV1()`),
 and the back office makes the shipments; every other account creates shipments. The mode used to be
 called PPS, Pick Pack Ship ([glossary](https://myparcelnl.atlassian.net/wiki/spaces/MD/pages/10554129/Woordenboek)).
-The SDK names the endpoint `fulfilment/orders` and its classes `Fulfilment`; in this module
-"fulfilment" means only the partner service that handles orders.
+The SDK names the endpoint `fulfilment/orders` and its classes `Fulfilment`; the module names its
+own classes Order v1, and "fulfilment" means only the partner service that handles orders.
 
 **Proposition** is the MyParcel brand an account belongs to, such as MyParcel or SendMyParcel. The
 module reads its id from the stored account settings (`Service\AccountSettings\StoredAccount`), and
@@ -159,7 +159,7 @@ Each workaround names what to delete once the fix lands.
 | 2 | `ObjectSerializer` percent-encodes the `;` separator in the label path and the positions query, and the API answers 500 | `Service\Export\LabelHttpClient` |
 | 3 | `parseCreateResponse()` drops `secondary_shipments`, so a creator never learns the colli ids | `updateMagentoTrack()` reads them from the query response |
 | 4 | `Collection\Fulfilment\OrderCollection::query()` sends the SDK user agent, not the Magento one | None. The module cannot build the request itself, because `OrderCollection::createCollectionFromResponse()` is private. Fix it in the SDK: let `query()` take user agents |
-| 5 | `MyParcelRequest::handleErrors()` throws `ApiException` without the HTTP status, so an Order v1 refusal and a timeout look the same | `Service\Export\FulfilmentExport::reportUnconfirmed()` reports every failed Order v1 save as not confirmed; tell a 4xx apart there once the exception carries the status |
+| 5 | `MyParcelRequest::handleErrors()` throws `ApiException` without the HTTP status, so an Order v1 refusal and a timeout look the same | `Service\Export\OrderV1Export::reportUnconfirmed()` reports every failed Order v1 save as not confirmed; tell a 4xx apart there once the exception carries the status |
 | 6 | `ReturnShipmentService::createRelated()` does not check the HTTP status and reads an error answer as "Unexpected response type", so a refused return and a timeout look the same | `ShipmentExportService::createReturns()` reports every failure as "unknown whether created and mailed"; tell a 4xx apart there once the SDK throws with the status |
 | 7 | `Collection\Fulfilment\OrderCollection::getShipmentOptions()` sends a fixed list of options and drops `hide_sender`, `fresh_food`, `frozen` and `same_day_delivery` without an error, so an Order v1 order ships without them | None possible: the module cannot build the request itself. Fix it in the SDK: send every option the `ShipmentOptions` holds |
 | 8 | `ShipmentQueryService::findMany()` is final and sends `link_consumer_portal` as null, so the answer carries no track & trace link | `Service\Export\ShipmentQuery` repeats the query with the flag set. Delete it and use the SDK service once the flag is a parameter |
@@ -269,6 +269,11 @@ The module stores what the merchant types, up to 18 characters, and sends digits
   no longer stops the export. DPD, bpost and a collect shipment get no delivery date: the API
   refuses one there.
 - The order grid's "Delivery date" column showed the drop-off day; it is now labelled so.
+- The admin calls a MyParcel shipment a shipment, not a consignment ("Create MyParcel shipment").
+  Dutch uses "levering" for delivery, German "Zustellung" for a named delivery service and
+  "Liefer-" for the other terms.
+- The track column `sales_shipment_track.myparcel_consignment_id` is now `myparcel_shipment_id`.
+  The 6.0.0 upgrade renames it and keeps its data.
 
 **New**
 

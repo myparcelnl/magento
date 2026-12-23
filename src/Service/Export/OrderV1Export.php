@@ -23,7 +23,7 @@ use Throwable;
  * Sends one chunk of Magento orders to the Order v1 API ("Export entire order"), marks the orders
  * the answer confirms as exported, and sends their status-history comments as order notes.
  */
-class FulfilmentExport
+class OrderV1Export
 {
     private UserAgent                           $userAgent;
     private ManagerInterface                    $messageManager;

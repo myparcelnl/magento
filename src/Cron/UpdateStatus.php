@@ -14,7 +14,7 @@ namespace MyParcelNL\Magento\Cron;
 use Exception;
 use Magento\Framework\Exception\LocalizedException;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollectionFactory;
-use MyParcelNL\Magento\Service\TrackTrace\PpsBarcodeUpdate;
+use MyParcelNL\Magento\Service\TrackTrace\OrderV1BarcodeUpdate;
 use MyParcelNL\Magento\Service\TrackTrace\StatusOrderSelection;
 
 /**
@@ -25,17 +25,17 @@ use MyParcelNL\Magento\Service\TrackTrace\StatusOrderSelection;
 class UpdateStatus
 {
     private StatusOrderSelection          $orderSelection;
-    private PpsBarcodeUpdate              $ppsBarcodeUpdate;
+    private OrderV1BarcodeUpdate          $orderV1BarcodeUpdate;
     private MagentoOrderCollectionFactory $orderCollectionFactory;
 
     public function __construct(
         StatusOrderSelection          $orderSelection,
-        PpsBarcodeUpdate              $ppsBarcodeUpdate,
+        OrderV1BarcodeUpdate          $orderV1BarcodeUpdate,
         MagentoOrderCollectionFactory $orderCollectionFactory
     )
     {
         $this->orderSelection         = $orderSelection;
-        $this->ppsBarcodeUpdate       = $ppsBarcodeUpdate;
+        $this->orderV1BarcodeUpdate   = $orderV1BarcodeUpdate;
         $this->orderCollectionFactory = $orderCollectionFactory;
     }
 
@@ -53,7 +53,7 @@ class UpdateStatus
         // Not gated on the account's current mode: the Order v1 pass selects only orders an Order v1 export
         // marked, so an account that moved off order v1 still gets its in-flight orders. Order v1 only
         // acquires barcodes, and the poll below carries a shipment on from there, for either mode.
-        $this->ppsBarcodeUpdate->update($collection);
+        $this->orderV1BarcodeUpdate->update($collection);
 
         // Carry every exported shipment on to its next status, whatever export mode made it. Do not
         // call setNewMyParcelTracks(): this cron creates no shipments.

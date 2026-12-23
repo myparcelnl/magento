@@ -28,7 +28,7 @@ use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
  * @param array<string,string> $columns what the tracks add up to
  * @param mixed                $tracks  the shipment's unsaved tracks the grid columns must get
  */
-function ppsShipmentExport(
+function orderV1ShipmentExport(
     array          &$written,
     array          $columns = ['track_status' => '', 'track_number' => ''],
     ?StoredAccount $storedAccount = null,
@@ -57,7 +57,7 @@ function ppsShipmentExport(
 }
 
 /** A collection that exports in Order v1 mode; $exported receives the orders it was given. */
-function ppsOrderCollection(?array &$exported = null): MagentoOrderCollection
+function orderV1OrderCollection(?array &$exported = null): MagentoOrderCollection
 {
     $collection = Mockery::mock(MagentoOrderCollection::class);
     $collection->shouldReceive('setOrderCollection')
@@ -90,13 +90,13 @@ it('exports the order instance the shipment holds, not a reload of it', function
     $order   = createOrder(['getEntityId' => '7']);
     $order->shouldReceive('getData')->with(Config::FIELD_MYPARCEL_UUID)->andReturn(null);
 
-    ppsShipmentExport($written)->export(createShipment(['getOrder' => $order]), ppsOrderCollection($exported));
+    orderV1ShipmentExport($written)->export(createShipment(['getOrder' => $order]), orderV1OrderCollection($exported));
 
     expect($exported)->toBe([$order]);
 });
 
 /** Runs the Order v1 export; the order's uuid goes from $uuidBefore to $uuidAfter. */
-function ppsExportGridWrites(?string $uuidBefore, ?string $uuidAfter): array
+function orderV1ExportGridWrites(?string $uuidBefore, ?string $uuidAfter): array
 {
     $set     = [];
     $written = [];
@@ -105,22 +105,22 @@ function ppsExportGridWrites(?string $uuidBefore, ?string $uuidAfter): array
     // A part shipment: the grid columns need this shipment's tracks, which are not saved yet.
     $tracks = [createShipmentTrack()];
 
-    ppsShipmentExport($written, ['track_status' => '', 'track_number' => ''], null, $tracks)
-        ->export(createShipment(['getOrder' => $order, 'getTracksCollection' => $tracks]), ppsOrderCollection());
+    orderV1ShipmentExport($written, ['track_status' => '', 'track_number' => ''], null, $tracks)
+        ->export(createShipment(['getOrder' => $order, 'getTracksCollection' => $tracks]), orderV1OrderCollection());
 
     return array_column($written, 1);
 }
 
 it('exports an Order v1 order without building a label shipment and marks it exported', function () {
-    $written = ppsExportGridWrites(null, 'uuid-1');
+    $written = orderV1ExportGridWrites(null, 'uuid-1');
 
     expect($written)->toHaveCount(1)
         ->and($written[0]['track_status'])->toBe(Config::ORDER_STATUS_EXPORTED);
 });
 
 it('leaves the grid alone when the Order v1 export did not confirm the order', function () {
-    expect(ppsExportGridWrites(null, null))->toBe([])
-        ->and(ppsExportGridWrites('uuid-1', 'uuid-1'))->toBe([]);
+    expect(orderV1ExportGridWrites(null, null))->toBe([])
+        ->and(orderV1ExportGridWrites('uuid-1', 'uuid-1'))->toBe([]);
 });
 
 /**
@@ -338,7 +338,7 @@ it('refuses the export with the import error, before any export step, when the a
         settingsPathFor('old-row-key') => accountSettingsRow([], ['account' => ['id' => 6, 'proposition_id' => 1]]),
     ]);
     $written = [];
-    $export  = ppsShipmentExport($written, [], storedAccountForStores([4 => 'old-row-key']));
+    $export  = orderV1ShipmentExport($written, [], storedAccountForStores([4 => 'old-row-key']));
 
     // Unstubbed, and the shipment has no order: any step of an export fails this test.
     expect(fn() => $export->export(createShipment(['getStoreId' => 4]), Mockery::mock(MagentoOrderCollection::class)))

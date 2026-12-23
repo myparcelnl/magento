@@ -6,8 +6,8 @@ use MyParcelNL\Magento\Service\AccountSettings\AccountLookup;
 use MyParcelNL\Magento\Service\AccountSettings\MailboxInternational;
 use MyParcelNL\Magento\Service\CartShippingRules;
 use MyParcelNL\Magento\Service\CheckoutCarrierSettings;
-use MyParcelNL\Magento\Service\Export\FulfilmentExport;
-use MyParcelNL\Magento\Service\Export\FulfilmentRecipients;
+use MyParcelNL\Magento\Service\Export\OrderV1Export;
+use MyParcelNL\Magento\Service\Export\OrderV1Recipients;
 use MyParcelNL\Magento\Service\Export\NewShipmentExport;
 use MyParcelNL\Magento\Service\Export\OrderGridExport;
 use MyParcelNL\Magento\Service\Export\ReturnLabelMails;
@@ -15,9 +15,9 @@ use MyParcelNL\Magento\Service\PackageTypeResolver;
 use MyParcelNL\Magento\Service\Settings\InsuranceAmountField;
 use MyParcelNL\Magento\Service\Settings\WeightTypeNoteText;
 use MyParcelNL\Magento\Service\ShippingMethodDetails;
-use MyParcelNL\Magento\Service\TrackTrace\FulfilmentOrders;
+use MyParcelNL\Magento\Service\TrackTrace\OrderV1Client;
 use MyParcelNL\Magento\Service\TrackTrace\GridCell;
-use MyParcelNL\Magento\Service\TrackTrace\PpsBarcodeUpdate;
+use MyParcelNL\Magento\Service\TrackTrace\OrderV1BarcodeUpdate;
 use MyParcelNL\Magento\Service\TrackTrace\ShipmentTracks;
 use MyParcelNL\Magento\Service\TrackTrace\StatusOrderSelection;
 use MyParcelNL\Magento\Service\Dating;
@@ -31,13 +31,13 @@ $statelessServices = [
     ShippingMethodDetails::class      => [ShippingMethodDetails::class],
     ShipmentTracks::class             => [ShipmentTracks::class],
     ReturnLabelMails::class           => [ReturnLabelMails::class],
-    FulfilmentExport::class           => [FulfilmentExport::class],
+    OrderV1Export::class              => [OrderV1Export::class],
     NewShipmentExport::class          => [NewShipmentExport::class],
     OrderGridExport::class            => [OrderGridExport::class],
-    FulfilmentRecipients::class       => [FulfilmentRecipients::class],
+    OrderV1Recipients::class          => [OrderV1Recipients::class],
     StatusOrderSelection::class       => [StatusOrderSelection::class],
-    PpsBarcodeUpdate::class           => [PpsBarcodeUpdate::class],
-    FulfilmentOrders::class           => [FulfilmentOrders::class],
+    OrderV1BarcodeUpdate::class       => [OrderV1BarcodeUpdate::class],
+    OrderV1Client::class              => [OrderV1Client::class],
     MailboxInternational::class       => [MailboxInternational::class],
     AccountLookup::class              => [AccountLookup::class],
     GridCell::class                   => [GridCell::class],

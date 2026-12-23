@@ -5,8 +5,8 @@ declare(strict_types=1);
 use Magento\Sales\Model\Order;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
 use MyParcelNL\Magento\Service\Config;
-use MyParcelNL\Magento\Service\Export\FulfilmentExport;
-use MyParcelNL\Magento\Service\Export\FulfilmentRecipients;
+use MyParcelNL\Magento\Service\Export\OrderV1Export;
+use MyParcelNL\Magento\Service\Export\OrderV1Recipients;
 use MyParcelNL\Magento\Service\Export\RecipientFields;
 use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
 use MyParcelNL\Magento\Service\Weight;
@@ -15,7 +15,7 @@ use MyParcelNL\Sdk\Services\CountryService;
 /**
  * The Order v1 export chunks by print/export_chunk_size, the same setting the shipment export uses.
  *
- * Only the chunking is driven here: FulfilmentExport is a mock, and what reaches it is what these
+ * Only the chunking is driven here: OrderV1Export is a mock, and what reaches it is what these
  * cases assert.
  *
  * @param array<int|string,int> $storeIdsByIncrementId order increment id => store id
@@ -32,8 +32,8 @@ function orderV1ChunkCollection(array $storeIdsByIncrementId, $chunkSize = null,
     $apiProvider->shouldReceive('apiKeyForStore')
         ->andReturnUsing(static fn(int $storeId): string => 'key-for-store-' . $storeId);
 
-    $fulfilmentExport = Mockery::mock(FulfilmentExport::class);
-    $fulfilmentExport->shouldReceive('exportChunk')->andReturnUsing(
+    $orderV1Export = Mockery::mock(OrderV1Export::class);
+    $orderV1Export->shouldReceive('exportChunk')->andReturnUsing(
         static function ($builder, array $chunk) use ($did): void {
             $did->chunks[] = array_map(static fn($order): string => $order->getIncrementId(), $chunk);
         }
@@ -60,10 +60,10 @@ function orderV1ChunkCollection(array $storeIdsByIncrementId, $chunkSize = null,
     $did->collection = orderCollectionOver([], [
         Config::class              => $config,
         ShipmentApiProvider::class => $apiProvider,
-        FulfilmentExport::class    => $fulfilmentExport,
+        OrderV1Export::class       => $orderV1Export,
         \Magento\Framework\Message\ManagerInterface::class => $messages,
         Weight::class              => new Weight($config),
-        FulfilmentRecipients::class => new FulfilmentRecipients(new RecipientFields()),
+        OrderV1Recipients::class   => new OrderV1Recipients(new RecipientFields()),
         CountryService::class      => new CountryService(),
     ], [], $orders);
 

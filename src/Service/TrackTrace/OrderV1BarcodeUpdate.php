@@ -23,11 +23,11 @@ use Throwable;
  * Polls once per API key, grouped by each order's own store, and skips a store that has none: it
  * never lends one store another store's key.
  */
-class PpsBarcodeUpdate
+class OrderV1BarcodeUpdate
 {
     private StatusOrderSelection   $orderSelection;
     private ShipmentApiProvider    $apiProvider;
-    private FulfilmentOrders       $fulfilmentOrders;
+    private OrderV1Client          $orderV1Client;
     private OrderResource          $orderResource;
     private OrderCollectionFactory $orderCollectionFactory;
     private TrackCollectionFactory $trackCollectionFactory;
@@ -35,7 +35,7 @@ class PpsBarcodeUpdate
     public function __construct(
         StatusOrderSelection   $orderSelection,
         ShipmentApiProvider    $apiProvider,
-        FulfilmentOrders       $fulfilmentOrders,
+        OrderV1Client          $orderV1Client,
         OrderResource          $orderResource,
         OrderCollectionFactory $orderCollectionFactory,
         TrackCollectionFactory $trackCollectionFactory
@@ -43,7 +43,7 @@ class PpsBarcodeUpdate
     {
         $this->orderSelection         = $orderSelection;
         $this->apiProvider            = $apiProvider;
-        $this->fulfilmentOrders       = $fulfilmentOrders;
+        $this->orderV1Client          = $orderV1Client;
         $this->orderResource          = $orderResource;
         $this->orderCollectionFactory = $orderCollectionFactory;
         $this->trackCollectionFactory = $trackCollectionFactory;
@@ -64,13 +64,13 @@ class PpsBarcodeUpdate
     public function update(MagentoOrderCollection $collection): void
     {
         $orderRows  = $this->orderSelection->getOrdersAwaitingBarcode();
-        $fulfilment = [];
+        $shipmentsByOrder = [];
         $tally = ['awaiting' => count($orderRows), 'accounts' => 0, 'returned' => 0, 'matched' => 0,
                   'shipped'  => 0, 'shipments' => 0, 'without_id' => 0, 'order_row' => 0];
 
         foreach ($this->getIncrementIdsByApiKey($orderRows) as $apiKey => $orderIdsToCheck) {
             try {
-                $apiOrders = $this->fulfilmentOrders->query($apiKey);
+                $apiOrders = $this->orderV1Client->query($apiKey);
             } catch (Throwable $exception) {
                 // One unreachable account must not cost the other accounts their update.
                 Logger::warning('Order v1: could not poll one account', LogContext::of($exception));
@@ -84,7 +84,7 @@ class PpsBarcodeUpdate
                 $incrementId = $apiOrder->getExternalIdentifier();
 
                 if (! $incrementId
-                    || isset($fulfilment[$incrementId])
+                    || isset($shipmentsByOrder[$incrementId])
                     || ! isset($orderIdsToCheck[$incrementId])) {
                     continue;
                 }
@@ -106,7 +106,7 @@ class PpsBarcodeUpdate
                     }
                 }
 
-                $fulfilment[$incrementId] = $shipments;
+                $shipmentsByOrder[$incrementId] = $shipments;
             }
         }
 
@@ -122,15 +122,15 @@ class PpsBarcodeUpdate
             $tally['shipments']
         ));
 
-        if (! $fulfilment) {
+        if (! $shipmentsByOrder) {
             return;
         }
 
-        $orderIncrementIds     = array_keys($fulfilment);
+        $orderIncrementIds     = array_keys($shipmentsByOrder);
         $entityIdByIncrementId = [];
 
         foreach ($orderRows as $arrayWithIds) {
-            if (! isset($fulfilment[$arrayWithIds['increment_id']])) {
+            if (! isset($shipmentsByOrder[$arrayWithIds['increment_id']])) {
                 continue;
             }
             $entityIdByIncrementId[(string) $arrayWithIds['increment_id']] = (int) $arrayWithIds['entity_id'];
@@ -149,10 +149,10 @@ class PpsBarcodeUpdate
         $collection->setOption('create_track_if_one_already_exist', false)
                    ->setNewMagentoShipment(false)
                    ->setMagentoTrack()
-                   ->setOrderV1TrackData($fulfilment)
+                   ->setOrderV1TrackData($shipmentsByOrder)
                    ->updateMagentoTrack();
 
-        $tally['order_row'] = $this->writeBarcodeWhereNoTrack($fulfilment, $entityIdByIncrementId);
+        $tally['order_row'] = $this->writeBarcodeWhereNoTrack($shipmentsByOrder, $entityIdByIncrementId);
 
         if ($tally['order_row'] || $tally['without_id']) {
             Logger::notice(sprintf(
@@ -211,16 +211,16 @@ class PpsBarcodeUpdate
      *
      * No track holds a stored link for it, so LinkResolver::forOrders() builds one from the barcode.
      *
-     * @param array<string,array<int,array{barcode: string, shipmentId: int|null}>> $fulfilment
+     * @param array<string,array<int,array{barcode: string, shipmentId: int|null}>> $shipmentsByOrder
      * @param array<string,int>                                                    $entityIdByIncrementId
      *
      * @return int how many orders were written
      */
-    private function writeBarcodeWhereNoTrack(array $fulfilment, array $entityIdByIncrementId): int
+    private function writeBarcodeWhereNoTrack(array $shipmentsByOrder, array $entityIdByIncrementId): int
     {
         $barcodesByIncrementId = [];
 
-        foreach ($fulfilment as $incrementId => $shipments) {
+        foreach ($shipmentsByOrder as $incrementId => $shipments) {
             $barcodes = array_values(array_unique(array_filter(
                 array_column($shipments, 'barcode'),
                 static function (string $barcode): bool {
