@@ -10,6 +10,7 @@ use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\DeliveryCosts;
 use MyParcelNL\Magento\Service\DeliveryCostsMatrix;
@@ -59,7 +60,12 @@ function parityTax(): Tax
     return $tax;
 }
 
-function parityDeliveryCosts(Config $config, float $orderAmount): DeliveryCosts
+function parityStoredAccount(string $homeCountry = 'NL'): StoredAccount
+{
+    return Mockery::mock(StoredAccount::class, ['fallbackCountryForStore' => $homeCountry]);
+}
+
+function parityDeliveryCosts(Config $config, float $orderAmount, string $homeCountry = 'NL'): DeliveryCosts
 {
     $weight = Mockery::mock(Weight::class);
     $weight->shouldReceive('getItemsParcelWeightInGrams')->andReturn(1000);
@@ -67,13 +73,13 @@ function parityDeliveryCosts(Config $config, float $orderAmount): DeliveryCosts
     $amount = Mockery::mock(OrderAmount::class);
     $amount->shouldReceive('get')->andReturn($orderAmount);
 
-    return new DeliveryCosts($weight, $config, parityTax(), $amount, new DeliveryCostsMatrix($config));
+    return new DeliveryCosts($weight, $config, parityTax(), $amount, new DeliveryCostsMatrix($config), parityStoredAccount($homeCountry));
 }
 
-function parityQuote(): Quote
+function parityQuote(?string $country = 'NL'): Quote
 {
     $address = Mockery::mock(Address::class);
-    $address->shouldReceive('getCountryId')->andReturn('NL');
+    $address->shouldReceive('getCountryId')->andReturn($country);
 
     $quote = Mockery::mock(Quote::class)->shouldIgnoreMissing();
     $quote->shouldReceive('getAllItems')->andReturn([])->byDefault();
@@ -190,8 +196,21 @@ it('weighs the cart for the package type it prices', function () {
     $amount = Mockery::mock(OrderAmount::class);
     $amount->shouldReceive('get')->andReturn(10.0);
 
-    $price = (new DeliveryCosts($weight, $config, parityTax(), $amount, new DeliveryCostsMatrix($config)))
+    $price = (new DeliveryCosts($weight, $config, parityTax(), $amount, new DeliveryCostsMatrix($config), parityStoredAccount()))
         ->getBasePrice(parityQuote(), 'postnl', PackageType::MAILBOX_NAME, 'NL', 'standard', 10.0);
 
     expect($price)->toBe(6.95);
 });
+
+it('prices a quote without a country for the home country of the account', function (string $homeCountry, float $expected) {
+    $config = parityConfig(true);
+    parityObjectManager($config);
+
+    $price = parityDeliveryCosts($config, 10.0, $homeCountry)
+        ->getBasePrice(parityQuote(null), 'postnl', PackageType::PACKAGE_NAME, null, 'standard', 10.0);
+
+    expect($price)->toBe($expected);
+})->with([
+    'NL account, priced by the NL rows'       => ['NL', 6.95],
+    'BE account, the shipping_cost fallback' => ['BE', 9.99],
+]);

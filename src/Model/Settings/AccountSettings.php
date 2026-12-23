@@ -22,6 +22,9 @@ class AccountSettings extends BaseModel
 {
     protected Account $account;
 
+    /** @var string[]|null */
+    private ?array $features = null;
+
     /**
      * @var string $apiKey the api key (shop identifier) to get the account settings for
      */
@@ -55,7 +58,27 @@ class AccountSettings extends BaseModel
             return;
         }
 
-        $this->account = $account;
+        $this->account  = $account;
+        $this->features = self::featuresIn($decoded);
+    }
+
+    /**
+     * The `features` of a decoded row; null for a row stored before they were imported.
+     *
+     * @param  array<string, mixed> $decoded
+     * @return string[]|null
+     */
+    public static function featuresIn(array $decoded): ?array
+    {
+        return is_array($decoded['features'] ?? null)
+            ? array_values(array_filter($decoded['features'], 'is_string'))
+            : null;
+    }
+
+    /** @return string[]|null the account's IAM features; null for a row imported before they were stored */
+    public function getFeatures(): ?array
+    {
+        return $this->features;
     }
 
     /**

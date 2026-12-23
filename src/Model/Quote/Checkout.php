@@ -10,10 +10,12 @@ use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Quote\Model\Quote;
 use Magento\Store\Model\StoreManagerInterface;
 use MyParcelNL\Magento\Model\Carrier\Carrier;
+use MyParcelNL\Magento\Model\Settings\Proposition;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\ActiveCarriers;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 use MyParcelNL\Magento\Service\CartShippingRules;
@@ -44,6 +46,7 @@ class Checkout
     private StoreManagerInterface   $storeManager;
     private CapabilitiesLookup      $capabilityLookup;
     private ActiveCarriers          $activeCarriers;
+    private StoredAccount           $storedAccount;
 
     /** The quote's store, for the reads of the cart rules, the package type resolver and capabilities. */
     private int $storeId;
@@ -59,6 +62,7 @@ class Checkout
         StoreManagerInterface   $storeManager,
         CapabilitiesLookup      $capabilityLookup,
         ActiveCarriers          $activeCarriers,
+        StoredAccount           $storedAccount,
         Session                 $checkoutSession
     )
     {
@@ -69,6 +73,7 @@ class Checkout
         $this->storeManager        = $storeManager;
         $this->capabilityLookup    = $capabilityLookup;
         $this->activeCarriers      = $activeCarriers;
+        $this->storedAccount       = $storedAccount;
         $this->quote               = $checkoutSession->getQuote();
         // A quote without a store id resolves as store 0, which is not the same as null.
         $this->storeId             = (int) $this->quote->getStoreId();
@@ -93,7 +98,8 @@ class Checkout
         ) {
             $this->setFreeShippingAvailability($this->quote, $forAddress);
         } else {
-            $country = $this->quote->getShippingAddress()->getCountryId() ?? $this->config->getConfigValue('general/country/default') ?? CountryCodes::CC_NL;
+            $country = $this->quote->getShippingAddress()->getCountryId()
+                ?? $this->storedAccount->fallbackCountryForStore($this->storeId);
         }
 
         $packageType     = $this->getPackageType($country);
@@ -131,7 +137,7 @@ class Checkout
         $deliveryDaysWindow = $this->config->getIntegerConfig(Config::XML_PATH_GENERAL, 'date_settings/deliverydays_window');
 
         return [
-            'platform'                          => Config::PLATFORM,
+            'platform'                          => $this->propositionName(),
             'currency'                          => $this->storeManager->getStore()->getCurrentCurrency()->getCode(),
             'proxyCapabilities'                 => $this->storeManager->getStore()->getBaseUrl() . 'myparcel/proxy/core/shipments/capabilities',
             'showDeliveryDate'                  => $deliveryDaysWindow > 0,
@@ -144,6 +150,12 @@ class Checkout
             'compactView'                       => $this->config->getBoolConfig(Config::XML_PATH_GENERAL, 'shipping_methods/compact_view'),
             'popUpMap'                          => $this->config->getBoolConfig(Config::XML_PATH_GENERAL, 'shipping_methods/pop_up_map'),
         ];
+    }
+
+    /** The widget needs a proposition, so a store without a listed one gets the default. */
+    private function propositionName(): string
+    {
+        return ($this->storedAccount->propositionForStore($this->storeId) ?? Proposition::default())->getName();
     }
 
     /**

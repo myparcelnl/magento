@@ -73,6 +73,14 @@ it('switches every carrier of every account on the install off', function () {
         ->and($source->get('default/myparcelnl_magento_gls_settings'))->toBeNull();
 });
 
+it('gives the Belgian insurance cap a default', function () {
+    $harness = new MyParcelTokenLifecycleHarness();
+    storeAccount($harness, 'key-a', ['POSTNL']);
+
+    expect(generatedDefaults($harness)->get('default/myparcelnl_magento_postnl_settings/default_options/insurance_belgium_amount'))
+        ->toBe('0');
+});
+
 it('answers the default scope only, so a saved website or store row always wins', function () {
     $harness = new MyParcelTokenLifecycleHarness();
     storeAccount($harness, 'key-a', ['POSTNL'], ScopeInterface::SCOPE_STORES, 3);

@@ -18,8 +18,8 @@ use MyParcelNL\Magento\Model\Source\PriceDeliveryOptionsView;
 class Config extends AbstractHelper
 {
     public const MODULE_NAME                        = 'MyParcelNL_Magento';
-    public const PLATFORM                           = 'myparcel';
     public const XML_PATH_MAGENTO_CARRIER           = 'carriers/' . Carrier::CODE . '/';
+    public const XML_PATH_MAGENTO_DEFAULT_COUNTRY   = 'general/country/default';
     public const XML_PATH_GENERAL                   = 'myparcelnl_magento_general/';
     public const XML_PATH_API_KEY                   = self::XML_PATH_GENERAL . 'api/key';
     /** Default scope only: product weight is a global attribute. */
@@ -44,8 +44,6 @@ class Config extends AbstractHelper
     public const ORDER_STATUS_EXPORTED              = 'Exported';
     public const DEFAULT_LABEL_AMOUNT               = 1;
     public const MYPARCEL_TRACK_TITLE               = 'MyParcel';
-    public const EXPORT_MODE_PPS                    = 'pps';
-    public const EXPORT_MODE_SHIPMENTS              = 'shipments';
     /** The mypa_request_type of an export that makes concepts and no labels. */
     public const REQUEST_TYPE_CONCEPT               = 'concept';
 
@@ -286,14 +284,6 @@ class Config extends AbstractHelper
         return 1 <= $size && $size <= self::MAX_EXPORT_CHUNK_SIZE
             ? $size
             : self::DEFAULT_EXPORT_CHUNK_SIZE;
-    }
-
-    /**
-     * @return string|null
-     */
-    public function getExportMode(): ?string
-    {
-        return $this->getGeneralConfig('print/export_mode');
     }
 
     /**

@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\Config\Storage\WriterInterface;
-use MyParcelNL\Magento\Service\Capabilities\Client;
+use Magento\Framework\DataObject;
+use Magento\Store\Model\StoreManagerInterface;
 use MyParcelNL\Magento\Model\Settings\AccountSettings;
+use MyParcelNL\Magento\Model\Settings\AccountSettingsFactory;
 use MyParcelNL\Magento\Service\AccountSettings\AccountLookup;
+use MyParcelNL\Magento\Service\AccountSettings\AccountFeatures;
 use MyParcelNL\Magento\Service\AccountSettings\ContractDefinitions;
 use MyParcelNL\Magento\Service\AccountSettings\Importer;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
+use MyParcelNL\Magento\Service\Capabilities\Client;
 use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
 use MyParcelNL\Magento\Service\Hash\Fingerprint;
 use MyParcelNL\Sdk\Model\Account\Account;
 use Psr\Log\LoggerInterface;
@@ -52,13 +58,14 @@ function contractDefinitionsFor(array $rowsByPath, array $scopedValues = []): Co
 function importerFor(
     array            $rowsByPath,
     ?Client          $client = null,
+    ?AccountFeatures $features = null,
     ?LoggerInterface $logger = null,
     ?WriterInterface $configWriter = null
 ): Importer {
     $accountLookup = Mockery::mock(AccountLookup::class);
     $accountLookup->shouldReceive('getAccount')->andReturn(new Account([
         'id'               => 7,
-        'platform_id'      => 1,
+        'proposition_id'   => 1,
         'shops'            => [['id' => 42, 'name' => 'Test Shop']],
         'general_settings' => [],
     ]));
@@ -70,7 +77,8 @@ function importerFor(
         $logger ?? Mockery::spy(LoggerInterface::class),
         $client ?? Mockery::spy(Client::class),
         $accountLookup,
-        contractDefinitionsFor($rowsByPath)
+        contractDefinitionsFor($rowsByPath),
+        $features ?? Mockery::mock(AccountFeatures::class, ['forApiKey' => []])
     );
 }
 
@@ -90,11 +98,15 @@ function createCapturingConfigWriter(array &$saved): WriterInterface
  *
  * @param array<string, string> $rowsByPath the rows stored before the import
  */
-function importedRow(array $rowsByPath, ?Client $client = null, ?LoggerInterface $logger = null): array
-{
+function importedRow(
+    array            $rowsByPath,
+    ?Client          $client = null,
+    ?LoggerInterface $logger = null,
+    ?AccountFeatures $features = null
+): array {
     $saved = [];
 
-    importerFor($rowsByPath, $client, $logger, createCapturingConfigWriter($saved))->importFor('live-key');
+    importerFor($rowsByPath, $client, $features, $logger, createCapturingConfigWriter($saved))->importFor('live-key');
 
     return json_decode($saved[settingsPathFor('live-key')], true);
 }
@@ -153,15 +165,16 @@ function contractRow(int $maxCents = 500000, int $minCents = 0, bool $required =
  * The ObjectManager instance is global, so call this inside the test that needs it.
  *
  * @param array<string, string> $rowsByPath
+ * @param array<string, object> $alsoBind   more services the static ObjectManager answers
  */
-function stubAccountSettingsReader(array $rowsByPath, ?callable $reader = null): LoggerInterface
+function stubAccountSettingsReader(array $rowsByPath, ?callable $reader = null, array $alsoBind = []): LoggerInterface
 {
     $scopeConfig = mockScopeConfig($rowsByPath, $reader);
 
     $logger = mockLoggerFacade([
         ScopeConfigInterface::class => $scopeConfig,
         Fingerprint::class          => new Fingerprint(),
-    ]);
+    ] + $alsoBind);
     $logger->shouldIgnoreMissing();
 
     return $logger;
@@ -180,4 +193,40 @@ function accountSettingsFor(string $apiKey, array $rowsByPath, ?callable $reader
     $logger = stubAccountSettingsReader($rowsByPath, $reader);
 
     return ['settings' => new AccountSettings($apiKey), 'logger' => $logger];
+}
+
+/**
+ * A real StoredAccount over a mocked store-to-key lookup; pair it with stubAccountSettingsReader().
+ *
+ * @param array<int, string|null> $keysByStore store id => its api key; also the store views the store manager lists
+ * @param int|null                $keyLookups  the store key lookups to expect; null for any number
+ * @param array<int, string>      $storeDefaultCountries store id => its general/country/default
+ */
+function storedAccountForStores(array $keysByStore, ?int $keyLookups = null, array $storeDefaultCountries = []): StoredAccount
+{
+    $provider = Mockery::mock(ShipmentApiProvider::class);
+    $lookup   = $provider->shouldReceive('apiKeyForStoreOrNull')
+        ->andReturnUsing(static fn(int $storeId) => $keysByStore[$storeId]);
+
+    if (null !== $keyLookups) {
+        $lookup->times($keyLookups);
+    }
+
+    $stores = array_map(static fn(int $id) => new DataObject(['id' => $id]), array_keys($keysByStore));
+
+    $scopeConfig = Mockery::mock(ScopeConfigInterface::class);
+    $scopeConfig->shouldReceive('getValue')
+        ->with(Config::XML_PATH_MAGENTO_DEFAULT_COUNTRY, 'stores', Mockery::any())
+        ->andReturnUsing(static fn(string $path, string $scope, ?int $storeId) => $storeDefaultCountries[$storeId] ?? null);
+
+    $factory = Mockery::mock(AccountSettingsFactory::class);
+    $factory->shouldReceive('create')
+        ->andReturnUsing(static fn(array $data) => new AccountSettings($data['apiKey']));
+
+    return new StoredAccount(
+        $provider,
+        Mockery::mock(StoreManagerInterface::class, ['getStores' => $stores]),
+        $scopeConfig,
+        $factory
+    );
 }

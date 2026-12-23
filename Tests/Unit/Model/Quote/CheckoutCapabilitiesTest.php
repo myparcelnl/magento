@@ -7,12 +7,14 @@ use Magento\Quote\Model\Quote;
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use MyParcelNL\Magento\Model\Quote\Checkout;
+use MyParcelNL\Magento\Model\Settings\Proposition;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\PackageTypeCandidates;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Model\Source\WeightType;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\ActiveCarriers;
 use MyParcelNL\Magento\Service\Capabilities\CapabilitiesLookup;
 use MyParcelNL\Magento\Service\CartShippingRules;
@@ -76,7 +78,7 @@ function checkoutCollaborators(array $capabilities, string $country = 'NL', arra
 
 /**
  * @param array<string, object> $overrides collaborators by the keys of checkoutCollaborators(), or
- *                                         carrierSettings, storeManager, activeCarriers
+ *                                         carrierSettings, storeManager, activeCarriers, storedAccount
  * @return array{checkout: Checkout, cartRules: CartShippingRules, calls: object}
  */
 function createCheckoutWith(array $capabilities, string $country = 'NL', array $forced = [], array $overrides = []): array
@@ -94,6 +96,7 @@ function createCheckoutWith(array $capabilities, string $country = 'NL', array $
         $collaborators['storeManager'] ?? Mockery::mock(StoreManagerInterface::class),
         $collaborators['capabilityLookup'],
         $collaborators['activeCarriers'] ?? new ActiveCarriers($collaborators['config'], $collaborators['capabilityLookup']),
+        $collaborators['storedAccount'] ?? Mockery::mock(StoredAccount::class, ['propositionForStore' => null]),
         $session
     );
 
@@ -158,6 +161,37 @@ it('asks the parcel locker rule with no carrier when none is active', function (
 
     expect($checkoutSetup['checkout']->getActiveCarriers('NL'))->toBe([])
         ->and(widgetConfigOf($checkoutSetup['checkout'])['excludeParcelLockers'])->toBeTrue();
+});
+
+it('asks the fallback country of the store for a quote without a country', function () {
+    $overrides = widgetCollaborators();
+
+    $quote = Mockery::mock(Quote::class);
+    $quote->shouldReceive('getAllItems')->andReturn([]);
+    $quote->shouldReceive('getStoreId')->andReturn(1);
+    $quote->shouldReceive('getShippingAddress->getCountryId')->andReturn(null);
+
+    $countries       = [];
+    $carrierSettings = Mockery::mock(CheckoutCarrierSettings::class);
+    $carrierSettings->shouldReceive('getCarrierSettings')->andReturnUsing(
+        static function ($quote, $storeId, $packageType, string $country) use (&$countries): array {
+            $countries[] = $country;
+
+            return [];
+        }
+    );
+
+    $checkoutSetup = createCheckoutWith(['' => CapabilitySet::permissive()], 'BE', [], array_merge($overrides, [
+        'quote'           => $quote,
+        'carrierSettings' => $carrierSettings,
+        'storedAccount'   => Mockery::mock(StoredAccount::class, ['propositionForStore' => null, 'fallbackCountryForStore' => 'BE']),
+    ]));
+    $checkoutSetup['cartRules']->shouldReceive('getDropOffDelay')->andReturn(0)->byDefault();
+    $checkoutSetup['cartRules']->shouldReceive('excludesParcelLockers')->andReturn(false);
+
+    $checkoutSetup['checkout']->getDeliveryOptions();
+
+    expect($countries)->toBe(['BE']);
 });
 
 it('asks the parcel locker rule with the active carrier', function () {
@@ -561,6 +595,7 @@ function widgetConfigWithActiveCarriers(array $activeCarriers): array
         $storeManager,
         $collaborators['capabilityLookup'],
         Mockery::mock(ActiveCarriers::class, ['forCountry' => $activeCarriers]),
+        Mockery::mock(StoredAccount::class, ['propositionForStore' => null]),
         $session
     );
 
@@ -614,4 +649,23 @@ it('tells the widget to show surcharges only in the surcharge price view', funct
 })->with([
     'surcharge view' => [true],
     'total view'     => [false],
+]);
+
+it('gives the widget the proposition of the store its account, or the default one', function (?int $id, string $name) {
+    $storedAccount = Mockery::mock(StoredAccount::class);
+    $storedAccount->shouldReceive('propositionForStore')->with(1)->andReturn(Proposition::forId($id));
+
+    $checkoutSetup = createCheckoutWith(
+        ['' => CapabilitySet::permissive()],
+        'NL',
+        [],
+        widgetCollaborators() + ['storedAccount' => $storedAccount]
+    );
+    $checkoutSetup['cartRules']->shouldReceive('getDropOffDelay')->andReturn(0)->byDefault();
+    $checkoutSetup['cartRules']->shouldReceive('excludesParcelLockers')->andReturn(false);
+
+    expect(widgetConfigOf($checkoutSetup['checkout'])['platform'])->toBe($name);
+})->with([
+    'listed'   => [3, 'belgie'],
+    'unlisted' => [99, 'myparcel'],
 ]);

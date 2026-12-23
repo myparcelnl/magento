@@ -14,6 +14,7 @@ use Magento\Sales\Model\Order;
 use Magento\Store\Model\ScopeInterface;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
 use MyParcelNL\Magento\Model\Source\DefaultOptions;
+use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\DeliveryCosts;
 use MyParcelNL\Magento\Service\Weight;
 use MyParcelNL\Sdk\Model\Fulfilment\Order as FulfilmentOrder;
@@ -37,16 +38,18 @@ class FulfilmentOrderBuilder
     private ObjectManagerInterface $objectManager;
     private Weight                 $weight;
     private ShipmentApiProvider    $apiProvider;
+    private StoredAccount          $storedAccount;
     private FulfilmentRecipients   $recipients;
     private CountryService         $countryService;
 
     public function __construct(ObjectManagerInterface $objectManager)
     {
-        $this->objectManager   = $objectManager;
-        $this->weight          = $objectManager->get(Weight::class);
-        $this->apiProvider     = $objectManager->get(ShipmentApiProvider::class);
-        $this->recipients      = $objectManager->get(FulfilmentRecipients::class);
-        $this->countryService  = $objectManager->get(CountryService::class);
+        $this->objectManager  = $objectManager;
+        $this->weight         = $objectManager->get(Weight::class);
+        $this->apiProvider    = $objectManager->get(ShipmentApiProvider::class);
+        $this->recipients     = $objectManager->get(FulfilmentRecipients::class);
+        $this->storedAccount  = $objectManager->get(StoredAccount::class);
+        $this->countryService = $objectManager->get(CountryService::class);
     }
 
     /**
@@ -62,15 +65,15 @@ class FulfilmentOrderBuilder
             new DefaultOptions($magentoOrder)
         );
 
+        $apiKey            = $this->apiProvider->apiKeyForStore((int) $magentoOrder->getStoreId());
         $deliveryOptions   = $shipmentOptions->deliveryOptions();
-        $shippingAddress   = $magentoOrder->getShippingAddress();
-        $shippingRecipient = $this->recipients->getShippingRecipient($magentoOrder, $shipmentOptions->carrierName());
+        $shippingRecipient = $this->recipients->getShippingRecipient($magentoOrder, $this->storedAccount->homeCountryForApiKey($apiKey));
 
         $order = (new FulfilmentOrder())
-            ->setApiKey($this->apiProvider->apiKeyForStore((int) $magentoOrder->getStoreId()))
+            ->setApiKey($apiKey)
             ->setStatus((string) $magentoOrder->getStatus())
             ->setCarrierId($shipmentOptions->carrierId())
-            ->setDeliveryOptions($shipmentOptions->shipmentOptions($shippingAddress))
+            ->setDeliveryOptions($shipmentOptions->shipmentOptions())
             ->setInvoiceAddress($this->recipients->getBillingRecipient($magentoOrder))
             ->setRecipient($shippingRecipient)
             ->setOrderDate($this->localCreatedAtDate($magentoOrder))
@@ -174,7 +177,7 @@ class FulfilmentOrderBuilder
         return $datetime->format('Y-m-d H:i:s');
     }
 
-    /** Get the parcel weight in grams, of the same rows the customs declaration counts. */
+    /** Get the parcel weight in grams, of each shipped row: a configurable product counts by its parent row. */
     private function totalWeightInGrams(Order $magentoOrder, int $packageType): int
     {
         $totalWeight = 0.0;

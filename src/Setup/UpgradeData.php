@@ -33,6 +33,7 @@ use MyParcelNL\Magento\Setup\Migrations\EnableCapabilitiesCache;
 use MyParcelNL\Magento\Setup\Migrations\FingerprintAccountSettingsPaths;
 use MyParcelNL\Magento\Setup\Migrations\ImportAccountSettings;
 use MyParcelNL\Magento\Setup\Migrations\LegacyConfigDefaults;
+use MyParcelNL\Magento\Setup\Migrations\RemoveExportModeRows;
 use MyParcelNL\Magento\Setup\Migrations\RemovePickupMailboxRows;
 use MyParcelNL\Magento\Setup\Migrations\RenameUpsSettingsPath;
 use MyParcelNL\Magento\Setup\Migrations\ReplaceDisableCheckout;
@@ -133,6 +134,11 @@ class UpgradeData implements UpgradeDataInterface
     private $legacyConfigDefaults;
 
     /**
+     * @var \MyParcelNL\Magento\Setup\Migrations\RemoveExportModeRows
+     */
+    private $removeExportModeRows;
+
+    /**
      * @var \MyParcelNL\Magento\Setup\Migrations\ImportAccountSettings
      */
     private $importAccountSettings;
@@ -150,6 +156,7 @@ class UpgradeData implements UpgradeDataInterface
      * @param  \MyParcelNL\Magento\Setup\Migrations\RemovePickupMailboxRows $removePickupMailboxRows
      * @param  \MyParcelNL\Magento\Setup\Migrations\RenameUpsSettingsPath $renameUpsSettingsPath
      * @param  \MyParcelNL\Magento\Setup\Migrations\LegacyConfigDefaults $legacyConfigDefaults
+     * @param  \MyParcelNL\Magento\Setup\Migrations\RemoveExportModeRows $removeExportModeRows
      * @param  \MyParcelNL\Magento\Setup\Migrations\ImportAccountSettings $importAccountSettings
      */
     public function __construct(
@@ -165,6 +172,7 @@ class UpgradeData implements UpgradeDataInterface
         RemovePickupMailboxRows $removePickupMailboxRows,
         RenameUpsSettingsPath $renameUpsSettingsPath,
         LegacyConfigDefaults $legacyConfigDefaults,
+        RemoveExportModeRows $removeExportModeRows,
         ImportAccountSettings $importAccountSettings
     ) {
         $this->categorySetupFactory            = $categorySetupFactory;
@@ -179,6 +187,7 @@ class UpgradeData implements UpgradeDataInterface
         $this->removePickupMailboxRows         = $removePickupMailboxRows;
         $this->renameUpsSettingsPath           = $renameUpsSettingsPath;
         $this->legacyConfigDefaults            = $legacyConfigDefaults;
+        $this->removeExportModeRows            = $removeExportModeRows;
         $this->importAccountSettings           = $importAccountSettings;
     }
 
@@ -1120,9 +1129,11 @@ class UpgradeData implements UpgradeDataInterface
             // Do not reorder: the removal lists only the upsstandard path, so UPS rows must be renamed first.
             $this->renameUpsSettingsPath->run();
             $this->removePickupMailboxRows->run();
+            $this->removeExportModeRows->run();
             if ('' !== (string) $context->getVersion()) {
                 $this->legacyConfigDefaults->run();
-                // The settings form takes its carriers from the stored contract, and no row before 6.0.0 holds one.
+                // No row before 6.0.0 holds the contract or the features: the settings form takes its
+                // carriers from the contract, and the export mode comes from the features.
                 $this->importAccountSettings->run();
             }
         }

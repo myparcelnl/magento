@@ -214,7 +214,7 @@ class ConfigChange implements ObserverInterface
         }
     }
 
-    /** Import the account settings when the scope's api key has none yet, changed or not. */
+    /** Import the account settings when the scope's api key has no complete row yet, changed or not. */
     private function importMissingAccountSettings(string $scope, int $scopeId): void
     {
         // reinit() reset the in-memory config too, so this is the post-save key, not a cached one.
