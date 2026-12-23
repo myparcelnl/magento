@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
+use MyParcelNL\Magento\Service\Capabilities\CapabilitiesProvider;
 use MyParcelNL\Sdk\Model\Carrier\CarrierPostNL;
 use MyParcelNL\Sdk\Services\CountryCodes;
 
@@ -31,4 +33,16 @@ it('types every resolved option as the setters expect', function () {
     foreach (ShipmentOption::having('toggle') as $option) {
         expect($values[$option])->toBeBool("'$option' is not a bool");
     }
+});
+
+it('asks no capabilities for an order without a shipping address', function () {
+    // Without the country guard the lookup fails on a null country and logs a notice.
+    mockLoggerFacade()->shouldNotReceive('notice');
+    $provider = Mockery::mock(CapabilitiesProvider::class);
+    $provider->shouldNotReceive('forApiKey');
+
+    $resolved = createShipmentOptions(null, CarrierPostNL::NAME, [ShipmentOption::SIGNATURE => '1'], false, null, $provider, null, PackageType::PACKAGE_NAME)
+        ->resolve()->toArray();
+
+    expect($resolved[ShipmentOption::SIGNATURE])->toBeTrue();
 });

@@ -71,7 +71,7 @@ class FulfilmentExport
         }
 
         try {
-            $savedOrders = $orderCollection->save();
+            $savedOrders = $orderCollection->save(Config::API_FEATURE_FLAGS);
         } catch (Throwable $exception) {
             // A timeout and an API error are the same exception here, so a refusal cannot be told apart.
             $this->reportUnconfirmed($sent, $exception->getMessage());
