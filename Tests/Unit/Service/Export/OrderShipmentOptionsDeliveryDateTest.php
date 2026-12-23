@@ -8,13 +8,11 @@ use MyParcelNL\Magento\Model\Source\DefaultOptions;
 /** The delivery date is not limited to package type package or to NL. */
 
 it('sends the delivery date with a package small', function () {
-    $defaultOptions = Mockery::mock(DefaultOptions::class);
-    $defaultOptions->shouldReceive('getPackageType')->andReturn(PackageType::PACKAGE_SMALL);
-
+    // Stored, as the checkout and the modal store it: the real DefaultOptions answers package without one.
     $subject = createOrderShipmentOptions(
         [],
-        ['deliveryType' => 'standard', 'date' => '2099-08-20'],
-        $defaultOptions,
+        ['deliveryType' => 'standard', 'date' => '2099-08-20', 'packageType' => PackageType::PACKAGE_SMALL_NAME],
+        Mockery::mock(DefaultOptions::class),
         [],
         'DE'
     );

@@ -23,6 +23,12 @@ it('carries what the fallback shape can carry', function () {
         ->and($options->getPackageType())->toBe(PackageType::MAILBOX_NAME);
 });
 
+it('leaves every shipment option to inherit, also one the stored data names at its top level', function () {
+    $options = DeliveryOptions::fromOrderFallback(['carrier' => 'postnl', ShipmentOption::SIGNATURE => true]);
+
+    expect(array_filter($options->getShipmentOptions()->toArray(), static fn ($value): bool => null !== $value))->toBe([]);
+});
+
 /** Pinned so a later change to it is deliberate. */
 it('carries the date and pickup location it is given', function () {
     // The shape of a real stored pickup order.

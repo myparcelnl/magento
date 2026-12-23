@@ -18,7 +18,8 @@ use MyParcelNL\Sdk\Model\Shipment\ShipmentOptions as SdkShipmentOptions;
  * Every toggle of the shipment options form, and an option only capabilities name, from the options
  * stored on the order to the shipment the API receives, through the real DefaultOptions.
  *
- * The tests use NL, standard delivery and a package, where no rule turns an option off.
+ * Unless a test says otherwise, it uses NL, standard delivery and a package, where no rule turns an
+ * option off.
  */
 
 /** The SDK shipment options that the export builds from the delivery options $stored on a PostNL NL order. */

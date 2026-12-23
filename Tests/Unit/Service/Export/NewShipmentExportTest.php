@@ -333,7 +333,7 @@ it('does not blank a column on the order that the tracks cannot fill', function 
     expect($did->set)->toBe(['track_status' => 'status_3']);
 });
 
-it('refuses the export with the import error, before it reads the options, when the account has no stored features', function () {
+it('refuses the export with the import error, before any export step, when the account has no stored features', function () {
     stubAccountSettingsReader([
         settingsPathFor('old-row-key') => accountSettingsRow([], ['account' => ['id' => 6, 'proposition_id' => 1]]),
     ]);

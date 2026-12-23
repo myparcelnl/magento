@@ -135,6 +135,21 @@ it('records an insurance the merchant saves, so it outranks the checkout, and fo
         ->and(writtenOptions($uninsured))->not->toHaveKey('merchantOptions');
 });
 
+it('keeps the merchant\'s insurance through a save that does not change it', function () {
+    $did = writeOrderOptions(
+        [writableOrder([
+            'carrier'         => 'postnl',
+            'deliveryType'    => 'standard',
+            'shipmentOptions' => ['insurance' => 500],
+            'merchantOptions' => ['insurance'],
+        ])],
+        ['options' => ['signature' => '1']]
+    );
+
+    expect(writtenOptions($did)['merchantOptions'])->toBe(['insurance', 'signature'])
+        ->and(writtenOptions($did)['shipmentOptions']['insurance'])->toBe(500);
+});
+
 it('writes package type, insurance, label amount and digital stamp weight', function () {
     $did = writeOrderOptions(
         [writableOrder(['carrier' => 'postnl', 'deliveryType' => 'standard'])],

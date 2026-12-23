@@ -16,8 +16,8 @@ use MyParcelNL\Magento\Service\Config;
  * The order grid's export of the selected orders: whole orders when their accounts have order v1,
  * else shipments and concepts.
  *
- * The request gives the print settings (request type, paper size, positions). A grid export never makes
- * a second track for an order that has one.
+ * The request gives the print settings (request type, paper size, positions). A grid export never adds
+ * a track to a shipment that already has one.
  */
 class OrderGridExport
 {

@@ -74,8 +74,8 @@ it('adds no companion that a shipment cannot take', function () {
 it('adds no companion that an option already on excludes', function () {
     captureNotices();
 
-    // Posted insurance requires signature and only recipient, but configured receipt code excludes
-    // both: a valid PostNL shipment.
+    // Insurance (an amount of 100) requires signature and only recipient, but configured receipt
+    // code excludes both: a valid PostNL shipment.
     $resolved = dependencyResolver(
         acceptanceOptionsFor('POSTNL'),
         [ShipmentOption::RECEIPT_CODE => OptionSource::CONFIGURATION],

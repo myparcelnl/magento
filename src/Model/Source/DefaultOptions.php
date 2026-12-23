@@ -91,9 +91,10 @@ class DefaultOptions
     {
         $stored = $this->chosenOptions['shipmentOptions'][$option] ?? null;
 
-        // Insurance is stored as an amount: 0 is off, as false is, and any other amount is on.
-        // Configured insurance has no _active switch, so it answers null; ShipmentOptionsResolver::getDecidingSource() reads that as configuration.
-        if (ShipmentOption::INSURANCE === $option && null !== $stored) {
+        // An amount option such as insurance: 0 is off, as false is, and any other amount is on.
+        // Configured insurance has no _active switch, so it answers null, which
+        // ShipmentOptionsResolver::getDecidingSource() reads as configuration.
+        if (ShipmentOption::isAmount($option) && null !== $stored) {
             $stored = 0 < (int) $stored;
         }
 
