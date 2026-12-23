@@ -12,6 +12,7 @@ use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Service\CheckoutChoiceGuard;
 use MyParcelNL\Magento\Service\DeliveryCosts;
 use MyParcelNL\Magento\Service\Tax;
+use MyParcelNL\Sdk\Support\Str;
 
 /**
  * The honest cases follow what the delivery options widget sends: a carrier key of carrierSettings, "standard" for an
@@ -120,7 +121,7 @@ it('leaves out an option that was not offered and keeps the rest', function (arr
     'same day switched off'          => [['shipmentOptions' => ['sameDayDelivery' => true]], [], ShipmentOption::SAME_DAY_DELIVERY],
 ]);
 
-it('reads the flags the checkout sends the widget, for every checkout option and delivery type', function (bool $on) {
+it('reads the flags the checkout sends the widget, for every option and delivery type', function (bool $on) {
     $deliveryCosts = Mockery::mock(DeliveryCosts::class);
     $deliveryCosts->shouldReceive('getOrderAmount')->andReturn(0.0);
     $deliveryCosts->shouldReceive('getBasePriceForClient')->andReturn(5.0);
@@ -129,26 +130,44 @@ it('reads the flags the checkout sends the widget, for every checkout option and
     $quote = Mockery::mock(Quote::class)->shouldIgnoreMissing();
     $quote->shouldReceive('getAllItems')->andReturn([]);
 
-    // Every flag the checkout sends, all on or all off: a flag the guard reads but the checkout does not send stays off.
     $sent  = checkoutCarrierSettings(checkoutPriceConfig(true), $tax, $deliveryCosts, $quote);
-    $flags = array_filter($sent, static fn (string $key) => 0 === strpos($key, 'allow'), ARRAY_FILTER_USE_KEY);
-    $offer = guardOffer(array_fill_keys(array_keys($flags), $on));
+    $flags = array_keys(array_filter($sent, static fn (string $key) => 0 === strpos($key, 'allow'), ARRAY_FILTER_USE_KEY));
 
-    foreach (ShipmentOption::having('checkout') as $option) {
-        $widgetName       = lcfirst(str_replace('_', '', ucwords($option, '_')));
-        $standardOn       = guardOffer(['allowStandardDelivery' => true] + array_fill_keys(array_keys($flags), $on));
-        [$kept, $leftOut] = guardResult(guardedChoice(['shipmentOptions' => [$widgetName => true]]), $standardOn);
+    // The widget names the delivery type flags; every other flag but allowDeliveryOptions offers an option.
+    $deliveryTypeFlags = ['allowStandardDelivery', 'allowExpressDelivery', 'allowMondayDelivery', 'allowMorningDelivery', 'allowEveningDelivery', 'allowSameDayDelivery', 'allowPickupLocations'];
+    $offeredOptions    = array_map(
+        static fn (string $flag) => Str::snake(substr($flag, strlen('allow'))),
+        array_values(array_diff($flags, $deliveryTypeFlags, ['allowDeliveryOptions']))
+    );
+
+    expect($flags)->toContain(...$deliveryTypeFlags)
+        ->and(array_values(array_diff($offeredOptions, array_keys(ShipmentOption::DEFINITIONS))))->toBe([])
+        ->and($offeredOptions)->toContain(...ShipmentOption::having('checkout'));
+
+    // Only the flags the checkout sends, all on or all off: a flag the guard reads but the checkout does not send is missing.
+    $offer = static fn (array $settings): array => [
+        'country'         => 'NL',
+        'packageType'     => PackageType::PACKAGE_NAME,
+        'carrierSettings' => ['postnl' => $settings],
+        'permissive'      => false,
+    ];
+    $sentFlags      = array_fill_keys($flags, $on);
+    $withStandardOn = $offer(['allowStandardDelivery' => true] + $sentFlags);
+
+    foreach ($offeredOptions as $option) {
+        $widgetName = lcfirst(str_replace('_', '', ucwords($option, '_')));
+        $leftOut    = guardResult(guardedChoice(['shipmentOptions' => [$widgetName => true]]), $withStandardOn)[1];
 
         expect($leftOut)->toBe($on ? [] : ['shipmentOptions.' . $option], $option);
     }
 
     foreach ([DeliveryType::STANDARD_NAME, DeliveryType::MORNING_NAME, DeliveryType::EVENING_NAME, DeliveryType::SAME_DAY_NAME] as $deliveryType) {
-        expect(guardResult(guardedChoice(['deliveryType' => $deliveryType]), $offer)[1])->toBe($on ? [] : ['deliveryType'], $deliveryType);
+        expect(guardResult(guardedChoice(['deliveryType' => $deliveryType]), $offer($sentFlags))[1])->toBe($on ? [] : ['deliveryType'], $deliveryType);
     }
 
     $pickup = guardedChoice(['deliveryType' => DeliveryType::PICKUP_NAME, 'isPickup' => true, 'pickupLocation' => pickupLocationData()]);
 
-    expect(guardResult($pickup, $offer)[1])->toBe($on ? [] : ['deliveryType']);
+    expect(guardResult($pickup, $offer($sentFlags))[1])->toBe($on ? [] : ['deliveryType']);
 })->with(['every flag on' => [true], 'every flag off' => [false]]);
 
 it('logs what it leaves out, by name only', function () {
