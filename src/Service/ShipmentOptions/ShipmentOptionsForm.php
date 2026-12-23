@@ -88,11 +88,6 @@ class ShipmentOptionsForm
         return $this->bulk;
     }
 
-    public function getOrder(): Order
-    {
-        return $this->order;
-    }
-
     /**
      * @param string $option 'signature', 'only_recipient'
      */
@@ -113,7 +108,7 @@ class ShipmentOptionsForm
     }
 
     /** @throws \Exception */
-    public function getDefaultInsurance(string $carrier): int
+    private function getDefaultInsurance(string $carrier): int
     {
         return $this->defaultOptions->getDefaultInsurance($carrier);
     }
@@ -124,7 +119,7 @@ class ShipmentOptionsForm
     }
 
     /** The saved weight, else the order's, else the carrier's configured default. */
-    public function getDigitalStampWeight(string $carrierName): int
+    private function getDigitalStampWeight(string $carrierName): int
     {
         $saved = $this->defaultOptions->getSavedDigitalStampWeight();
 
@@ -156,7 +151,7 @@ class ShipmentOptionsForm
         return $this->defaultOptions->getCarrierName();
     }
 
-    public function getCountry(): string
+    private function getCountry(): string
     {
         if (($address = $this->order->getShippingAddress())) {
             return $address->getCountryId();
@@ -183,7 +178,7 @@ class ShipmentOptionsForm
      * anything that depends on it rather than guessing. Absent is different: no stored type means
      * there was never a choice to honour, so it defaults quietly.
      */
-    public function getDeliveryType(): ?int
+    private function getDeliveryType(): ?int
     {
         $stored = $this->readStoredDeliveryType();
 
@@ -293,7 +288,7 @@ class ShipmentOptionsForm
      *
      * @return string[]
      */
-    public function getCarriers(): array
+    private function getCarriers(): array
     {
         $capabilities = $this->getCapabilities();
         $carriers     = $capabilities->isPermissive()
@@ -306,7 +301,7 @@ class ShipmentOptionsForm
     /**
      * @return string[] module package type names
      */
-    public function getPackageTypes(string $carrier): array
+    private function getPackageTypes(string $carrier): array
     {
         if ($this->getCapabilities()->isPermissive()) {
             // What this form offered before capabilities existed. Degrading to the old behaviour
@@ -323,7 +318,7 @@ class ShipmentOptionsForm
      *
      * @return string[]
      */
-    public function getShipmentOptions(string $carrier, string $packageType): array
+    private function getShipmentOptions(string $carrier, string $packageType): array
     {
         $capabilities = $this->getCapabilities($packageType);
 
@@ -340,7 +335,7 @@ class ShipmentOptionsForm
         ));
     }
 
-    public function hasShipmentOption(string $carrier, string $packageType, string $shipmentOption): bool
+    private function hasShipmentOption(string $carrier, string $packageType, string $shipmentOption): bool
     {
         // getDeliveryType() answers null for a stored type the module does not know, and
         // allowedForDeliveryType() reads that as standard, so name it explicitly instead. In bulk
@@ -474,7 +469,7 @@ class ShipmentOptionsForm
      *
      * @return array<int,array{value:int,label:\Magento\Framework\Phrase,selected:bool}>
      */
-    public function getDigitalStampWeightOptions(string $carrierName): array
+    private function getDigitalStampWeightOptions(string $carrierName): array
     {
         $selected = $this->digitalStampWeight->valueFor($this->getDigitalStampWeight($carrierName));
 
@@ -490,7 +485,7 @@ class ShipmentOptionsForm
         );
     }
 
-    public function hasInsurance(string $carrier, string $packageType): bool
+    private function hasInsurance(string $carrier, string $packageType): bool
     {
         return $this->getCapabilities($packageType)
                     ->hasOption($carrier, $packageType, ShipmentOption::INSURANCE);

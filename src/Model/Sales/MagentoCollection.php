@@ -97,7 +97,7 @@ abstract class MagentoCollection implements MagentoCollectionInterface
     protected ManagerInterface       $messageManager;
     protected Config                 $config;
     private LabelPositions           $labelPositions;
-    protected ExportErrorRecorder    $errorRecorder;
+    private ExportErrorRecorder      $errorRecorder;
 
     /** The export's transport settings. Shipment options come from the order, never from the request. */
     protected array $options

@@ -349,28 +349,10 @@ class DeliveryOptions
         return $this->shipmentOptions;
     }
 
-    /** The number of collo a merchant saved; null when none was saved. */
-    public function getLabelAmount(): ?int
-    {
-        return $this->labelAmount;
-    }
-
-    /** The digital stamp weight in grams a merchant saved; null when none was saved. */
-    public function getDigitalStampWeight(): ?int
-    {
-        return $this->digitalStampWeight;
-    }
-
     /** @return array<string,int> the length, width and height in cm a merchant saved, only the ones set */
     public function getDimensions(): array
     {
         return $this->dimensions;
-    }
-
-    /** @return string[] the shipment options the merchant switched on */
-    public function getMerchantOptions(): array
-    {
-        return $this->merchantOptions;
     }
 
     /** The stored type plus its resolution, for a caller that must tell unrecognised from absent. */

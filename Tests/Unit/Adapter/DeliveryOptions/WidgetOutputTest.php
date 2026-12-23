@@ -28,10 +28,7 @@ it('ignores every field that only the merchant sets', function () {
         'merchantOptions'    => [ShipmentOption::LARGE_FORMAT],
     ]));
 
-    expect($options->getLabelAmount())->toBeNull()
-        ->and($options->getDigitalStampWeight())->toBeNull()
-        ->and($options->getDimensions())->toBe([])
-        ->and($options->getMerchantOptions())->toBe([])
+    expect($options->getDimensions())->toBe([])
         ->and($options->toArray())->not->toHaveKeys(['labelAmount', 'digitalStampWeight', 'physicalProperties', 'merchantOptions']);
 });
 
@@ -102,7 +99,7 @@ it('reads the legacy widget shape', function () {
     ]);
 
     expect($options->getDeliveryType())->toBe(DeliveryType::EVENING_NAME)
-        ->and($options->getLabelAmount())->toBeNull();
+        ->and($options->toArray())->not->toHaveKey('labelAmount');
 });
 
 it('encodes widget output as stored delivery options', function () {

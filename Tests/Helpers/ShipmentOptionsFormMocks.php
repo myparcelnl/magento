@@ -66,3 +66,35 @@ function createShipmentOptionsFormWith(
         $bulk
     );
 }
+
+/** @return string[] the carriers the form renders, as getFormCarriers() gives them */
+function formCarrierNames(ShipmentOptionsForm $form): array
+{
+    return array_column($form->getFormCarriers(), 'name');
+}
+
+/** @return string[] the package types the form renders for one carrier */
+function formPackageTypeNames(ShipmentOptionsForm $form, string $carrier): array
+{
+    foreach ($form->getFormCarriers() as $row) {
+        if ($carrier === $row['name']) {
+            return array_column($row['packageTypes'], 'name');
+        }
+    }
+
+    return [];
+}
+
+/** One package type row of getFormCarriers(), or null when the form does not render it. */
+function formPackageType(ShipmentOptionsForm $form, string $carrier, string $packageType): ?array
+{
+    foreach ($form->getFormCarriers() as $row) {
+        foreach ($carrier === $row['name'] ? $row['packageTypes'] : [] as $type) {
+            if ($packageType === $type['name']) {
+                return $type;
+            }
+        }
+    }
+
+    return null;
+}

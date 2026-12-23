@@ -59,9 +59,7 @@ it('leaves label amount and digital stamp weight out of toArray until they are s
 
     $set = DeliveryOptions::fromCheckoutData($data + ['labelAmount' => 2, 'digitalStampWeight' => 50]);
 
-    expect($set->getLabelAmount())->toBe(2)
-        ->and($set->getDigitalStampWeight())->toBe(50)
-        ->and(array_slice($set->toArray(), -2, 2, true))->toBe(['labelAmount' => 2, 'digitalStampWeight' => 50]);
+    expect(array_slice($set->toArray(), -2, 2, true))->toBe(['labelAmount' => 2, 'digitalStampWeight' => 50]);
 });
 
 it('keeps the dimensions a merchant saved, appended last, and drops one that is not a positive number', function () {

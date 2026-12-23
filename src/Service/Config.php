@@ -43,7 +43,6 @@ class Config extends AbstractHelper
     public const FIELD_MYPARCEL_UUID                = 'myparcel_uuid';
     /** The track_status of an order that the Order v1 API confirmed. */
     public const ORDER_STATUS_EXPORTED              = 'Exported';
-    public const DEFAULT_LABEL_AMOUNT               = 1;
     public const MYPARCEL_TRACK_TITLE               = 'MyParcel';
     /** The mypa_request_type of an export that makes concepts and no labels. */
     public const REQUEST_TYPE_CONCEPT               = 'concept';
