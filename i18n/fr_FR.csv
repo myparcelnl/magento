@@ -557,7 +557,7 @@ Reload the page,Recharger la page
 "The delivery options cannot be read. Choose them again.","Les options de livraison ne peuvent pas être lues. Veuillez les choisir à nouveau."
 "%1: MyParcel could not load the pickup locations. Try again.","%1 : MyParcel n'a pas pu charger les points de retrait. Réessayez."
 "%1: the pickup location is not available. Choose one from the list.","%1 : le point de retrait n'est pas disponible. Choisissez-en un dans la liste."
-"%1: the stored pickup location is not available with an age check. Choose another pickup location for this order, or turn off the age check.","%1 : le point de retrait enregistré n'est pas disponible avec la vérification d'âge. Choisissez un autre point de retrait pour cette commande, ou désactivez la vérification d'âge."
+"%1: the stored pickup location is not available with an age check. Choose another pickup location for this order, or turn off the age check.","%1 : le point de retrait enregistré n'est pas disponible avec le contrôle d'âge. Choisissez un autre point de retrait pour cette commande, ou désactivez le contrôle d'âge."
 "Change the delivery of one order at a time.","Modifiez la livraison d'une seule commande à la fois."
 "No date","Pas de date"
 "MyParcel could not load the delivery dates.","MyParcel n'a pas pu charger les dates de livraison."
