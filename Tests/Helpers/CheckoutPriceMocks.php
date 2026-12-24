@@ -92,9 +92,9 @@ function checkoutCarrierSettings(Config $config, Tax $tax, DeliveryCosts $delive
         $config,
         $deliveryCosts,
         packageTypeResolverMock(),
-        cartShippingRulesMock(),
+        $cartRules = cartShippingRulesMock(),
         capabilityLookupWith(CapabilitySet::permissive(), 'NL'),
-        new DropOffSettings($config)
+        new DropOffSettings($config, $cartRules)
     );
 
     return $carrierSettings->getCarrierSettings($quote, 1, PackageType::PACKAGE_NAME, 'NL', [$carrier])[$carrier];

@@ -85,6 +85,7 @@ Mailbox weight,Waga paczki skrzynkowej
 Mailbox fee,Koszt paczki skrzynkowej
 Enter a basic price for a mailbox. The regular price will not affect this price.,Wprowadź podstawową cenę paczki skrzynkowej. Standardowa cena nie wpływa na tę cenę.
 Morning delivery,Dostawa poranna
+Standard delivery,Dostawa standardowa
 Evening delivery,Dostawa wieczorna
 Evening delivery fee,Koszt dostawy wieczornej
 Express delivery,Dostawa ekspresowa
@@ -556,16 +557,10 @@ Reload the page,Odśwież stronę
 "The delivery options cannot be read. Choose them again.","Nie można odczytać opcji dostawy. Wybierz je ponownie."
 "%1: MyParcel could not load the pickup locations. Try again.","%1: MyParcel nie mógł wczytać punktów odbioru. Spróbuj ponownie."
 "%1: the pickup location is not available. Choose one from the list.","%1: punkt odbioru jest niedostępny. Wybierz punkt z listy."
+"%1: the stored pickup location is not available with an age check. Choose another pickup location for this order, or turn off the age check.","%1: zapisany punkt odbioru jest niedostępny z weryfikacją wieku. Wybierz inny punkt odbioru dla tego zamówienia albo wyłącz weryfikację wieku."
 "Change the delivery of one order at a time.","Zmieniaj dostawę jednego zamówienia naraz."
-"Current pickup location","Bieżący punkt odbioru"
 "No date","Brak daty"
-"Standard","Standard"
-"Morning","Poranek"
-"Evening","Wieczór"
-"Express","Ekspres"
-"Same day","Tego samego dnia"
-"Early morning","Wczesny poranek"
-"MyParcel could not load the delivery dates. The stored delivery is kept.","MyParcel nie mógł wczytać dat dostawy. Zapisana dostawa zostaje zachowana."
+"MyParcel could not load the delivery dates.","MyParcel nie mógł wczytać dat dostawy."
 "MyParcel could not load the pickup locations. Try again.","MyParcel nie mógł wczytać punktów odbioru. Spróbuj ponownie."
 "MyParcel does not accept this combination of options. The options below are shown without them.","MyParcel nie akceptuje tej kombinacji opcji. Poniższe opcje są pokazane bez nich."
 "Not available with the current delivery or options.","Niedostępne przy bieżącej dostawie lub opcjach."

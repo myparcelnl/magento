@@ -52,9 +52,9 @@ class DeliveryDates
      *         delivery type names, dates as Y-m-d, times as H:i
      * @throws RuntimeException when the dates cannot be read
      */
-    public function forOrder(Order $order, string $carrier, string $packageType): array
+    public function fetchForOrder(Order $order, string $carrier, string $packageType): array
     {
-        $query     = $this->addressQuery->forOrder($order);
+        $query     = $this->addressQuery->buildForOrder($order);
         $storeId   = (int) $order->getStoreId();
         $carrierId = Carrier::idFor($carrier);
 
@@ -63,8 +63,8 @@ class DeliveryDates
         }
 
         try {
-            $window   = $this->dropOffSettings->deliveryDaysWindow($storeId);
-            $dropOff  = $this->dropOffSettings->dropOffDays($carrier, $storeId);
+            $window   = $this->dropOffSettings->getDeliveryDaysWindow($storeId);
+            $dropOff  = $this->dropOffSettings->getDropOffDays($carrier, $storeId);
             $days     = array_map(static fn(object $day): int => $day->weekday, $dropOff);
             $request  = $this->apiProvider->clientFor($this->apiProvider->apiKeyForStore($storeId))->getDeliveryOptionsRequest(
                 $query['cc'],
@@ -77,10 +77,10 @@ class DeliveryDates
                 (string) $carrierId,
                 null,
                 null,
-                $this->cutoffTime($dropOff, (int) $this->dating->today($order, 'w')),
+                $this->getCutoffTime($dropOff, (int) $this->dating->today($order, 'w')),
                 [] === $days ? null : implode(';', $days),
                 null,
-                $this->dropOffSettings->dropOffDelay($storeId),
+                $this->dropOffSettings->getDropOffDelay($order->getAllItems(), $storeId),
                 0 < $window ? $window : self::DEFAULT_DELIVERY_DAYS_WINDOW,
                 null,
                 null,
@@ -92,19 +92,19 @@ class DeliveryDates
                 RequestOptions::HTTP_ERRORS => false,
                 RequestOptions::TIMEOUT     => self::TIMEOUT_SECONDS,
             ]);
-        } catch (Throwable $e) {
-            throw new RuntimeException('the delivery options could not be requested: ' . $e->getMessage(), 0, $e);
+        } catch (Throwable $exception) {
+            throw new RuntimeException('the delivery options could not be requested: ' . $exception->getMessage(), 0, $exception);
         }
 
         if (200 !== $response->getStatusCode()) {
             throw new RuntimeException(sprintf('the delivery options answered %d', $response->getStatusCode()));
         }
 
-        return self::dated(json_decode((string) $response->getBody(), true)['data']['deliveries'] ?? []);
+        return self::toDatedDeliveries(json_decode((string) $response->getBody(), true)['data']['deliveries'] ?? []);
     }
 
     /** The cutoff time of today's drop-off day; null on another day, where the API ignores it. */
-    private function cutoffTime(array $dropOffDays, int $weekday): ?string
+    private function getCutoffTime(array $dropOffDays, int $weekday): ?string
     {
         foreach ($dropOffDays as $day) {
             if ($weekday === $day->weekday && '' !== (string) $day->cutoffTime) {
@@ -116,7 +116,7 @@ class DeliveryDates
     }
 
     /** @return array<int,array{date:string,deliveryType:string,start:?string,end:?string}> */
-    private static function dated(array $deliveries): array
+    private static function toDatedDeliveries(array $deliveries): array
     {
         $dated = [];
 

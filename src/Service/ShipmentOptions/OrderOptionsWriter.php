@@ -139,7 +139,7 @@ class OrderOptionsWriter
     private function changed(Order $order, OptionChanges $changes): array
     {
         $raw    = json_decode((string) $order->getData(Config::FIELD_DELIVERY_OPTIONS), true);
-        $stored = $this->currentShape(is_array($raw) ? $raw : [], $order, null !== $changes->carrier() || null !== $changes->deliveryType());
+        $stored = $this->toCurrentShape(is_array($raw) ? $raw : [], $order, null !== $changes->carrier() || null !== $changes->deliveryType());
 
         if (null !== $changes->carrier()) {
             $stored = DeliveryOptions::withCarrier($stored, $changes->carrier());
@@ -151,6 +151,7 @@ class OrderOptionsWriter
 
         $stored['shipmentOptions'] = (array) ($stored['shipmentOptions'] ?? []);
         $merchantOptions           = (array) ($stored['merchantOptions'] ?? []);
+        $hadAgeCheck               = self::hasAgeCheck($stored);
 
         $saved = $changes->options();
 
@@ -190,6 +191,13 @@ class OrderOptionsWriter
 
         if (null !== $changes->deliveryType()) {
             $stored = $this->withDelivery($order, $stored, $changes);
+        } elseif (! $hadAgeCheck && self::hasAgeCheck($stored) && true === ($stored['isPickup'] ?? null)) {
+            // An age check rules out parcel lockers, so the stored location must still be listed.
+            $code = (string) ($stored['pickupLocation']['location_code'] ?? '');
+
+            if (null === $this->findPickupLocation($order, $stored, $code)) {
+                throw new LocalizedException(__('%1: the stored pickup location is not available with an age check. Choose another pickup location for this order, or turn off the age check.', $order->getIncrementId()));
+            }
         }
 
         return $this->withDimensions($stored, $changes->dimensions());
@@ -203,15 +211,14 @@ class OrderOptionsWriter
      */
     private function withDelivery(Order $order, array $stored, OptionChanges $changes): array
     {
+        // The modal keeps a stored delivery only for its own carrier, so the delivery names it.
+        $stored['carrier'] = self::getCarrierOf($order, $stored);
+
         if (DeliveryType::PICKUP_NAME !== $changes->deliveryType()) {
             return DeliveryOptions::asHomeDelivery($stored, $changes->deliveryType());
         }
 
-        $location = null === $changes->pickupLocationCode() ? null : $this->findPickupLocation(
-            $order,
-            self::carrierOf($order, $stored),
-            $changes->pickupLocationCode()
-        );
+        $location = $this->findPickupLocation($order, $stored, (string) $changes->pickupLocationCode());
 
         if (null === $location) {
             throw new LocalizedException(__('%1: the pickup location is not available. Choose one from the list.', $order->getIncrementId()));
@@ -226,19 +233,32 @@ class OrderOptionsWriter
     }
 
     /** The stored carrier, else the order's default one. */
-    private static function carrierOf(Order $order, array $stored): string
+    private static function getCarrierOf(Order $order, array $stored): string
     {
         return (string) ($stored['carrier'] ?? (new DefaultOptions($order))->getCarrierName());
     }
 
-    /** @throws LocalizedException when MyParcel cannot list the locations */
-    private function findPickupLocation(Order $order, string $carrier, string $code): ?array
+    /**
+     * The location the API lists for this code, with the age check of the changed options; null when it is not listed.
+     *
+     * @throws LocalizedException when MyParcel cannot list the locations
+     */
+    private function findPickupLocation(Order $order, array $stored, string $code): ?array
     {
-        try {
-            return $this->pickupLocations->find($order, $carrier, $code);
-        } catch (RuntimeException $e) {
-            throw new LocalizedException(__('%1: MyParcel could not load the pickup locations. Try again.', $order->getIncrementId()), $e);
+        if ('' === $code) {
+            return null;
         }
+
+        try {
+            return $this->pickupLocations->find($order, self::getCarrierOf($order, $stored), $code, self::hasAgeCheck($stored));
+        } catch (RuntimeException $exception) {
+            throw new LocalizedException(__('%1: MyParcel could not load the pickup locations. Try again.', $order->getIncrementId()), $exception);
+        }
+    }
+
+    private static function hasAgeCheck(array $stored): bool
+    {
+        return true === ($stored['shipmentOptions'][ShipmentOption::AGE_CHECK] ?? null);
     }
 
     /** A dimension of 0 removes it; no dimension left removes the key. */
@@ -290,13 +310,13 @@ class OrderOptionsWriter
      *
      * @throws LocalizedException
      */
-    private function currentShape(array $raw, Order $order, bool $repairs): array
+    private function toCurrentShape(array $raw, Order $order, bool $repairs): array
     {
         try {
             return DeliveryOptionsFactory::create($raw)->toArray();
-        } catch (BadMethodCallException $e) {
+        } catch (BadMethodCallException $exception) {
             return DeliveryOptions::defaults()->toArray();
-        } catch (InvalidArgumentException $e) {
+        } catch (InvalidArgumentException $exception) {
             if (! $repairs) {
                 throw new LocalizedException(__(
                     '%1: the pickup location of this order cannot be read. Choose another delivery or carrier.',
@@ -319,7 +339,7 @@ class OrderOptionsWriter
         $address     = $order->getShippingAddress();
         $country     = $address ? (string) $address->getCountryId() : '';
         $storeId     = (int) $order->getStoreId();
-        $carrier     = self::carrierOf($order, $stored);
+        $carrier     = self::getCarrierOf($order, $stored);
         $packageType = $stored['packageType'] ?? null;
         $refuse      = static function (string $what) use ($order): LocalizedException {
             return new LocalizedException(__('%1: %2 is not available for this account.', $order->getIncrementId(), $what));
@@ -359,17 +379,11 @@ class OrderOptionsWriter
 
         if (null !== $changes->deliveryType()) {
             // The options that are on go with it: an age check rules out morning and evening.
-            $ticked   = array_keys(array_filter((array) ($stored['shipmentOptions'] ?? []), static fn($on): bool => true === $on));
-            $delivery = $lookup->forRequest($storeId, $country, $packageType, $carrier, null, $ticked);
-
-            // No result for the carrier means the options that are on do not go together, which
-            // is not the delivery type's fault: the answer without options decides, as in the modal.
-            if (! $delivery->isPermissive() && ! in_array($carrier, $delivery->carriers(), true)) {
-                $delivery = $narrow;
-            }
+            $ticked   = array_keys(array_filter((array) ($stored['shipmentOptions'] ?? []), static fn($value): bool => true === $value));
+            $delivery = $lookup->forTickedOptions($storeId, $country, $packageType, $carrier, null, $ticked);
 
             if (! $delivery->hasDeliveryType($carrier, $packageType, $changes->deliveryType())) {
-                throw $refuse(DeliveryList::labelFor($changes->deliveryType()));
+                throw $refuse((string) __(DeliveryType::getTitle($changes->deliveryType())));
             }
         }
     }

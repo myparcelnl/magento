@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MyParcelNL\Magento\Service;
 
 use Magento\Quote\Model\Quote;
+use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\DeliveryType;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
 use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
@@ -67,15 +68,8 @@ class CheckoutCarrierSettings
             }
 
             $carrierPath  = Config::getCarrierPath($carrierName);
-            // Per carrier: the carrier's own default option setting can force an option.
-            $capabilities = $this->capabilityLookup->forRequest(
-                $storeId,
-                $country,
-                $packageType,
-                null,
-                null,
-                $this->cartRules->getForcedCheckoutOptions($items, $carrierName, $storeId)
-            );
+            $capabilities = $this->getCarrierCapabilities($items, $storeId, $carrierName, $packageType, $country);
+            $switches     = $this->getDeliveryTypeSwitches($capabilities, $storeId, $carrierName, $packageType);
 
             $basePrices          = [];
             $canHaveDeliveryType = [];
@@ -89,7 +83,6 @@ class CheckoutCarrierSettings
 
             $basePrice = $basePrices[DeliveryType::DEFAULT_NAME];
 
-            $canHaveExpress          = $capabilities->hasDeliveryType($carrierName, $packageType, DeliveryType::EXPRESS_NAME);
             $canHaveSignature        = $capabilities->hasOption($carrierName, $packageType, ShipmentOption::SIGNATURE);
             $canHaveReceiptCode      = $capabilities->hasOption($carrierName, $packageType, ShipmentOption::RECEIPT_CODE);
             $canHavePriorityDelivery = $capabilities->hasOption($carrierName, $packageType, ShipmentOption::PRIORITY_DELIVERY);
@@ -98,7 +91,7 @@ class CheckoutCarrierSettings
             $optionPrices = [];
             foreach (ShipmentOption::feePaths() as $option => $feePath) {
                 $optionPrices[self::getPriceKeyFromOption($option)] = $capabilities->hasOption($carrierName, $packageType, $option)
-                    ? $this->tax->shippingPrice($this->config->getFloatConfig($carrierPath, $feePath), $quote)
+                    ? $this->tax->shippingPrice($this->config->getFloatConfig($carrierPath, $feePath, $storeId), $quote)
                     : 0;
             }
 
@@ -107,35 +100,30 @@ class CheckoutCarrierSettings
             foreach (DeliveryType::pricedPerTypeNames() as $deliveryType) {
                 $typeFee = DeliveryType::DEFAULT_NAME === $deliveryType
                     ? 0.0
-                    : $this->tax->shippingPrice($this->config->getFloatConfig($carrierPath, "$deliveryType/fee"), $quote);
+                    : $this->tax->shippingPrice($this->config->getFloatConfig($carrierPath, "$deliveryType/fee", $storeId), $quote);
 
                 $deliveryTypePrices[self::getPriceKeyFromDeliveryType($deliveryType)] = $canHaveDeliveryType[$deliveryType]
                     ? self::getDeliveryTypePrice($basePrices, $deliveryType, $typeFee, $showTotalPrice)
                     : 0;
             }
 
-            $allowPickup           = $this->config->getBoolConfig($carrierPath, Config::CARRIER_PICKUP_ACTIVE);
-            $allowStandardDelivery = $this->config->getBoolConfig($carrierPath, Config::CARRIER_DELIVERY_ACTIVE);
-            $allowMorningDelivery  = $canHaveDeliveryType[DeliveryType::MORNING_NAME] && $this->config->getBoolConfig($carrierPath, 'morning/active');
-            $allowEveningDelivery  = $canHaveDeliveryType[DeliveryType::EVENING_NAME] && $this->config->getBoolConfig($carrierPath, 'evening/active');
-            $allowExpressDelivery  = $canHaveExpress && $this->config->getBoolConfig($carrierPath, 'express/active');
             $carrierSettings[$carrierName] = [
                 'allowDeliveryOptions'  => true,
-                'allowStandardDelivery' => $allowStandardDelivery,
-                'allowSignature'        => $canHaveSignature && $this->config->getBoolConfig($carrierPath, 'delivery/signature_active'),
-                'allowReceiptCode'      => $canHaveReceiptCode && $this->config->getBoolConfig($carrierPath, 'delivery/receipt_code_active'),
-                'allowOnlyRecipient'    => $canHaveOnlyRecipient && $this->config->getBoolConfig($carrierPath, 'delivery/only_recipient_active'),
+                'allowStandardDelivery' => $switches[DeliveryType::STANDARD_NAME],
+                'allowSignature'        => $canHaveSignature && $this->config->getBoolConfig($carrierPath, 'delivery/signature_active', $storeId),
+                'allowReceiptCode'      => $canHaveReceiptCode && $this->config->getBoolConfig($carrierPath, 'delivery/receipt_code_active', $storeId),
+                'allowOnlyRecipient'    => $canHaveOnlyRecipient && $this->config->getBoolConfig($carrierPath, 'delivery/only_recipient_active', $storeId),
                 'allowPriorityDelivery' => $canHavePriorityDelivery && $this->cartRules->allowsPriorityDelivery($items, $carrierName, $storeId),
-                'allowMorningDelivery'  => $allowMorningDelivery,
-                'allowEveningDelivery'  => $allowEveningDelivery,
-                'allowPickupLocations'  => $canHaveDeliveryType[DeliveryType::PICKUP_NAME] && $allowPickup,
+                'allowMorningDelivery'  => $switches[DeliveryType::MORNING_NAME],
+                'allowEveningDelivery'  => $switches[DeliveryType::EVENING_NAME],
+                'allowPickupLocations'  => $switches[DeliveryType::PICKUP_NAME],
                 // Not a capability the API reports, so never offered, whatever a stored row says.
                 'allowMondayDelivery'   => false,
                 // @TODO INT-1464: no admin field switches it on and the export has no same day time check.
                 'allowSameDayDelivery'  => false,
-                'allowExpressDelivery'  => $allowExpressDelivery,
+                'allowExpressDelivery'  => $switches[DeliveryType::EXPRESS_NAME],
 
-                'dropOffDays' => $this->dropOffSettings->dropOffDays($carrierName),
+                'dropOffDays' => $this->dropOffSettings->getDropOffDays($carrierName, $storeId),
 
                 // because of how the delivery options work, we need to put the correctly calculated price in separate keys:
                 'pricePackageTypeMailbox'      => $basePrice,
@@ -150,8 +138,8 @@ class CheckoutCarrierSettings
 
     /**
      * Check whether the carrier offers delivery options for this cart: no product hides them, the
-     * capabilities filtered by the forced options carry the package type, one delivery type is on,
-     * and a mailbox cart fits the carrier's mailbox maximum.
+     * capabilities filtered by the forced options carry the package type, standard, morning, evening
+     * or pickup is on, and a mailbox cart fits the carrier's mailbox maximum.
      */
     public function isCarrierOffered(Quote $quote, int $storeId, string $carrierName, string $packageType, string $country): bool
     {
@@ -161,28 +149,16 @@ class CheckoutCarrierSettings
             return false;
         }
 
-        $carrierPath  = Config::getCarrierPath($carrierName);
-        $capabilities = $this->capabilityLookup->forRequest(
-            $storeId,
-            $country,
-            $packageType,
-            null,
-            null,
-            $this->cartRules->getForcedCheckoutOptions($items, $carrierName, $storeId)
-        );
+        $capabilities = $this->getCarrierCapabilities($items, $storeId, $carrierName, $packageType, $country);
 
         if (! $capabilities->hasPackageType($carrierName, $packageType)) {
             return false;
         }
 
-        $hasDeliveryType = $this->config->getBoolConfig($carrierPath, 'pickup/active')
-            || $this->config->getBoolConfig($carrierPath, 'delivery/active')
-            || ($capabilities->hasDeliveryType($carrierName, $packageType, DeliveryType::MORNING_NAME)
-                && $this->config->getBoolConfig($carrierPath, 'morning/active'))
-            || ($capabilities->hasDeliveryType($carrierName, $packageType, DeliveryType::EVENING_NAME)
-                && $this->config->getBoolConfig($carrierPath, 'evening/active'));
+        $switches = $this->getDeliveryTypeSwitches($capabilities, $storeId, $carrierName, $packageType);
+        unset($switches[DeliveryType::EXPRESS_NAME]);
 
-        if (! $hasDeliveryType) {
+        if (! in_array(true, $switches, true)) {
             return false;
         }
 
@@ -193,6 +169,49 @@ class CheckoutCarrierSettings
                    $capabilities->getWeightRangeFor($carrierName, PackageType::MAILBOX_NAME),
                    $storeId
                );
+    }
+
+    /**
+     * Get the capabilities of the carrier for this cart, filtered by the options a product or the
+     * carrier's own default option setting forces. The lookup is memoised, so a second call is free.
+     *
+     * @param \Magento\Quote\Model\Quote\Item[] $items
+     */
+    private function getCarrierCapabilities(array $items, int $storeId, string $carrierName, string $packageType, string $country): CapabilitySet
+    {
+        return $this->capabilityLookup->forRequest(
+            $storeId,
+            $country,
+            $packageType,
+            null,
+            null,
+            $this->cartRules->getForcedCheckoutOptions($items, $carrierName, $storeId)
+        );
+    }
+
+    /**
+     * Get per delivery type whether the widget may offer it: the carrier setting is on and capabilities
+     * have it. Standard delivery is the exception: only the carrier setting decides.
+     *
+     * @return array<string,bool> by delivery type name: standard, morning, evening, express, pickup
+     */
+    private function getDeliveryTypeSwitches(CapabilitySet $capabilities, int $storeId, string $carrierName, string $packageType): array
+    {
+        $carrierPath = Config::getCarrierPath($carrierName);
+        $switches    = [DeliveryType::STANDARD_NAME => $this->config->getBoolConfig($carrierPath, Config::CARRIER_DELIVERY_ACTIVE, $storeId)];
+        $settings    = [
+            DeliveryType::MORNING_NAME => 'morning/active',
+            DeliveryType::EVENING_NAME => 'evening/active',
+            DeliveryType::EXPRESS_NAME => 'express/active',
+            DeliveryType::PICKUP_NAME  => Config::CARRIER_PICKUP_ACTIVE,
+        ];
+
+        foreach ($settings as $deliveryType => $setting) {
+            $switches[$deliveryType] = $capabilities->hasDeliveryType($carrierName, $packageType, $deliveryType)
+                                       && $this->config->getBoolConfig($carrierPath, $setting, $storeId);
+        }
+
+        return $switches;
     }
 
     /**

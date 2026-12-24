@@ -31,6 +31,8 @@ class Config extends AbstractHelper
      * Always default scope (scope_id 0). Never pass a store or website scope here.
      */
     public const XML_PATH_ACCOUNT_SETTINGS          = self::XML_PATH_GENERAL . 'account_settings_';
+    public const XML_PATH_DELIVERY_DAYS_WINDOW      = self::XML_PATH_GENERAL . 'date_settings/deliverydays_window';
+    public const XML_PATH_DROP_OFF_DELAY            = self::XML_PATH_GENERAL . 'date_settings/dropoff_delay';
 
     /** API feature flags, as headers; see Confluence "API feature flags". Enables noTracking. */
     public const API_FEATURE_FLAGS                  = ['x-dmp-no-tracking' => 'true'];

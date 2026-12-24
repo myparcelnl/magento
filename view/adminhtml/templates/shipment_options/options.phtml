@@ -15,7 +15,7 @@ $greyed  = [] !== array_filter(array_column($states, 'greyed'));
 // The option checkboxes of one package block. The refresh answer replaces this markup in place.
 ?>
 <div class="admin__field" data-mypa-options-block
-     data-mypa-requires="<?= $escaper->escapeHtmlAttr((string) json_encode($form->requiresMap($carrier, $type))) ?>">
+     data-mypa-requires="<?= $escaper->escapeHtmlAttr((string) json_encode($form->getRequiresMap($carrier, $type))) ?>">
     <label class="admin__field-label"><span><?= $escaper->escapeHtml(__('Options')) ?></span></label>
     <div class="admin__field-control">
         <?php if ($block->getData('empty_answer')): ?>

@@ -85,6 +85,7 @@ Mailbox weight,Brevkassepakke-vægt
 Mailbox fee,Brevkassepakke-gebyr
 Enter a basic price for a mailbox. The regular price will not affect this price.,Indtast en grundpris for en brevkassepakke. Den normale pris vil ikke påvirke denne pris.
 Morning delivery,Morgenlevering
+Standard delivery,Standardlevering
 Evening delivery,Aftenlevering
 Evening delivery fee,Gebyr for aftenlevering
 Express delivery,Ekspreslevering
@@ -552,16 +553,10 @@ Reload the page,Genindlæs siden
 "The delivery options cannot be read. Choose them again.","Leveringsmulighederne kan ikke læses. Vælg dem igen."
 "%1: MyParcel could not load the pickup locations. Try again.","%1: MyParcel kunne ikke indlæse afhentningsstederne. Prøv igen."
 "%1: the pickup location is not available. Choose one from the list.","%1: afhentningsstedet er ikke tilgængeligt. Vælg et fra listen."
+"%1: the stored pickup location is not available with an age check. Choose another pickup location for this order, or turn off the age check.","%1: det gemte afhentningssted er ikke tilgængeligt med alderskontrol. Vælg et andet afhentningssted for denne ordre, eller slå alderskontrollen fra."
 "Change the delivery of one order at a time.","Skift leveringen for én ordre ad gangen."
-"Current pickup location","Nuværende afhentningssted"
 "No date","Ingen dato"
-"Standard","Standard"
-"Morning","Morgen"
-"Evening","Aften"
-"Express","Ekspres"
-"Same day","Samme dag"
-"Early morning","Tidlig morgen"
-"MyParcel could not load the delivery dates. The stored delivery is kept.","MyParcel kunne ikke indlæse leveringsdatoerne. Den gemte levering bevares."
+"MyParcel could not load the delivery dates.","MyParcel kunne ikke indlæse leveringsdatoerne."
 "MyParcel could not load the pickup locations. Try again.","MyParcel kunne ikke indlæse afhentningsstederne. Prøv igen."
 "MyParcel does not accept this combination of options. The options below are shown without them.","MyParcel accepterer ikke denne kombination af muligheder. Mulighederne nedenfor vises uden dem."
 "Not available with the current delivery or options.","Ikke tilgængelig med den aktuelle levering eller de aktuelle muligheder."

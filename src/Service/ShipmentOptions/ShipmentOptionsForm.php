@@ -29,7 +29,6 @@ use MyParcelNL\Magento\Service\AccountSettings\ContractDefinitions;
 use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
-use MyParcelNL\Magento\Service\ShipmentOptions\DeliveryList;
 use MyParcelNL\Magento\Service\Weight;
 
 /**
@@ -324,7 +323,7 @@ class ShipmentOptionsForm
      *
      * @return string[]
      */
-    public function tickedOptions(string $carrier, string $packageType): array
+    public function getTickedOptions(string $carrier, string $packageType): array
     {
         return array_values(array_filter(
             $this->getShipmentOptions($carrier, $packageType),
@@ -335,20 +334,16 @@ class ShipmentOptionsForm
 
     /**
      * Per option of the block: on, changeable, and greyed out when the carrier offers it for the
-     * package type but not with this delivery type and these ticked options. When emptyAnswer(),
+     * package type but not with this delivery type and these ticked options. When hasEmptyAnswer(),
      * the answer without options decides instead.
      *
      * @param string[] $ticked
      *
      * @return array<string,array{checked:bool,disabled:bool,greyed:bool}>
      */
-    public function optionStates(string $carrier, string $packageType, string $deliveryType, array $ticked): array
+    public function getOptionStates(string $carrier, string $packageType, string $deliveryType, array $ticked): array
     {
-        $answer = $this->selectionCapabilities(
-            $packageType,
-            $deliveryType,
-            $this->emptyAnswer($carrier, $packageType, $deliveryType, $ticked) ? [] : $ticked
-        );
+        $answer = $this->getTickedCapabilities($carrier, $packageType, $deliveryType, $ticked);
         $states = [];
 
         foreach ($this->getShipmentOptions($carrier, $packageType) as $option) {
@@ -370,9 +365,9 @@ class ShipmentOptionsForm
      *
      * @return array<string,array{checked:bool,disabled:bool,greyed:bool}>
      */
-    public function initialOptionStates(string $carrier, string $packageType): array
+    public function getInitialOptionStates(string $carrier, string $packageType): array
     {
-        $ticked = $this->tickedOptions($carrier, $packageType);
+        $ticked = $this->getTickedOptions($carrier, $packageType);
         $states = [];
 
         foreach ($this->getShipmentOptions($carrier, $packageType) as $option) {
@@ -388,28 +383,28 @@ class ShipmentOptionsForm
 
     /**
      * Whether capabilities have no result for the carrier with these ticked options. The lookup is
-     * memoised, so optionStates() asking the same question again costs no request.
+     * memoised, so getOptionStates() asking the same question again costs no request.
      *
      * @param string[] $ticked
      */
-    public function emptyAnswer(string $carrier, string $packageType, string $deliveryType, array $ticked): bool
+    public function hasEmptyAnswer(string $carrier, string $packageType, ?string $deliveryType, array $ticked): bool
     {
-        $answer = $this->selectionCapabilities($packageType, $deliveryType, $ticked);
+        $answer = $this->getSelectionCapabilities($packageType, $deliveryType, $ticked);
 
         return ! $answer->isPermissive() && ! in_array($carrier, $answer->carriers(), true);
     }
 
     /**
-     * The delivery types capabilities allow with the ticked options. Every type the modal offers
-     * while capabilities are unknown.
+     * The delivery types capabilities allow with the ticked options; when hasEmptyAnswer(), the answer
+     * without options decides, as on save. Every type the modal offers while capabilities are unknown.
      *
      * @param string[] $ticked
      *
      * @return string[] module delivery type names
      */
-    public function allowedDeliveryTypes(string $carrier, string $packageType, array $ticked): array
+    public function getAllowedDeliveryTypes(string $carrier, string $packageType, array $ticked): array
     {
-        $answer = $this->selectionCapabilities($packageType, null, $ticked);
+        $answer = $this->getTickedCapabilities($carrier, $packageType, null, $ticked);
 
         if ($answer->isPermissive()) {
             return array_merge(DeliveryList::CHOOSABLE, [DeliveryType::PICKUP_NAME]);
@@ -419,7 +414,7 @@ class ShipmentOptionsForm
     }
 
     /** @return array<string,string[]> per option of the block, the options capabilities say it requires */
-    public function requiresMap(string $carrier, string $packageType): array
+    public function getRequiresMap(string $carrier, string $packageType): array
     {
         $requires = [];
 
@@ -435,14 +430,14 @@ class ShipmentOptionsForm
     }
 
     /** The stored delivery as a DeliveryList value; "Standard, no date" when none is stored. */
-    public function storedDeliveryValue(): string
+    public function getStoredDeliveryValue(): string
     {
-        return DeliveryList::valueOf($this->readStoredDeliveryType()->name(), $this->getDeliveryDate())
+        return DeliveryList::toValue($this->readStoredDeliveryType()->name(), $this->getDeliveryDate())
                ?? DeliveryList::STANDARD_VALUE;
     }
 
     /** The stored delivery options; a pickup without a readable location counts as a home delivery. */
-    public function storedDelivery(): DeliveryOptions
+    public function getStoredDelivery(): DeliveryOptions
     {
         try {
             return DeliveryOptionsFactory::create($this->stored());
@@ -453,25 +448,49 @@ class ShipmentOptionsForm
         }
     }
 
-    public function storedPickupLocationCode(): ?string
+    public function getStoredPickupLocationCode(): ?string
     {
-        $code = $this->stored()['pickupLocation']['location_code'] ?? null;
+        $location = $this->getStoredDelivery()->getPickupLocation();
 
-        return null === $code || '' === $code ? null : (string) $code;
+        return null === $location || '' === $location->getLocationCode() ? null : $location->getLocationCode();
     }
 
     /** The stored delivery in one line, for the New Shipment summary. */
-    public function deliverySummary(): string
+    public function getDeliverySummary(): string
     {
         $type = $this->readStoredDeliveryType()->name() ?? DeliveryType::STANDARD_NAME;
 
         if (DeliveryType::PICKUP_NAME === $type) {
-            return DeliveryList::labelFor($type) . ' · ' . (string) ($this->stored()['pickupLocation']['location_name'] ?? '');
+            $location = $this->getStoredDelivery()->getPickupLocation();
+
+            return (string) __(DeliveryType::getTitle($type)) . ' · ' . (null === $location ? '' : $location->getLocationName());
         }
 
         $date = $this->getDeliveryDate();
 
-        return DeliveryList::labelFor($type) . (null === $date ? '' : ' · ' . date('d-m-Y', (int) strtotime($date)));
+        return (string) __(DeliveryType::getTitle($type)) . (null === $date ? '' : ' · ' . date('d-m-Y', (int) strtotime($date)));
+    }
+
+    /**
+     * What capabilities allow for this selection, see CapabilitiesLookup::forTickedOptions(). In bulk
+     * the orders differ, so the contract answers.
+     *
+     * @param string[] $ticked
+     */
+    private function getTickedCapabilities(string $carrier, string $packageType, ?string $deliveryType, array $ticked): CapabilitySet
+    {
+        if ($this->bulk) {
+            return $this->getCapabilities($packageType);
+        }
+
+        return $this->capabilityLookup->forTickedOptions(
+            (int) $this->order->getStoreId(),
+            $this->getCountry(),
+            $packageType,
+            $carrier,
+            $deliveryType,
+            $ticked
+        );
     }
 
     /**
@@ -479,7 +498,7 @@ class ShipmentOptionsForm
      *
      * @param string[] $ticked
      */
-    private function selectionCapabilities(string $packageType, ?string $deliveryType, array $ticked): CapabilitySet
+    private function getSelectionCapabilities(string $packageType, ?string $deliveryType, array $ticked): CapabilitySet
     {
         if ($this->bulk) {
             return $this->getCapabilities($packageType);
@@ -699,7 +718,7 @@ class ShipmentOptionsForm
 
         $summary[(string) __('Label amount:')] = (string) $this->getLabelAmount();
 
-        $summary[(string) __('Delivery')] = $this->deliverySummary();
+        $summary[(string) __('Delivery')] = $this->getDeliverySummary();
 
         if ([] !== $this->getDimensions()) {
             $summary[(string) __('Dimensions (cm)')] = implode(' x ', $this->getDimensions());

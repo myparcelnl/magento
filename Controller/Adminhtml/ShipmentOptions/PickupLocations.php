@@ -31,6 +31,10 @@ class PickupLocations extends AbstractShipmentOptions
 
     protected function answer(array $orders): array
     {
-        return $this->pickupLocations->answer($orders, (string) $this->getRequest()->getParam('carrier'));
+        return $this->pickupLocations->answer(
+            $orders,
+            (string) $this->getRequest()->getParam('carrier'),
+            array_values((array) ($this->getRequest()->getParam('options') ?? []))
+        );
     }
 }

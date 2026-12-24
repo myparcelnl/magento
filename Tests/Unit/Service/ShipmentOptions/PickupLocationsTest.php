@@ -10,18 +10,15 @@ use MyParcelNL\Magento\Service\ShipmentOptions\PickupLocations;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Api\ShipmentApi;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Configuration;
 
-function pickupLocationsWith(array $responses, bool $cartExcludesLockers = false): array
+function pickupLocationsWith(array $responses, ?CartShippingRules $cartRules = null): array
 {
     $http = makeGuzzleWithHistory($responses);
-
-    $cartRules = Mockery::mock(CartShippingRules::class);
-    $cartRules->shouldReceive('excludesParcelLockers')->andReturn($cartExcludesLockers);
 
     return [
         'locations' => new PickupLocations(
             shipmentApiProviderWith(new ShipmentApi($http['client'], (new Configuration())->setApiKey('Authorization', 'test-key'))),
             nlShippingAddressQuery(),
-            $cartRules
+            $cartRules ?? createCartShippingRules([])
         ),
         'history'   => &$http['history'],
     ];
@@ -53,11 +50,11 @@ function pickupLocationsBody(array $locations): string
 }
 
 it('asks with the shipping address, the carrier and the proposition', function () {
-    $p = pickupLocationsWith([new GuzzleResponse(200, [], pickupLocationsBody([]))]);
+    $setup = pickupLocationsWith([new GuzzleResponse(200, [], pickupLocationsBody([]))]);
 
-    $p['locations']->near(orderShippedTo(), 'postnl');
+    $setup['locations']->fetchNear(orderShippedTo(), 'postnl', false);
 
-    expect(firstRequestQuery($p['history']))->toMatchArray([
+    expect(firstRequestQuery($setup['history']))->toMatchArray([
         'postal_code' => '1234AB',
         'carrier'     => (string) Carrier::idFor('postnl'),
         'platform'    => Proposition::default()->getName(),
@@ -65,52 +62,63 @@ it('asks with the shipping address, the carrier and the proposition', function (
 });
 
 it('returns every location the API returns, in the shape the order stores', function () {
-    $p = pickupLocationsWith([new GuzzleResponse(200, [], pickupLocationsBody(
-        array_map(static fn(int $i): array => pickupLocation((string) $i), range(1, 20))
+    $setup = pickupLocationsWith([new GuzzleResponse(200, [], pickupLocationsBody(
+        array_map(static fn(int $number): array => pickupLocation((string) $number), range(1, 20))
     ))]);
 
-    $locations = $p['locations']->near(orderShippedTo(), 'postnl');
+    $locations = $setup['locations']->fetchNear(orderShippedTo(), 'postnl', false);
 
     expect($locations)->toHaveCount(20)
         ->and($locations[0])->toBe(foundPickupLocation('1', '2026-10-29'));
 });
 
 it('takes the earliest possibility as the date', function () {
-    $p = pickupLocationsWith([new GuzzleResponse(200, [], pickupLocationsBody([
+    $setup = pickupLocationsWith([new GuzzleResponse(200, [], pickupLocationsBody([
         pickupLocation('1', 'Primera', ['2026-10-30 15:00', '2026-10-29 09:00']),
     ]))]);
 
-    expect($p['locations']->near(orderShippedTo(), 'postnl')[0]['date'])->toBe('2026-10-29');
+    expect($setup['locations']->fetchNear(orderShippedTo(), 'postnl', false)[0]['date'])->toBe('2026-10-29');
 });
 
-it('excludes parcel lockers for an order with an age check', function () {
-    $p = pickupLocationsWith([new GuzzleResponse(200, [], pickupLocationsBody([]))]);
+it('excludes parcel lockers when the selection to save has an age check, saved or not', function () {
+    $setup = pickupLocationsWith([new GuzzleResponse(200, [], pickupLocationsBody([]))]);
 
-    $p['locations']->near(orderShippedTo([], ['age_check' => true]), 'postnl');
+    $setup['locations']->fetchNear(orderShippedTo(), 'postnl', true);
 
-    expect(firstRequestQuery($p['history'])['exclude_parcel_lockers'] ?? null)->toBe('1');
+    expect(firstRequestQuery($setup['history'])['exclude_parcel_lockers'] ?? null)->toBe('1');
 });
 
-it('excludes parcel lockers when the cart rules do', function () {
-    $p = pickupLocationsWith([new GuzzleResponse(200, [], pickupLocationsBody([]))], true);
+it('excludes parcel lockers when the carrier default options force the age check', function () {
+    $setup = pickupLocationsWith(
+        [new GuzzleResponse(200, [], pickupLocationsBody([]))],
+        createCartShippingRules([CART_RULES_AGE_CHECK_PATH => '1'])
+    );
 
-    $p['locations']->near(orderShippedTo(), 'postnl');
+    $setup['locations']->fetchNear(orderShippedTo(), 'postnl', false);
 
-    expect(firstRequestQuery($p['history'])['exclude_parcel_lockers'] ?? null)->toBe('1');
+    expect(firstRequestQuery($setup['history'])['exclude_parcel_lockers'] ?? null)->toBe('1');
+});
+
+it('excludes parcel lockers when the general setting does', function () {
+    $setup = pickupLocationsWith([new GuzzleResponse(200, [], pickupLocationsBody([]))], createCartShippingRules([CART_RULES_LOCKERS_PATH => '1']));
+
+    $setup['locations']->fetchNear(orderShippedTo(), 'postnl', false);
+
+    expect(firstRequestQuery($setup['history'])['exclude_parcel_lockers'] ?? null)->toBe('1');
 });
 
 it('finds a location by its code', function () {
-    $p = pickupLocationsWith([new GuzzleResponse(200, [], pickupLocationsBody([pickupLocation('1'), pickupLocation('2', 'Tweede')]))]);
+    $setup = pickupLocationsWith([new GuzzleResponse(200, [], pickupLocationsBody([pickupLocation('1'), pickupLocation('2', 'Tweede')]))]);
 
-    expect($p['locations']->find(orderShippedTo(), 'postnl', '2')['location_name'] ?? null)->toBe('Tweede');
+    expect($setup['locations']->find(orderShippedTo(), 'postnl', '2', false)['location_name'] ?? null)->toBe('Tweede');
 });
 
 it('answers null for a code the API does not return', function () {
-    $p = pickupLocationsWith([new GuzzleResponse(200, [], pickupLocationsBody([pickupLocation('1')]))]);
+    $setup = pickupLocationsWith([new GuzzleResponse(200, [], pickupLocationsBody([pickupLocation('1')]))]);
 
-    expect($p['locations']->find(orderShippedTo(), 'postnl', '99'))->toBeNull();
+    expect($setup['locations']->find(orderShippedTo(), 'postnl', '99', false))->toBeNull();
 });
 
 it('throws on an API error', function () {
-    pickupLocationsWith([new GuzzleResponse(500, [], '{}')])['locations']->near(orderShippedTo(), 'postnl');
+    pickupLocationsWith([new GuzzleResponse(500, [], '{}')])['locations']->fetchNear(orderShippedTo(), 'postnl', false);
 })->throws(RuntimeException::class);

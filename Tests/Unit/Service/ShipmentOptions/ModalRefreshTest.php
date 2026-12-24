@@ -24,14 +24,15 @@ function refreshAnswer(
     int            $orderCount = 1,
     array          $stored = ['carrier' => 'postnl', 'deliveryType' => 'standard'],
     string         $statesFor = 'morning',
-    array          $allowedWithSignature = ['standard', 'morning']
+    array          $allowedWithSignature = ['standard', 'morning'],
+    array          $allOffered = ['standard', 'morning', 'pickup']
 ): array {
     $form = Mockery::mock(ShipmentOptionsForm::class);
-    $form->shouldReceive('optionStates')->with('postnl', 'package', $statesFor, ['signature'])->andReturn(['signature' => ['checked' => true, 'disabled' => false, 'greyed' => false]]);
-    $form->shouldReceive('emptyAnswer')->with('postnl', 'package', $statesFor, ['signature'])->andReturn(false);
-    $form->shouldReceive('allowedDeliveryTypes')->with('postnl', 'package', ['signature'])->andReturn($allowedWithSignature);
-    $form->shouldReceive('allowedDeliveryTypes')->with('postnl', 'package', [])->andReturn(['standard', 'morning', 'pickup']);
-    $form->shouldReceive('storedDelivery')->andReturn(storedDeliveryOptions($stored));
+    $form->shouldReceive('getOptionStates')->with('postnl', 'package', $statesFor, ['signature'])->andReturn(['signature' => ['checked' => true, 'disabled' => false, 'greyed' => false]]);
+    $form->shouldReceive('hasEmptyAnswer')->with('postnl', 'package', $statesFor, ['signature'])->andReturn(false);
+    $form->shouldReceive('getAllowedDeliveryTypes')->with('postnl', 'package', ['signature'])->andReturn($allowedWithSignature);
+    $form->shouldReceive('getAllowedDeliveryTypes')->with('postnl', 'package', [])->andReturn($allOffered);
+    $form->shouldReceive('getStoredDelivery')->andReturn(storedDeliveryOptions($stored));
 
     $formFactory = Mockery::mock(ShipmentOptionsFormFactory::class);
     $formFactory->shouldReceive('create')->andReturn($form);
@@ -60,7 +61,7 @@ it('answers the allowed delivery types and the option block of the selection', f
 
 it('adds the delivery list when asked with dates', function () {
     $dates = Mockery::mock(DeliveryDates::class);
-    $dates->shouldReceive('forOrder')->andReturn([datedDelivery('2026-10-29', 'morning', '08:00', '12:00')]);
+    $dates->shouldReceive('fetchForOrder')->andReturn([datedDelivery('2026-10-29', 'morning', '08:00', '12:00')]);
 
     $answer = refreshAnswer(REFRESH_PARAMS + ['with_dates' => '1'], $dates, 1, ['carrier' => 'postnl', 'deliveryType' => 'morning', 'date' => '2026-10-29 00:00:00']);
 
@@ -71,7 +72,7 @@ it('builds the list from every type the carrier offers, and filters by the ticke
     // Pickup is in the list although signature excludes it: the modal greys it out, and shows it
     // again when the merchant unticks signature, without a rebuild.
     $dates = Mockery::mock(DeliveryDates::class);
-    $dates->shouldReceive('forOrder')->andReturn([]);
+    $dates->shouldReceive('fetchForOrder')->andReturn([]);
 
     $answer = refreshAnswer(REFRESH_PARAMS + ['with_dates' => '1'], $dates, 1, ['carrier' => 'postnl', 'deliveryType' => 'standard'], 'standard');
 
@@ -79,11 +80,11 @@ it('builds the list from every type the carrier offers, and filters by the ticke
         ->and($answer['allowedDeliveryTypes'])->toBe(['standard', 'morning']);
 });
 
-it('answers the option block for standard when the ticked options exclude the preselected delivery', function () {
+it('answers the option block for the first allowed entry when the ticked options exclude the preselected delivery', function () {
     // The list preselects the stored morning; the modal falls back to standard because signature
     // excludes morning here, so the option block must follow standard too.
     $dates = Mockery::mock(DeliveryDates::class);
-    $dates->shouldReceive('forOrder')->andReturn([datedDelivery('2026-10-29', 'morning', '08:00', '12:00')]);
+    $dates->shouldReceive('fetchForOrder')->andReturn([datedDelivery('2026-10-29', 'morning', '08:00', '12:00')]);
 
     $answer = refreshAnswer(REFRESH_PARAMS + ['with_dates' => '1'], $dates, 1, ['carrier' => 'postnl', 'deliveryType' => 'morning', 'date' => '2026-10-29 00:00:00'], 'standard', ['standard']);
 
@@ -93,7 +94,7 @@ it('answers the option block for standard when the ticked options exclude the pr
 
 it('answers the option block for the delivery the list preselects, not the posted one', function () {
     $dates = Mockery::mock(DeliveryDates::class);
-    $dates->shouldReceive('forOrder')->andReturn([datedDelivery('2026-10-30', 'morning', '08:00', '12:00')]);
+    $dates->shouldReceive('fetchForOrder')->andReturn([datedDelivery('2026-10-30', 'morning', '08:00', '12:00')]);
 
     // A stored morning without a date is not in the list, so the list preselects standard.
     $answer = refreshAnswer(REFRESH_PARAMS + ['with_dates' => '1'], $dates, 1, ['carrier' => 'postnl', 'deliveryType' => 'morning'], 'standard');
@@ -102,10 +103,47 @@ it('answers the option block for the delivery the list preselects, not the poste
         ->and($answer['optionsHtml'])->toBe('<options signature>');
 });
 
+it('falls back to the first allowed entry, not to standard, for a carrier without standard delivery', function () {
+    $dates = Mockery::mock(DeliveryDates::class);
+    $dates->shouldReceive('fetchForOrder')->andReturn([
+        datedDelivery('2026-10-29', 'morning', '08:00', '12:00'),
+        datedDelivery('2026-10-29', 'evening', '18:00', '22:00'),
+    ]);
+
+    $answer = refreshAnswer(
+        REFRESH_PARAMS + ['with_dates' => '1'],
+        $dates,
+        1,
+        ['carrier' => 'postnl', 'deliveryType' => 'morning', 'date' => '2026-10-29 00:00:00'],
+        'evening',
+        ['evening'],
+        ['morning', 'evening']
+    );
+
+    expect($answer['optionsHtml'])->toBe('<options signature>');
+});
+
+it('answers the option block of a kept stored delivery that the ticked options do not list', function () {
+    $dates = Mockery::mock(DeliveryDates::class);
+    $dates->shouldReceive('fetchForOrder')->andReturn([]);
+
+    $answer = refreshAnswer(
+        REFRESH_PARAMS + ['with_dates' => '1'],
+        $dates,
+        1,
+        ['carrier' => 'postnl', 'deliveryType' => 'same_day', 'date' => '2026-10-29 00:00:00'],
+        'same_day',
+        ['standard']
+    );
+
+    expect(selectedDelivery($answer['deliveries']))->toBe('same_day|2026-10-29')
+        ->and($answer['optionsHtml'])->toBe('<options signature>');
+});
+
 it('still answers the delivery list, with a warning, when the dates cannot be read', function () {
     mockLoggerFacade()->shouldReceive('notice');
     $dates = Mockery::mock(DeliveryDates::class);
-    $dates->shouldReceive('forOrder')->andThrow(new RuntimeException('the delivery options answered 500'));
+    $dates->shouldReceive('fetchForOrder')->andThrow(new RuntimeException('the delivery options answered 500'));
 
     $answer = refreshAnswer(REFRESH_PARAMS + ['with_dates' => '1'], $dates, 1, ['carrier' => 'postnl', 'deliveryType' => 'standard'], 'standard');
 

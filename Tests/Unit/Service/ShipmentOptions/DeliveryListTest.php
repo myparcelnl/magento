@@ -35,9 +35,9 @@ it('groups the dated possibilities per date with their time frame', function () 
 
     expect($list['groups'][1]['date'])->toBe('2026-10-29')
         ->and(array_column($list['groups'][1]['entries'], 'value'))->toBe(['morning|2026-10-29', 'standard|2026-10-29'])
-        ->and($list['groups'][1]['entries'][0]['label'])->toBe('Morning 08:00–12:00')
+        ->and($list['groups'][1]['entries'][0]['label'])->toBe('Morning delivery 08:00–12:00')
         ->and($list['groups'][2]['date'])->toBe('2026-10-30')
-        ->and($list['groups'][2]['entries'][0]['label'])->toBe('Evening 18:00–22:00');
+        ->and($list['groups'][2]['entries'][0]['label'])->toBe('Evening delivery 18:00–22:00');
 });
 
 it('leaves out a dated entry whose delivery type capabilities do not allow', function () {
@@ -100,27 +100,42 @@ it('keeps the stored choice and warns when the dates failed', function () {
 
     expect(deliveryValues($list))->toBe(['standard|', 'morning|2026-10-29'])
         ->and(selectedDelivery($list))->toBe('morning|2026-10-29')
-        ->and($list['warning'])->toBeString();
+        ->and($list['warning'])->toBe('MyParcel could not load the delivery dates.');
+});
+
+it('keeps no stored delivery of another carrier when the dates failed', function () {
+    $stored = storedDeliveryOptions(['carrier' => 'dhlforyou', 'deliveryType' => 'pickup']);
+    $list   = listOf([], ['standard', 'morning'], $stored, 'postnl', true);
+
+    expect(deliveryValues($list))->toBe(['standard|'])
+        ->and(selectedDelivery($list))->toBe('standard|')
+        ->and($list['warning'])->toBe('MyParcel could not load the delivery dates.');
 });
 
 it('has no warning when the dates were read', function () {
     expect(listOf([], ['standard'])['warning'])->toBeNull();
 });
 
-it('gives the delivery type of the selected entry', function () {
+it('gives the delivery type of the selected entry when it is allowed', function () {
     $list = listOf([datedDelivery('2026-10-29', 'morning', '08:00', '12:00')], ['standard', 'morning'], storedMorning('2026-10-29'));
 
-    expect(DeliveryList::selectedType($list))->toBe('morning')
-        ->and(DeliveryList::selectedType(['groups' => []]))->toBeNull();
+    expect(DeliveryList::getUsableType($list, ['standard', 'morning']))->toBe('morning')
+        ->and(DeliveryList::getUsableType(['groups' => []], ['standard']))->toBeNull();
+});
+
+it('gives the first allowed entry when the ticked options exclude the selected one', function () {
+    $list = listOf([datedDelivery('2026-10-29', 'morning', '08:00', '12:00'), datedDelivery('2026-10-29', 'evening', '18:00', '22:00')], ['morning', 'evening'], storedMorning('2026-10-29'));
+
+    expect(DeliveryList::getUsableType($list, ['evening']))->toBe('evening');
 });
 
 it('offers no standard and selects the first entry for a carrier without standard delivery', function () {
     $list = listOf([datedDelivery('2026-10-29', 'evening', '18:00', '22:00')], ['evening', 'pickup']);
 
     expect(deliveryValues($list))->not->toContain(DeliveryList::STANDARD_VALUE)
-        ->and(DeliveryList::selectedType($list))->toBe('evening');
+        ->and(DeliveryList::getUsableType($list, ['evening', 'pickup']))->toBe('evening');
 });
 
 it('selects nothing in a list without entries', function () {
-    expect(DeliveryList::selectedType(listOf([], [])))->toBeNull();
+    expect(DeliveryList::getUsableType(listOf([], []), []))->toBeNull();
 });

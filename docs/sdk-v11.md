@@ -18,9 +18,9 @@ module reads its id from the stored account settings (`Service\AccountSettings\S
 
 The module was pinned at `myparcelnl/sdk` `11.0.0-beta.15` because **beta.22 deleted the legacy
 consignment stack** it was built on. No later SDK could be installed: no bug fixes, no regenerated
-clients, no new carriers or options. The pin is now `11.0.0-beta.36`, and the vocabulary maps under
-`src/Model/Shipment/` are the module's own: the consignment classes that held package types,
-delivery types and option names are gone. Beta.36 adds `Services\Mapping\ApiMapperService`, which
+clients, no new carriers or options. `composer.json` holds the current constraint, and the vocabulary
+maps under `src/Model/Shipment/` are the module's own: the consignment classes that held package
+types, delivery types and option names are gone. Beta.36 added `Services\Mapping\ApiMapperService`, which
 maps these names to ids and to v2 names; INT-1563 replaces the module maps with it.
 
 **Carriers are the exception.** The module keeps no carrier list. A module name derives from the
@@ -228,8 +228,8 @@ The module stores what the merchant types, up to 18 characters, and sends digits
 - The EU country list gains Malta and loses Kosovo, moving both between the EU and ROW branches for
   customs and insurance.
 - `early_morning` and `same_day` ship as chosen. They used to ship, and be charged, as standard.
-- Receipt code applies to standard delivery only. Evening and morning orders keep signature and
-  only-recipient instead of losing them.
+- Capabilities decide per delivery type whether receipt code applies; the module has no rule of its
+  own for it.
 - The label description uses all 45 characters and is visibly shortened when cut.
 - The HS code is stored as text of up to 18 characters and sent as digits only, at most 10. It was
   an INT column that clamped long codes.

@@ -14,7 +14,7 @@ class SingleOrder
      * @param Order[] $orders
      * @throws LocalizedException when there is not exactly one order
      */
-    public static function of(array $orders): Order
+    public static function getOnly(array $orders): Order
     {
         if (1 !== count($orders)) {
             throw new LocalizedException(__('Change the delivery of one order at a time.'));

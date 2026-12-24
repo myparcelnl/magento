@@ -46,7 +46,7 @@ class DeliveryType
     public const DEFAULT      = self::STANDARD;
     public const DEFAULT_NAME = self::STANDARD_NAME;
 
-    /** One label per delivery type, for the carrier's method title and the delivery costs matrix. */
+    /** One label per delivery type, for the method title, the delivery costs matrix and the options modal. */
     public const TITLES = [
         self::MORNING_NAME       => 'Morning delivery',
         self::STANDARD_NAME      => 'Standard delivery',
@@ -56,6 +56,12 @@ class DeliveryType
         self::EXPRESS_NAME       => 'Express delivery',
         self::EARLY_MORNING_NAME => 'Early morning delivery',
     ];
+
+    /** The untranslated title of a delivery type name; an unknown name is its own title. */
+    public static function getTitle(string $name): string
+    {
+        return self::TITLES[$name] ?? $name;
+    }
 
     /** Delivery types that the checkout prices as a fee on standard delivery, not per type. */
     private const PRICED_AS_FEE = [self::SAME_DAY_NAME, self::EXPRESS_NAME, self::EARLY_MORNING_NAME];

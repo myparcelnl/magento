@@ -85,6 +85,7 @@ Mailbox weight,Poids de la boîte aux lettres
 Mailbox fee,Frais de boîte aux lettres
 Enter a basic price for a mailbox. The regular price will not affect this price.,Saisissez un prix de base pour une boîte aux lettres. Le prix normal n'affectera pas ce prix.
 Morning delivery,Livraison du matin
+Standard delivery,Livraison standard
 Evening delivery,Livraison du soir
 Evening delivery fee,Livraison du soir - prix
 Express delivery,Livré en un jour
@@ -556,16 +557,10 @@ Reload the page,Recharger la page
 "The delivery options cannot be read. Choose them again.","Les options de livraison ne peuvent pas être lues. Veuillez les choisir à nouveau."
 "%1: MyParcel could not load the pickup locations. Try again.","%1 : MyParcel n'a pas pu charger les points de retrait. Réessayez."
 "%1: the pickup location is not available. Choose one from the list.","%1 : le point de retrait n'est pas disponible. Choisissez-en un dans la liste."
+"%1: the stored pickup location is not available with an age check. Choose another pickup location for this order, or turn off the age check.","%1 : le point de retrait enregistré n'est pas disponible avec la vérification d'âge. Choisissez un autre point de retrait pour cette commande, ou désactivez la vérification d'âge."
 "Change the delivery of one order at a time.","Modifiez la livraison d'une seule commande à la fois."
-"Current pickup location","Point de retrait actuel"
 "No date","Pas de date"
-"Standard","Standard"
-"Morning","Matin"
-"Evening","Soir"
-"Express","Express"
-"Same day","Le jour même"
-"Early morning","Tôt le matin"
-"MyParcel could not load the delivery dates. The stored delivery is kept.","MyParcel n'a pas pu charger les dates de livraison. La livraison enregistrée est conservée."
+"MyParcel could not load the delivery dates.","MyParcel n'a pas pu charger les dates de livraison."
 "MyParcel could not load the pickup locations. Try again.","MyParcel n'a pas pu charger les points de retrait. Réessayez."
 "MyParcel does not accept this combination of options. The options below are shown without them.","MyParcel n'accepte pas cette combinaison d'options. Les options ci-dessous sont affichées sans elles."
 "Not available with the current delivery or options.","Non disponible avec la livraison ou les options actuelles."

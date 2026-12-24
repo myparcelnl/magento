@@ -68,7 +68,7 @@ switch it on:
 
 ### A rule that capabilities do not give
 
-Read the rule in `Model\Source\DefaultOptions::sourceOf()`, as for a product toggle. The New
+Read the rule in `Model\Source\DefaultOptions::getSourceOf()`, as for a product toggle. The New
 Shipment form and the export both read `DefaultOptions`, so they agree. A rule in
 `ShipmentOptionsResolver` is not enough: only the export calls `resolve()`. A delivery type rule needs
 no code, because the capabilities lookup sends the delivery type.
@@ -81,7 +81,10 @@ steps in this order:
 1. **Install the attribute.** Add a step in `Setup\UpgradeData::upgrade()`, gated with
    `version_compare($context->getVersion(), '<next release>', '<')`. Call
    `$eavSetup->addAttribute(Product::ENTITY, 'myparcel_<name>', …)` with `DEFAULT_ATTRIBUTES`, a
-   `label`, a `note` and `'input' => 'boolean'`. Do not change an older step: an installed shop does
+   `label` and a `note`. An attribute that forces an option (step 4) is a select with a source of
+   three values, Default (empty), No and Yes, as `myparcel_age_check` with `Model\Source\AgeCheckOptions`:
+   a product saved as No stores `'0'`, which overrides the carrier's default option. Any other
+   attribute takes `'input' => 'boolean'`. Do not change an older step: an installed shop does
    not run it again. Do not change `setup_version` by hand; the release does that.
 2. **Translate it.** Add the `label` and the `note` to every locale file in `i18n/` except `en_US.csv`.
 3. **Name it for the readers.** Add the name without the `myparcel_` prefix to
@@ -89,11 +92,10 @@ steps in this order:
 4. **Read it where it applies:**
    - An attribute that forces the shipment option of the same name: give the option the
      `keepAtCheckout` flag in `ShipmentOption::DEFINITIONS`. `ShipmentOptionsResolver::getOptionFromProducts()`
-     then reads it, `Model\Source\DefaultOptions::sourceOf()` returns `OptionSource::PRODUCT`, as for
+     then reads it, `Model\Source\DefaultOptions::getSourceOf()` returns `OptionSource::PRODUCT`, as for
      `age_check`, and the checkout rules out every package type that cannot carry the option. The New
      Shipment form and the export both read `DefaultOptions`, so they show the same default, and the
-     exclusion ranking sees the product as the source. `age_check` is a select with three values, not
-     a boolean.
+     exclusion ranking sees the product as the source.
    - Any other attribute decides what the consumer may choose at checkout: read it in
      `Service\CartShippingRules`. `priority_delivery` is the example of a boolean attribute.
 5. **Test it.** Test the reader with a product that has the attribute on, and with one that has it

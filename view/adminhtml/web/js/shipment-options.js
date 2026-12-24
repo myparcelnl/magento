@@ -17,9 +17,9 @@ define(
 
         /** Wait this long after the last click before asking the server again. */
         var REFRESH_DELAY = 300;
-        var STANDARD_TYPE = 'standard';
-        var STANDARD = STANDARD_TYPE + '|';
+        var STANDARD = 'standard|';
         var PICKUP = 'pickup|';
+        var AGE_CHECK = 'age_check';
 
         /** An admin POST with the form key; resolves with the decoded JSON answer. */
         function post(url, params) {
@@ -158,6 +158,11 @@ define(
             }).get();
         }
 
+        /** The pickup locations differ per carrier and per age check: an age check leaves out parcel lockers. */
+        function pickupKey($root) {
+            return selectedCarrier($root) + '|' + (-1 !== tickedOptions($root).indexOf(AGE_CHECK) ? '1' : '0');
+        }
+
         /** A date group label in the merchant's locale, for example "Thu 29 Oct". */
         function dateLabel(date) {
             return new Date(date + 'T00:00:00').toLocaleDateString(document.documentElement.lang || undefined, {
@@ -205,18 +210,17 @@ define(
         }
 
         /**
-         * Disables the entries capabilities do not allow with the ticked options. Standard and a stored
-         * extra entry stay; a disabled selection falls back to standard without a date.
+         * Disables the entries capabilities do not allow with the ticked options. A stored extra entry
+         * stays; a disabled selection moves to the first entry left, as DeliveryList::getUsableType().
          */
         function filterDeliveries($root, allowed) {
             var $select = deliveryRoot($root).find('select');
 
             $select.find('option').each(function () {
                 var $option = $(this);
-                var type = $option.attr('data-delivery-type');
-                var ok = '1' === $option.attr('data-stored') || STANDARD_TYPE === type || -1 !== allowed.indexOf(type);
+                var usable = '1' === $option.attr('data-stored') || -1 !== allowed.indexOf($option.attr('data-delivery-type'));
 
-                $option.prop('disabled', !ok).prop('hidden', !ok);
+                $option.prop('disabled', !usable).prop('hidden', !usable);
             });
 
             $select.find('optgroup').each(function () {
@@ -224,7 +228,7 @@ define(
             });
 
             if ($select.find('option:selected').prop('disabled')) {
-                $select.val(STANDARD);
+                $select.val($select.find('option:not(:disabled)').first().val() || '');
             }
         }
 
@@ -236,26 +240,25 @@ define(
                 + location.postal_code + ' ' + location.city + ' (' + away + ')';
         }
 
-        /** Radios for the locations; the stored one is preselected, and kept when the API no longer lists it. */
-        function renderLocations($root, locations) {
-            var $list = pickupRoot($root).empty();
-            var stored = String(pickupRoot($root).attr('data-initial') || '');
-            var listed = locations.some(function (location) {
-                return location.location_code === stored;
+        /** Radios for the locations: the clicked location when this list has it, else the stored location. */
+        function renderLocations($root, locations, clicked) {
+            var codes = locations.map(function (location) {
+                return location.location_code;
             });
+            var selected = [clicked, String(pickupRoot($root).attr('data-initial') || '')]
+                .filter(function (code) {
+                    return '' !== code && -1 !== codes.indexOf(code);
+                })[0] || '';
+            var $list = pickupRoot($root).empty();
 
             function radio(code, label) {
                 var id = 'mypa_opt_pickup_' + code;
 
                 return $('<div class="admin__field admin__field-option"></div>').append(
                     $('<input type="radio" class="admin__control-radio" name="mypa_opt_pickup_location" data-mypa-pickup-location>')
-                        .attr('id', id).val(code).prop('checked', code === stored),
+                        .attr('id', id).val(code).prop('checked', code === selected),
                     $('<label class="admin__field-label"></label>').attr('for', id).text(label)
                 );
-            }
-
-            if (stored && !listed) {
-                $list.append(radio(stored, $.mage.__('Current pickup location')));
             }
 
             locations.forEach(function (location) {
@@ -326,13 +329,18 @@ define(
             return params;
         }
 
-        /** The delivery fields, when the selection differs from what the order stores. */
+        /**
+         * The delivery fields, when the selection differs from what the order stores. Pickup of the same
+         * carrier without a clicked location keeps the stored one, also when the list does not show it;
+         * after a carrier change it posts pickup without a location, which the save refuses.
+         */
         function addDelivery($root, params) {
             var delivery = selectedDelivery($root);
             var location = selectedLocation($root);
             var parts = delivery.split('|');
             var changed = delivery !== String(deliveryRoot($root).attr('data-initial') || '')
-                || (PICKUP === delivery && location !== String(pickupRoot($root).attr('data-initial') || ''));
+                || (PICKUP === delivery && undefined !== params['changes[carrier]'])
+                || (PICKUP === delivery && '' !== location && location !== String(pickupRoot($root).attr('data-initial') || ''));
 
             if (!delivery || !changed) {
                 return;
@@ -376,7 +384,7 @@ define(
             var $footer;
             var closed = false;
             var api;
-            var state = {sequence: 0, timer: null, locations: {}};
+            var state = {sequence: 0, timer: null, locations: {}, shownLocations: null};
 
             /** Asks the server what the selection allows; an answer older than the last request is dropped. */
             function refresh(withDates) {
@@ -432,10 +440,16 @@ define(
                 }, REFRESH_DELAY);
             }
 
-            /** Shows the pickup list while pickup is selected, loading it once per carrier. */
+            /**
+             * Shows the pickup list while pickup is selected, loading it once per pickupKey(). A list
+             * already shown for the same key stays as it is, with the merchant's selection.
+             */
             function togglePickup() {
-                var carrier = selectedCarrier($root);
+                var key = pickupKey($root);
+                // Read before a reload empties the list.
+                var clicked = selectedLocation($root);
                 var $list = pickupRoot($root);
+                var params;
 
                 if (PICKUP !== selectedDelivery($root)) {
                     $list.hide();
@@ -445,17 +459,25 @@ define(
 
                 $list.show();
 
-                if (state.locations[carrier]) {
-                    renderLocations($root, state.locations[carrier]);
+                if (state.locations[key]) {
+                    if (state.shownLocations !== key) {
+                        renderLocations($root, state.locations[key], clicked);
+                        state.shownLocations = key;
+                    }
 
                     return;
                 }
 
+                state.shownLocations = null;
                 $list.empty().append($('<div class="mypa-options-loading"></div>').text($.mage.__('Loading...')));
+                params = $.extend(idParams(config.ids, config.idType), {carrier: selectedCarrier($root)});
+                tickedOptions($root).forEach(function (option, index) {
+                    params['options[' + index + ']'] = option;
+                });
 
-                postOrError(config.pickupLocationsUrl, $.extend(idParams(config.ids, config.idType), {carrier: carrier}))
+                postOrError(config.pickupLocationsUrl, params)
                     .then(function (answer) {
-                        if (carrier !== selectedCarrier($root)) {
+                        if (key !== pickupKey($root)) {
                             return;
                         }
 
@@ -465,8 +487,10 @@ define(
                             return;
                         }
 
-                        state.locations[carrier] = answer.locations || [];
-                        renderLocations($root, state.locations[carrier]);
+                        state.locations[key] = answer.locations || [];
+                        // A list that a parallel load already rendered may hold a newer click.
+                        renderLocations($root, state.locations[key], selectedLocation($root) || clicked);
+                        state.shownLocations = key;
                     });
             }
 

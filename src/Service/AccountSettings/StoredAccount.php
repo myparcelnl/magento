@@ -74,6 +74,12 @@ class StoredAccount
         return null === $apiKey ? null : $this->propositionForApiKey($apiKey);
     }
 
+    /** The proposition name the checkout and the API calls send as platform; the default one without an account. */
+    public function getPropositionNameForStore(?int $storeId): string
+    {
+        return ($this->propositionForStore($storeId) ?? Proposition::default())->getName();
+    }
+
     public function homeCountryForStore(?int $storeId): string
     {
         return ($this->propositionForStore($storeId) ?? Proposition::default())->getCountryCode();

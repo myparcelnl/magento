@@ -498,6 +498,86 @@ it('refuses a pickup location the API does not return', function () {
     );
 })->throws(LocalizedException::class, '100000001');
 
+it('looks for the pickup location without parcel lockers when the same save ticks the age check', function () {
+    $pickupLocations = Mockery::mock(PickupLocations::class);
+    $pickupLocations->shouldReceive('find')->with(Mockery::any(), 'postnl', '176227', true)->once()->andReturn(foundPickupLocation());
+
+    writeOrderOptions(
+        [writableOrder(['carrier' => 'postnl', 'deliveryType' => 'standard'])],
+        ['options' => ['age_check' => '1'], 'delivery_type' => 'pickup', 'pickup_location_code' => '176227'],
+        CapabilitySet::fromApiResults([capabilityResult(['options' => capabilityOptions(['requiresAgeVerification' => ['isRequired' => false]])])]),
+        [1 => 'key-a'],
+        null,
+        $pickupLocations
+    );
+});
+
+/** A stored PostNL pickup at this location, with these shipment options. */
+function storedPickupAt(string $code, array $shipmentOptions = []): array
+{
+    return [
+        'carrier'         => 'postnl',
+        'deliveryType'    => 'pickup',
+        'isPickup'        => true,
+        'pickupLocation'  => ['location_code' => $code, 'location_name' => 'Locker', 'street' => 'Street', 'number' => '1', 'postal_code' => '2132JE', 'city' => 'Hoofddorp', 'cc' => 'NL'],
+        'shipmentOptions' => $shipmentOptions,
+    ];
+}
+
+function capabilitiesWithAgeCheck(): CapabilitySet
+{
+    return CapabilitySet::fromApiResults([capabilityResult(['options' => capabilityOptions(['requiresAgeVerification' => ['isRequired' => false]])])]);
+}
+
+it('refuses an age check on a stored pickup location the list without parcel lockers leaves out', function () {
+    $pickupLocations = Mockery::mock(PickupLocations::class);
+    $pickupLocations->shouldReceive('find')->with(Mockery::any(), 'postnl', 'locker-1', true)->once()->andReturn(null);
+
+    writeOrderOptions([writableOrder(storedPickupAt('locker-1'))], ['options' => ['age_check' => '1']], capabilitiesWithAgeCheck(), [1 => 'key-a'], null, $pickupLocations);
+})->throws(LocalizedException::class, 'the stored pickup location is not available with an age check');
+
+it('keeps a stored pickup location the list without parcel lockers still has when the age check is ticked', function () {
+    $did = writeOrderOptions(
+        [writableOrder(storedPickupAt('176227'))],
+        ['options' => ['age_check' => '1']],
+        capabilitiesWithAgeCheck(),
+        [1 => 'key-a'],
+        null,
+        pickupLocationsFinding(foundPickupLocation())
+    );
+
+    expect(writtenOptions($did)['pickupLocation']['location_code'])->toBe('176227')
+        ->and(writtenOptions($did)['shipmentOptions']['age_check'])->toBeTrue();
+});
+
+it('does not look up a stored pickup location when the age check was already on', function () {
+    // The default double fails the test on any lookup.
+    $did = writeOrderOptions([writableOrder(storedPickupAt('176227', ['age_check' => true]))], ['label_amount' => '2'], capabilitiesWithAgeCheck());
+
+    expect(writtenOptions($did)['labelAmount'])->toBe(2);
+});
+
+it('stores the order carrier with a delivery saved on an order without stored delivery options', function () {
+    // The modal keeps a stored delivery only for the carrier it names.
+    $did = writeOrderOptions([writableOrder([])], ['delivery_type' => 'morning', 'delivery_date' => '2099-10-29']);
+
+    expect(writtenOptions($did))->toMatchArray(['carrier' => 'postnl', 'deliveryType' => 'morning']);
+});
+
+it('stores a pickup location without a date, and no drop-off day, when the API gives none', function () {
+    $did = writeOrderOptions(
+        [writableOrder(['carrier' => 'postnl', 'deliveryType' => 'standard'])],
+        ['delivery_type' => 'pickup', 'pickup_location_code' => '176227'],
+        null,
+        [1 => 'key-a'],
+        null,
+        pickupLocationsFinding(foundPickupLocation('176227', null))
+    );
+
+    expect(writtenOptions($did))->toMatchArray(['deliveryType' => 'pickup', 'date' => null])
+        ->and($did->saved[1][Config::FIELD_DROP_OFF_DAY])->toBeNull();
+});
+
 it('refuses a pickup without a location', function () {
     writeOrderOptions(
         [writableOrder(['carrier' => 'postnl', 'deliveryType' => 'standard'])],

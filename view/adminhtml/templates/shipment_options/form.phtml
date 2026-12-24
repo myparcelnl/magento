@@ -188,8 +188,8 @@ $labelMax = $form->findHighestLabelAmount($carriers);
                                     ->setData('options_form', $form)
                                     ->setData('carrier', $carrier['name'])
                                     ->setData('package_type', $packageType['name'])
-                                    ->setData('states', $form->initialOptionStates($carrier['name'], $packageType['name']))
-                                    ->setData('initial', $form->tickedOptions($carrier['name'], $packageType['name']))
+                                    ->setData('states', $form->getInitialOptionStates($carrier['name'], $packageType['name']))
+                                    ->setData('initial', $form->getTickedOptions($carrier['name'], $packageType['name']))
                                     ->toHtml() ?>
                             <?php endif; ?>
                             <?php if (null !== $packageType['insurance']):
@@ -223,8 +223,8 @@ $labelMax = $form->findHighestLabelAmount($carriers);
                 <div class="admin__field">
                     <label class="admin__field-label" for="mypa_opt_delivery"><span><?= $escaper->escapeHtml(__('Delivery')) ?></span></label>
                     <div class="admin__field-control">
-                        <div data-mypa-delivery data-initial="<?= $escaper->escapeHtmlAttr($form->storedDeliveryValue()) ?>"></div>
-                        <div data-mypa-pickup-list data-initial="<?= $escaper->escapeHtmlAttr((string) $form->storedPickupLocationCode()) ?>"></div>
+                        <div data-mypa-delivery data-initial="<?= $escaper->escapeHtmlAttr($form->getStoredDeliveryValue()) ?>"></div>
+                        <div data-mypa-pickup-list data-initial="<?= $escaper->escapeHtmlAttr((string) $form->getStoredPickupLocationCode()) ?>"></div>
                     </div>
                 </div>
             <?php endif; ?>

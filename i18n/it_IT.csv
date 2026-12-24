@@ -85,6 +85,7 @@ Mailbox weight,Peso pacco buca lettere
 Mailbox fee,Costo pacco buca lettere
 Enter a basic price for a mailbox. The regular price will not affect this price.,Inserisci un prezzo base per un pacco buca lettere. Il prezzo normale non influirà su questo prezzo.
 Morning delivery,Consegna mattutina
+Standard delivery,Consegna standard
 Evening delivery,Consegna serale
 Evening delivery fee,Costo consegna serale
 Express delivery,Consegna espressa
@@ -556,16 +557,10 @@ Reload the page,Ricarica la pagina
 "The delivery options cannot be read. Choose them again.","Le opzioni di consegna non possono essere lette. Sceglile di nuovo."
 "%1: MyParcel could not load the pickup locations. Try again.","%1: MyParcel non è riuscito a caricare i punti di ritiro. Riprova."
 "%1: the pickup location is not available. Choose one from the list.","%1: il punto di ritiro non è disponibile. Scegline uno dall'elenco."
+"%1: the stored pickup location is not available with an age check. Choose another pickup location for this order, or turn off the age check.","%1: il punto di ritiro salvato non è disponibile con il controllo età. Scegli un altro punto di ritiro per questo ordine, oppure disattiva il controllo età."
 "Change the delivery of one order at a time.","Modifica la consegna di un ordine alla volta."
-"Current pickup location","Punto di ritiro attuale"
 "No date","Nessuna data"
-"Standard","Standard"
-"Morning","Mattina"
-"Evening","Sera"
-"Express","Express"
-"Same day","In giornata"
-"Early morning","Mattina presto"
-"MyParcel could not load the delivery dates. The stored delivery is kept.","MyParcel non è riuscito a caricare le date di consegna. La consegna salvata viene mantenuta."
+"MyParcel could not load the delivery dates.","MyParcel non è riuscito a caricare le date di consegna."
 "MyParcel could not load the pickup locations. Try again.","MyParcel non è riuscito a caricare i punti di ritiro. Riprova."
 "MyParcel does not accept this combination of options. The options below are shown without them.","MyParcel non accetta questa combinazione di opzioni. Le opzioni qui sotto sono mostrate senza di esse."
 "Not available with the current delivery or options.","Non disponibile con la consegna o le opzioni attuali."

@@ -6,9 +6,7 @@ namespace MyParcelNL\Magento\Service\ShipmentOptions;
 
 use Magento\Sales\Model\Order;
 use MyParcelNL\Magento\Model\Shipment\Carrier;
-use MyParcelNL\Magento\Model\Shipment\ShipmentOption;
 use MyParcelNL\Magento\Service\CartShippingRules;
-use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\ShipmentResponsesPickupLocations;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\ShipmentResponsesPickupLocationsDefinitionsPickupLocation as SdkLocation;
@@ -20,7 +18,7 @@ use Throwable;
  *
  * Each location comes in the keys PickupLocation::fromCheckoutData() reads, plus its distance and
  * its earliest pickup date, so a chosen one is stored in the same shape as a checkout pickup.
- * Parcel lockers are left out on the checkout's rule, or when the order has an age check.
+ * Parcel lockers are left out on the checkout's rule, or when the caller's selection has an age check.
  */
 class PickupLocations
 {
@@ -39,12 +37,14 @@ class PickupLocations
     }
 
     /**
+     * @param bool $ageCheck whether the selection to save has the age check, ticked or stored
+     *
      * @return array<int,array{location_code:string,location_name:string,retail_network_id:string,street:string,number:string,postal_code:string,city:string,cc:string,distance:string,date:?string}>
      * @throws RuntimeException when the locations cannot be read
      */
-    public function near(Order $order, string $carrier): array
+    public function fetchNear(Order $order, string $carrier, bool $ageCheck): array
     {
-        $query     = $this->addressQuery->forOrder($order);
+        $query     = $this->addressQuery->buildForOrder($order);
         $carrierId = Carrier::idFor($carrier);
 
         if (null === $carrierId) {
@@ -69,17 +69,17 @@ class PickupLocations
                 null,
                 null,
                 null,
-                $this->excludesParcelLockers($order, $carrier) ? 1 : null
+                $ageCheck || $this->excludesParcelLockers($order, $carrier) ? 1 : null
             );
-        } catch (Throwable $e) {
-            throw new RuntimeException('the pickup locations could not be requested: ' . $e->getMessage(), 0, $e);
+        } catch (Throwable $exception) {
+            throw new RuntimeException('the pickup locations could not be requested: ' . $exception->getMessage(), 0, $exception);
         }
 
         if (! $response instanceof ShipmentResponsesPickupLocations) {
             throw new RuntimeException('the pickup locations request was refused');
         }
 
-        return array_map([self::class, 'location'], $response->getData()->getPickupLocations() ?? []);
+        return array_map([self::class, 'toLocationRow'], $response->getData()->getPickupLocations() ?? []);
     }
 
     /**
@@ -88,9 +88,9 @@ class PickupLocations
      *
      * @throws RuntimeException when the locations cannot be read
      */
-    public function find(Order $order, string $carrier, string $locationCode): ?array
+    public function find(Order $order, string $carrier, string $locationCode, bool $ageCheck): ?array
     {
-        foreach ($this->near($order, $carrier) as $location) {
+        foreach ($this->fetchNear($order, $carrier, $ageCheck) as $location) {
             if ($locationCode === $location['location_code']) {
                 return $location;
             }
@@ -99,19 +99,13 @@ class PickupLocations
         return null;
     }
 
+    /** The checkout's rule: the general setting, a product, or an age check the products or carrier force. */
     private function excludesParcelLockers(Order $order, string $carrier): bool
     {
-        $stored = json_decode((string) $order->getData(Config::FIELD_DELIVERY_OPTIONS), true);
-
-        return true === ($stored['shipmentOptions'][ShipmentOption::AGE_CHECK] ?? null)
-               || $this->cartRules->excludesParcelLockers(
-                   $order->getAllVisibleItems(),
-                   Config::getCarrierPath($carrier),
-                   (int) $order->getStoreId()
-               );
+        return $this->cartRules->excludesParcelLockers($order->getAllItems(), $carrier, (int) $order->getStoreId());
     }
 
-    private static function location(SdkLocation $location): array
+    private static function toLocationRow(SdkLocation $location): array
     {
         $dates = [];
 

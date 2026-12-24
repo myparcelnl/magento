@@ -431,13 +431,11 @@ final class Catalogue
 
     private static function buildDateSettingsGroup(): Group
     {
-        $path = Config::XML_PATH_GENERAL . 'date_settings/';
-
         return new Group('date_settings', 'Date settings', [
-            Field::select($path . 'deliverydays_window', 'Number of days', NumberOfDays::class)
+            Field::select(Config::XML_PATH_DELIVERY_DAYS_WINDOW, 'Number of days', NumberOfDays::class)
                 ->withTooltip('Amount of days in the future customers can choose from in the checkout.')
                 ->withDefault('7'),
-            Field::select($path . 'dropoff_delay', 'Drop-off delay', DropOffDelayDays::class)
+            Field::select(Config::XML_PATH_DROP_OFF_DELAY, 'Drop-off delay', DropOffDelayDays::class)
                 ->withTooltip('This option allows you to set the number of days it takes you to pick, pack and hand in your parcels when ordered before the cutoff time.')
                 ->withDefault('0'),
         ]);

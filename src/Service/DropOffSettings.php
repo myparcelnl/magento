@@ -12,18 +12,17 @@ namespace MyParcelNL\Magento\Service;
  */
 class DropOffSettings
 {
-    private const DELIVERY_DAYS_WINDOW = 'date_settings/deliverydays_window';
-    private const DROP_OFF_DELAY       = 'date_settings/dropoff_delay';
+    private Config            $config;
+    private CartShippingRules $cartRules;
 
-    private Config $config;
-
-    public function __construct(Config $config)
+    public function __construct(Config $config, CartShippingRules $cartRules)
     {
-        $this->config = $config;
+        $this->config    = $config;
+        $this->cartRules = $cartRules;
     }
 
     /** @return object[] the active drop-off days, each with its weekday (0 is Sunday) and cutoff time */
-    public function dropOffDays(string $carrierName, ?int $storeId = null): array
+    public function getDropOffDays(string $carrierName, ?int $storeId = null): array
     {
         $carrierPath = Config::getCarrierPath($carrierName);
         $dropOffDays = [];
@@ -43,14 +42,22 @@ class DropOffSettings
     }
 
     /** The number of days the checkout shows dates for; 0 shows none. */
-    public function deliveryDaysWindow(?int $storeId = null): int
+    public function getDeliveryDaysWindow(?int $storeId = null): int
     {
-        return $this->config->getIntegerConfig(Config::XML_PATH_GENERAL, self::DELIVERY_DAYS_WINDOW, $storeId);
+        return $this->config->getIntegerConfig(Config::XML_PATH_DELIVERY_DAYS_WINDOW, '', $storeId);
     }
 
-    /** The configured days between order and drop-off, before any product adds its own. */
-    public function dropOffDelay(?int $storeId = null): int
+    /**
+     * The days between order and drop-off: the longer of the configured delay and the delay a product
+     * asks for.
+     *
+     * @param \Magento\Quote\Model\Quote\Item[]|\Magento\Sales\Model\Order\Item[] $items
+     */
+    public function getDropOffDelay(array $items, ?int $storeId = null): int
     {
-        return $this->config->getIntegerConfig(Config::XML_PATH_GENERAL, self::DROP_OFF_DELAY, $storeId);
+        return max(
+            $this->cartRules->getDropOffDelay($items),
+            $this->config->getIntegerConfig(Config::XML_PATH_DROP_OFF_DELAY, '', $storeId)
+        );
     }
 }

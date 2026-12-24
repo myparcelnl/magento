@@ -77,6 +77,19 @@ function checkoutCollaborators(array $capabilities, string $country = 'NL', arra
     ];
 }
 
+/** A stored account without a listed proposition: the real name lookup, over no proposition. */
+function storedAccountOnTheDefaultProposition(array $answers = []): StoredAccount
+{
+    $storedAccount = Mockery::mock(StoredAccount::class)->makePartial();
+    $storedAccount->shouldReceive('propositionForStore')->andReturn(null)->byDefault();
+
+    foreach ($answers as $method => $answer) {
+        $storedAccount->shouldReceive($method)->andReturn($answer);
+    }
+
+    return $storedAccount;
+}
+
 /**
  * @param array<string, object> $overrides collaborators by the keys of checkoutCollaborators(), or
  *                                         carrierSettings, storeManager, activeCarriers, storedAccount
@@ -97,8 +110,8 @@ function createCheckoutWith(array $capabilities, string $country = 'NL', array $
         $collaborators['storeManager'] ?? Mockery::mock(StoreManagerInterface::class),
         $collaborators['capabilityLookup'],
         $collaborators['activeCarriers'] ?? new ActiveCarriers($collaborators['config'], $collaborators['capabilityLookup']),
-        $collaborators['storedAccount'] ?? Mockery::mock(StoredAccount::class, ['propositionForStore' => null]),
-        new DropOffSettings($collaborators['config']),
+        $collaborators['storedAccount'] ?? storedAccountOnTheDefaultProposition(),
+        new DropOffSettings($collaborators['config'], $collaborators['cartRules']),
         $session
     );
 
@@ -191,7 +204,7 @@ it('asks the fallback country of the store for a quote without a country', funct
     $checkoutSetup = createCheckoutWith(['' => CapabilitySet::permissive()], 'BE', [], array_merge($overrides, [
         'quote'           => $quote,
         'carrierSettings' => $carrierSettings,
-        'storedAccount'   => Mockery::mock(StoredAccount::class, ['propositionForStore' => null, 'fallbackCountryForStore' => 'BE']),
+        'storedAccount'   => storedAccountOnTheDefaultProposition(['fallbackCountryForStore' => 'BE']),
     ]));
     $checkoutSetup['cartRules']->shouldReceive('getDropOffDelay')->andReturn(0)->byDefault();
     $checkoutSetup['cartRules']->shouldReceive('excludesParcelLockers')->andReturn(false);
@@ -263,7 +276,7 @@ it('offers only the carriers capabilities report for the country of the quote', 
 it('hands the widget the higher of the product and the configured drop-off delay', function (int $productDelay, int $configDelay, int $expected) {
     $overrides = widgetCollaborators();
     $overrides['config']->shouldReceive('getIntegerConfig')
-        ->with(Config::XML_PATH_GENERAL, 'date_settings/dropoff_delay', null)->andReturn($configDelay);
+        ->with(Config::XML_PATH_DROP_OFF_DELAY, '', null)->andReturn($configDelay);
 
     $checkoutSetup = createCheckoutWith(['' => CapabilitySet::permissive()], 'NL', [], $overrides);
     $checkoutSetup['cartRules']->shouldReceive('getDropOffDelay')->andReturn($productDelay);
@@ -414,7 +427,7 @@ function realCarrierSettings(array $collaborators, float $price = 0.0): Checkout
         $collaborators['packageTypeResolver'],
         $collaborators['cartRules'],
         $collaborators['capabilityLookup'],
-        new DropOffSettings($collaborators['config'])
+        new DropOffSettings($collaborators['config'], $collaborators['cartRules'])
     );
 }
 
@@ -442,7 +455,8 @@ function carrierSettingsFor(
     $collaborators['packageTypeResolver']->shouldReceive('fitsMailboxWeight')->andReturnUsing(
         is_callable($fitsMailboxWeight) ? $fitsMailboxWeight : static fn(): bool => $fitsMailboxWeight
     );
-    $collaborators['config']->shouldReceive('getBoolConfig')->with(Mockery::any(), 'pickup/active')
+    // With or without a store id: the switches are read per store.
+    $collaborators['config']->shouldReceive('getBoolConfig')->withArgs(static fn($path, string $key): bool => 'pickup/active' === $key)
                             ->andReturn($answers['pickupActive'] ?? true);
 
     $cartRules->shouldReceive('allowsPriorityDelivery')->andReturn($answers['allowsPriorityDelivery'] ?? false);
@@ -608,8 +622,8 @@ function widgetConfigWithActiveCarriers(array $activeCarriers): array
         $storeManager,
         $collaborators['capabilityLookup'],
         Mockery::mock(ActiveCarriers::class, ['forCountry' => $activeCarriers]),
-        Mockery::mock(StoredAccount::class, ['propositionForStore' => null]),
-        new DropOffSettings($config),
+        storedAccountOnTheDefaultProposition(),
+        new DropOffSettings($config, $cartRules),
         $session
     );
 
@@ -666,7 +680,7 @@ it('tells the widget to show surcharges only in the surcharge price view', funct
 ]);
 
 it('gives the widget the proposition of the store its account, or the default one', function (?int $id, string $name) {
-    $storedAccount = Mockery::mock(StoredAccount::class);
+    $storedAccount = Mockery::mock(StoredAccount::class)->makePartial();
     $storedAccount->shouldReceive('propositionForStore')->with(1)->andReturn(Proposition::forId($id));
 
     $checkoutSetup = createCheckoutWith(
@@ -826,3 +840,31 @@ it('answers for the quote it was given, and leaves the shared instance alone', f
     expect($checkoutSetup['checkout']->forQuote($otherQuote)->hasCarrierToOffer('NL'))->toBeFalse()
         ->and($checkoutSetup['checkout']->hasCarrierToOffer('NL'))->toBeTrue();
 });
+
+/** The real carrier settings with only these carrier switches on, each at the store that has it. */
+function carrierOfferedWith(CapabilitySet $capabilities, array $switchesOnByStore, int $storeId = 1): bool
+{
+    $collaborators = checkoutCollaborators(answeringEveryRequest($capabilities));
+    $collaborators['cartRules']->shouldReceive('hidesDeliveryOptions')->andReturn(false);
+    $collaborators['config']->shouldReceive('getBoolConfig')->andReturnUsing(
+        static fn($path, string $key, $scopeId = null): bool => in_array($key, $switchesOnByStore[$scopeId] ?? [], true)
+    );
+
+    return realCarrierSettings($collaborators)->isCarrierOffered($collaborators['quote'], $storeId, 'postnl', PackageType::PACKAGE_NAME, 'NL');
+}
+
+it('reads the carrier switches of the quote store, not of the current store', function () {
+    $capabilities = CapabilitySet::fromApiResults([capabilityResult()]);
+
+    expect(carrierOfferedWith($capabilities, [2 => [Config::CARRIER_DELIVERY_ACTIVE]], 2))->toBeTrue()
+        ->and(carrierOfferedWith($capabilities, [1 => [Config::CARRIER_DELIVERY_ACTIVE]], 2))->toBeFalse();
+});
+
+it('offers a carrier with only pickup on only when capabilities have pickup', function (array $deliveryTypes, bool $offered) {
+    $capabilities = CapabilitySet::fromApiResults([capabilityResult(['deliveryTypes' => $deliveryTypes])]);
+
+    expect(carrierOfferedWith($capabilities, [1 => [Config::CARRIER_PICKUP_ACTIVE]]))->toBe($offered);
+})->with([
+    'pickup in capabilities'    => [['STANDARD_DELIVERY', 'PICKUP_DELIVERY'], true],
+    'no pickup in capabilities' => [['STANDARD_DELIVERY'], false],
+]);

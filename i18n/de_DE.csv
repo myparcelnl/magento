@@ -85,6 +85,7 @@ Mailbox weight,Briefkastenpaket-Gewicht
 Mailbox fee,Briefkastenpaket-Kosten
 Enter a basic price for a mailbox. The regular price will not affect this price.,Geben Sie einen Grundpreis für ein Briefkastenpaket ein. Der normale Preis hat keinen Einfluss auf diesen Preis.
 Morning delivery,Morgenzustellung
+Standard delivery,Standardzustellung
 Evening delivery,Abendzustellung
 Evening delivery fee,Abendzustellung Kosten
 Express delivery,Express-Zustellung
@@ -556,16 +557,10 @@ Reload the page,Seite neu laden
 "The delivery options cannot be read. Choose them again.","Die Lieferoptionen können nicht gelesen werden. Bitte wählen Sie sie erneut."
 "%1: MyParcel could not load the pickup locations. Try again.","%1: MyParcel konnte die Abholorte nicht laden. Versuchen Sie es erneut."
 "%1: the pickup location is not available. Choose one from the list.","%1: Der Abholort ist nicht verfügbar. Wählen Sie einen aus der Liste."
+"%1: the stored pickup location is not available with an age check. Choose another pickup location for this order, or turn off the age check.","%1: Der gespeicherte Abholort ist mit Altersprüfung nicht verfügbar. Wählen Sie für diese Bestellung einen anderen Abholort, oder schalten Sie die Altersprüfung aus."
 "Change the delivery of one order at a time.","Ändern Sie die Zustellung jeweils für eine Bestellung."
-"Current pickup location","Aktueller Abholort"
 "No date","Kein Datum"
-"Standard","Standard"
-"Morning","Morgen"
-"Evening","Abend"
-"Express","Express"
-"Same day","Am selben Tag"
-"Early morning","Früher Morgen"
-"MyParcel could not load the delivery dates. The stored delivery is kept.","MyParcel konnte die Liefertermine nicht laden. Die gespeicherte Zustellung bleibt erhalten."
+"MyParcel could not load the delivery dates.","MyParcel konnte die Liefertermine nicht laden."
 "MyParcel could not load the pickup locations. Try again.","MyParcel konnte die Abholorte nicht laden. Versuchen Sie es erneut."
 "MyParcel does not accept this combination of options. The options below are shown without them.","MyParcel akzeptiert diese Kombination von Optionen nicht. Die Optionen unten werden ohne sie angezeigt."
 "Not available with the current delivery or options.","Mit der aktuellen Zustellung oder den aktuellen Optionen nicht verfügbar."

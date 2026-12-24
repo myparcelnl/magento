@@ -43,25 +43,24 @@ class ModalRefresh
      */
     public function answer(array $orders, array $params): array
     {
-        $order        = SingleOrder::of($orders);
+        $order        = SingleOrder::getOnly($orders);
         $carrier      = (string) ($params['carrier'] ?? '');
         $packageType  = (string) ($params['package_type'] ?? '');
         $deliveryType = (string) (($params['delivery_type'] ?? null) ?: DeliveryType::STANDARD_NAME);
         $ticked       = array_values(array_filter((array) ($params['options'] ?? []), [ShipmentOption::class, 'isOptionName']));
         $form         = $this->formFactory->create(['order' => $order]);
-        $allowed      = $form->allowedDeliveryTypes($carrier, $packageType, $ticked);
+        $allowed      = $form->getAllowedDeliveryTypes($carrier, $packageType, $ticked);
         $deliveries   = null;
 
         if ('1' === (string) ($params['with_dates'] ?? '')) {
             // Every type the carrier offers: the modal can hide an entry, not add one it never got.
-            $deliveries = $this->deliveries($form, $order, $carrier, $packageType, $form->allowedDeliveryTypes($carrier, $packageType, []));
-            // The list may preselect another type than posted; the modal falls back to standard when the ticked options exclude it.
-            $selected     = DeliveryList::selectedType($deliveries) ?? $deliveryType;
-            $deliveryType = in_array($selected, $allowed, true) ? $selected : DeliveryType::STANDARD_NAME;
+            $deliveries = $this->buildDeliveries($form, $order, $carrier, $packageType, $form->getAllowedDeliveryTypes($carrier, $packageType, []));
+            // The list may preselect another type than posted, and the modal moves off one the ticked options exclude.
+            $deliveryType = DeliveryList::getUsableType($deliveries, $allowed) ?? $deliveryType;
         }
 
-        $states = $form->optionStates($carrier, $packageType, $deliveryType, $ticked);
-        $empty  = $form->emptyAnswer($carrier, $packageType, $deliveryType, $ticked);
+        $states = $form->getOptionStates($carrier, $packageType, $deliveryType, $ticked);
+        $empty  = $form->hasEmptyAnswer($carrier, $packageType, $deliveryType, $ticked);
         $answer = [
             'allowedDeliveryTypes' => $allowed,
             'optionsHtml'          => [] === $states ? '' : $this->optionsBlock->render($form, $carrier, $packageType, $states, $empty),
@@ -76,17 +75,17 @@ class ModalRefresh
     }
 
     /** @param string[] $allowedDeliveryTypes */
-    private function deliveries(ShipmentOptionsForm $form, Order $order, string $carrier, string $packageType, array $allowedDeliveryTypes): array
+    private function buildDeliveries(ShipmentOptionsForm $form, Order $order, string $carrier, string $packageType, array $allowedDeliveryTypes): array
     {
         try {
-            $dated  = $this->deliveryDates->forOrder($order, $carrier, $packageType);
+            $dated  = $this->deliveryDates->fetchForOrder($order, $carrier, $packageType);
             $failed = false;
-        } catch (RuntimeException $e) {
-            Logger::notice('MyParcel delivery options for the options modal could not be read', LogContext::of($e));
+        } catch (RuntimeException $exception) {
+            Logger::notice('MyParcel delivery options for the options modal could not be read', LogContext::of($exception));
             $dated  = [];
             $failed = true;
         }
 
-        return DeliveryList::build($dated, $allowedDeliveryTypes, $form->storedDelivery(), $carrier, $failed);
+        return DeliveryList::build($dated, $allowedDeliveryTypes, $form->getStoredDelivery(), $carrier, $failed);
     }
 }

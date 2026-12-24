@@ -75,6 +75,31 @@ class CapabilitiesLookup
     }
 
     /**
+     * Get the capabilities with the ticked options, or without them when the options give the carrier
+     * no result: then the options do not go together, which is not the delivery type's fault. The
+     * options modal and the save both decide with this answer.
+     *
+     * @param string[] $options module names of the ticked options
+     */
+    public function forTickedOptions(
+        ?int    $storeId,
+        string  $country,
+        ?string $packageType,
+        string  $carrier,
+        ?string $deliveryType,
+        array   $options
+    ): CapabilitySet
+    {
+        $answer = $this->forRequest($storeId, $country, $packageType, null, $deliveryType, $options);
+
+        if ($answer->isPermissive() || in_array($carrier, $answer->carriers(), true)) {
+            return $answer;
+        }
+
+        return $this->forRequest($storeId, $country, $packageType, null, $deliveryType);
+    }
+
+    /**
      * Get the capabilities for this API key and request, once per set of inputs. The memo comes
      * before the request build, which costs a model and a hash.
      *

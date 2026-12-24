@@ -59,11 +59,24 @@ it('asks capabilities with the stored delivery type', function () {
     expect((string) $history[0]['request']->getBody())->toContain(DeliveryType::toV2Name(DeliveryType::MORNING_NAME));
 });
 
-it('treats an order without stored delivery options as chosen', function () {
-    // The admin New Shipment form creates shipments for orders that never passed the widget.
-    $shipmentOptions = createShipmentOptions('NL', 'postnl', [
-        ShipmentOption::RECEIPT_CODE => true,
+it('asks capabilities with standard delivery for an order without stored delivery options', function () {
+    // The admin New Shipment form exports orders that never passed the widget, with the default package type.
+    captureNotices();
+    $doubles = makeCapabilitiesProvider([
+        new GuzzleResponse(200, [], capabilitiesBody([capabilityResult(['packageTypes' => ['PACKAGE'], 'options' => capabilityOptions()])])),
     ]);
 
-    expect($shipmentOptions->resolve()->toArray()[ShipmentOption::RECEIPT_CODE])->toBeTrue();
+    $resolved = createShipmentOptions(
+        'NL',
+        'postnl',
+        [ShipmentOption::RECEIPT_CODE => true],
+        false,
+        null,
+        $doubles['provider'],
+        null,
+        PackageType::PACKAGE_NAME
+    )->resolve()->toArray()[ShipmentOption::RECEIPT_CODE];
+
+    expect($resolved)->toBeFalse()
+        ->and((string) $doubles['history'][0]['request']->getBody())->toContain(DeliveryType::toV2Name(DeliveryType::STANDARD_NAME));
 });

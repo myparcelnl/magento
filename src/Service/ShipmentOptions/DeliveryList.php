@@ -38,19 +38,9 @@ final class DeliveryList
      */
     private const UNDATED = [DeliveryType::STANDARD_NAME, DeliveryType::EXPRESS_NAME];
 
-    private const LABELS = [
-        DeliveryType::STANDARD_NAME      => 'Standard',
-        DeliveryType::MORNING_NAME       => 'Morning',
-        DeliveryType::EVENING_NAME       => 'Evening',
-        DeliveryType::EXPRESS_NAME       => 'Express',
-        DeliveryType::SAME_DAY_NAME      => 'Same day',
-        DeliveryType::EARLY_MORNING_NAME => 'Early morning',
-        DeliveryType::PICKUP_NAME        => 'Pickup',
-    ];
-
     /**
      * @param array<int,array{date:string,deliveryType:string,start:?string,end:?string}> $dated
-     *        what DeliveryDates::forOrder() returned; empty when $datesFailed
+     *        what DeliveryDates::fetchForOrder() returned; empty when $datesFailed
      * @param string[] $allowedDeliveryTypes the module delivery type names capabilities allow
      *
      * @return array{groups: array<int,array{date:?string,label:string,entries:array<int,array{value:string,deliveryType:string,date:?string,label:string,selected:bool,stored:bool}>}>, pickup: bool, warning: ?string}
@@ -62,20 +52,21 @@ final class DeliveryList
         string          $carrier,
         bool            $datesFailed
     ): array {
-        $groups = ['' => self::undatedEntries($allowedDeliveryTypes)];
+        $groups = ['' => self::buildUndatedEntries($allowedDeliveryTypes)];
 
         foreach ($dated as $possibility) {
             $type = $possibility['deliveryType'];
 
             if (in_array($type, self::CHOOSABLE, true) && in_array($type, $allowedDeliveryTypes, true)) {
-                $groups[$possibility['date']][] = self::entry($type, $possibility['date'], $possibility['start'], $possibility['end']);
+                $groups[$possibility['date']][] = self::buildEntry($type, $possibility['date'], $possibility['start'], $possibility['end']);
             }
         }
 
-        $storedValue = self::valueOf($stored->getDeliveryType(), $stored->getDate());
+        $storedValue = self::toValue($stored->getDeliveryType(), $stored->getDate());
         $offered     = null !== $storedValue && self::contains($groups, $storedValue);
-        $kept        = null !== $storedValue && ! $offered
-                       && ($datesFailed || ($stored->getCarrier() === $carrier && self::keptWhenMissing($stored)));
+        // Another carrier's delivery is never kept: on save, withCarrier() makes a pickup standard.
+        $kept        = null !== $storedValue && ! $offered && $stored->getCarrier() === $carrier
+                       && ($datesFailed || self::isKeptWhenMissing($stored));
         $pickup      = in_array(DeliveryType::PICKUP_NAME, $allowedDeliveryTypes, true);
 
         if ($kept) {
@@ -84,31 +75,31 @@ final class DeliveryList
             if (DeliveryType::PICKUP_NAME === $type) {
                 $pickup = true;
             } else {
-                $groups[$date][] = self::entry($type, '' === $date ? null : $date, null, null, true);
+                $groups[$date][] = self::buildEntry($type, '' === $date ? null : $date, null, null, true);
             }
         }
 
         if ($pickup) {
-            $groups[DeliveryType::PICKUP_NAME] = [self::entry(DeliveryType::PICKUP_NAME, null, null, null)];
+            $groups[DeliveryType::PICKUP_NAME] = [self::buildEntry(DeliveryType::PICKUP_NAME, null, null, null)];
         }
 
-        $selected = $offered || $kept ? $storedValue : self::firstValue(self::grouped($groups, ''));
+        $selected = $offered || $kept ? $storedValue : self::getFirstValue(self::toGroups($groups, ''));
 
         return [
-            'groups'  => self::grouped($groups, $selected),
+            'groups'  => self::toGroups($groups, $selected),
             'pickup'  => $pickup,
-            'warning' => $datesFailed ? (string) __('MyParcel could not load the delivery dates. The stored delivery is kept.') : null,
+            'warning' => $datesFailed ? (string) __('MyParcel could not load the delivery dates.') : null,
         ];
     }
 
     /** Standard and express, each when capabilities allow it. */
-    private static function undatedEntries(array $allowedDeliveryTypes): array
+    private static function buildUndatedEntries(array $allowedDeliveryTypes): array
     {
         $entries = [];
 
         foreach (self::UNDATED as $type) {
             if (in_array($type, $allowedDeliveryTypes, true)) {
-                $entries[] = self::entry($type, null, null, null);
+                $entries[] = self::buildEntry($type, null, null, null);
             }
         }
 
@@ -116,7 +107,7 @@ final class DeliveryList
     }
 
     /** The value of the first entry the list shows; '' when the list is empty. */
-    private static function firstValue(array $grouped): string
+    private static function getFirstValue(array $grouped): string
     {
         foreach ($grouped as $group) {
             foreach ($group['entries'] as $entry) {
@@ -128,13 +119,13 @@ final class DeliveryList
     }
 
     /** Pickup, same-day, early morning and unknown types stay when missing; a missing date does not. */
-    private static function keptWhenMissing(DeliveryOptions $stored): bool
+    private static function isKeptWhenMissing(DeliveryOptions $stored): bool
     {
         return ! in_array($stored->getDeliveryType(), self::CHOOSABLE, true);
     }
 
     /** A stored delivery type and date as a list value, or null without a delivery type. */
-    public static function valueOf(?string $type, ?string $date): ?string
+    public static function toValue(?string $type, ?string $date): ?string
     {
         if (null === $type || '' === $type) {
             return null;
@@ -147,29 +138,36 @@ final class DeliveryList
         return $type . '|' . (null === $date || '' === $date ? '' : substr($date, 0, 10));
     }
 
-    /** The delivery type of the selected entry of a built list. */
-    public static function selectedType(array $list): ?string
+    /**
+     * The delivery type the modal ends up with for a built list: the selected entry when it is
+     * stored or allowed, else the first entry that is; the modal JS does the same. Null when none is.
+     *
+     * @param string[] $allowedDeliveryTypes
+     */
+    public static function getUsableType(array $list, array $allowedDeliveryTypes): ?string
     {
+        $first = null;
+
         foreach ($list['groups'] as $group) {
             foreach ($group['entries'] as $entry) {
+                if (! $entry['stored'] && ! in_array($entry['deliveryType'], $allowedDeliveryTypes, true)) {
+                    continue;
+                }
+
                 if ($entry['selected']) {
                     return $entry['deliveryType'];
                 }
+
+                $first = $first ?? $entry['deliveryType'];
             }
         }
 
-        return null;
+        return $first;
     }
 
-    /** The translated label of a delivery type; an unknown type is its own label. */
-    public static function labelFor(string $type): string
+    private static function buildEntry(string $type, ?string $date, ?string $start, ?string $end, bool $stored = false): array
     {
-        return isset(self::LABELS[$type]) ? (string) __(self::LABELS[$type]) : $type;
-    }
-
-    private static function entry(string $type, ?string $date, ?string $start, ?string $end, bool $stored = false): array
-    {
-        $label = self::labelFor($type);
+        $label = (string) __(DeliveryType::getTitle($type));
 
         if (null !== $start && null !== $end) {
             $label .= ' ' . $start . '–' . $end;
@@ -197,7 +195,7 @@ final class DeliveryList
     }
 
     /** "No date" first, then the dates in order, then "Pickup", with the one selected entry marked. */
-    private static function grouped(array $groups, string $selected): array
+    private static function toGroups(array $groups, string $selected): array
     {
         $undated = $groups[''] ?? [];
         $pickup  = $groups[DeliveryType::PICKUP_NAME] ?? null;

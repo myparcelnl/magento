@@ -86,6 +86,7 @@ Mailbox weight, Brievenbuspakket gewicht
 Mailbox fee, Brievenbuspakket kosten
 Enter a basic price for a mailbox. The regular price will not affect this price.,Voer een basisprijs in voor een mailbox. De normale prijs heeft geen invloed op deze prijs.
 Morning delivery,Ochtendlevering
+Standard delivery,Standaardlevering
 Evening delivery,Avondlevering
 Evening delivery fee,Avondlevering kosten
 Express delivery,Levering binnen 1 dag
@@ -568,16 +569,10 @@ Reload the page,Pagina opnieuw laden
 "The delivery options cannot be read. Choose them again.","De leveringsopties kunnen niet worden gelezen. Kies ze opnieuw."
 "%1: MyParcel could not load the pickup locations. Try again.","%1: MyParcel kon de afhaalpunten niet laden. Probeer het opnieuw."
 "%1: the pickup location is not available. Choose one from the list.","%1: het afhaalpunt is niet beschikbaar. Kies een afhaalpunt uit de lijst."
+"%1: the stored pickup location is not available with an age check. Choose another pickup location for this order, or turn off the age check.","%1: het opgeslagen afhaalpunt is niet beschikbaar met leeftijdscheck. Kies een ander afhaalpunt voor deze order, of zet de leeftijdscheck uit."
 "Change the delivery of one order at a time.","Wijzig de levering van één bestelling tegelijk."
-"Current pickup location","Huidig afhaalpunt"
 "No date","Geen datum"
-"Standard","Standaard"
-"Morning","Ochtend"
-"Evening","Avond"
-"Express","Express"
-"Same day","Zelfde dag"
-"Early morning","Vroege ochtend"
-"MyParcel could not load the delivery dates. The stored delivery is kept.","MyParcel kon de leverdatums niet laden. De opgeslagen levering blijft staan."
+"MyParcel could not load the delivery dates.","MyParcel kon de leverdatums niet laden."
 "MyParcel could not load the pickup locations. Try again.","MyParcel kon de afhaalpunten niet laden. Probeer het opnieuw."
 "MyParcel does not accept this combination of options. The options below are shown without them.","MyParcel accepteert deze combinatie van opties niet. De opties hieronder staan zonder deze combinatie."
 "Not available with the current delivery or options.","Niet beschikbaar met de huidige levering of opties."

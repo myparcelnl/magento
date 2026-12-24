@@ -3,17 +3,19 @@
 declare(strict_types=1);
 
 use Magento\Sales\Model\Order;
+use MyParcelNL\Magento\Model\Settings\Proposition;
 use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
+use MyParcelNL\Magento\Service\Export\RecipientFields;
 use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
 use MyParcelNL\Magento\Service\ShipmentOptions\ShippingAddressQuery;
 
-/** A dated entry as DeliveryDates::forOrder() returns it. */
+/** A dated entry as DeliveryDates::fetchForOrder() returns it. */
 function datedDelivery(string $date, string $deliveryType, ?string $start = null, ?string $end = null): array
 {
     return ['date' => $date, 'deliveryType' => $deliveryType, 'start' => $start, 'end' => $end];
 }
 
-/** A location as PickupLocations::near() returns it. */
+/** A location as PickupLocations::fetchNear() returns it. */
 function foundPickupLocation(string $code = '176227', ?string $date = '2099-10-29'): array
 {
     return [
@@ -62,7 +64,7 @@ function orderShippedTo(array $address = [], array $shipmentOptions = []): Order
 {
     return createOrder([
         'getShippingAddress' => createAddress($address),
-        'getAllVisibleItems' => [],
+        'getAllItems'        => [],
         'deliveryOptions'    => json_encode(['carrier' => 'postnl', 'deliveryType' => 'standard', 'shipmentOptions' => $shipmentOptions]),
     ]);
 }
@@ -82,7 +84,7 @@ function nlShippingAddressQuery(): ShippingAddressQuery
 {
     $storedAccount = Mockery::mock(StoredAccount::class);
     $storedAccount->shouldReceive('homeCountryForStore')->andReturn('NL');
-    $storedAccount->shouldReceive('propositionForStore')->andReturn(null);
+    $storedAccount->shouldReceive('getPropositionNameForStore')->andReturn(Proposition::default()->getName());
 
-    return new ShippingAddressQuery($storedAccount);
+    return new ShippingAddressQuery($storedAccount, new RecipientFields());
 }

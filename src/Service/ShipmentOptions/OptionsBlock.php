@@ -27,7 +27,7 @@ class OptionsBlock
             ->setData('carrier', $carrier)
             ->setData('package_type', $packageType)
             ->setData('states', $states)
-            ->setData('initial', $form->tickedOptions($carrier, $packageType))
+            ->setData('initial', $form->getTickedOptions($carrier, $packageType))
             ->setData('empty_answer', $emptyAnswer)
             ->toHtml();
     }

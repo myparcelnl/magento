@@ -10,7 +10,6 @@ use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Quote\Model\Quote;
 use Magento\Store\Model\StoreManagerInterface;
 use MyParcelNL\Magento\Model\Carrier\Carrier;
-use MyParcelNL\Magento\Model\Settings\Proposition;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\CapabilitySet;
 use MyParcelNL\Magento\Model\Shipment\Capabilities\WeightRange;
 use MyParcelNL\Magento\Model\Shipment\PackageType;
@@ -190,15 +189,15 @@ class Checkout
      */
     private function getGeneralData(string $country): array
     {
-        $deliveryDaysWindow = $this->dropOffSettings->deliveryDaysWindow();
+        $deliveryDaysWindow = $this->dropOffSettings->getDeliveryDaysWindow();
 
         return [
-            'platform'                          => $this->propositionName(),
+            'platform'                          => $this->storedAccount->getPropositionNameForStore($this->storeId),
             'currency'                          => $this->storeManager->getStore()->getCurrentCurrency()->getCode(),
             'proxyCapabilities'                 => $this->storeManager->getStore()->getBaseUrl() . 'myparcel/proxy/core/shipments/capabilities',
             'showDeliveryDate'                  => $deliveryDaysWindow > 0,
             'deliveryDaysWindow'                => $deliveryDaysWindow,
-            'dropOffDelay'                      => $this->getDropOffDelay(),
+            'dropOffDelay'                      => $this->dropOffSettings->getDropOffDelay($this->quote->getAllItems()),
             'pickupLocationsDefaultView'        => $this->config->getConfigValue(Config::XML_PATH_GENERAL . 'shipping_methods/pickup_locations_view'),
             'allowPickupLocationsViewSelection' => $this->config->getBoolConfig(Config::XML_PATH_GENERAL, 'shipping_methods/pickup_locations_view_change_allowed'),
             'showPriceSurcharge'                => $this->config->isPriceShownAsSurcharge(),
@@ -206,12 +205,6 @@ class Checkout
             'compactView'                       => $this->config->getBoolConfig(Config::XML_PATH_GENERAL, 'shipping_methods/compact_view'),
             'popUpMap'                          => $this->config->getBoolConfig(Config::XML_PATH_GENERAL, 'shipping_methods/pop_up_map'),
         ];
-    }
-
-    /** The widget needs a proposition, so a store without a listed one gets the default. */
-    private function propositionName(): string
-    {
-        return ($this->storedAccount->propositionForStore($this->storeId) ?? Proposition::default())->getName();
     }
 
     /**
@@ -403,16 +396,6 @@ class Checkout
         }
 
         return false;
-    }
-
-    /** The longest of the configured drop-off delay and the delay a product in the cart sets. */
-    private function getDropOffDelay(): int
-    {
-        $products     = $this->quote->getAllItems();
-        $productDelay = $this->cartRules->getDropOffDelay($products);
-        $configDelay  = $this->dropOffSettings->dropOffDelay();
-
-        return max($productDelay, $configDelay);
     }
 
     /**
