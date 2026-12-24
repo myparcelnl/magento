@@ -18,9 +18,9 @@ module reads its id from the stored account settings (`Service\AccountSettings\S
 
 The module was pinned at `myparcelnl/sdk` `11.0.0-beta.15` because **beta.22 deleted the legacy
 consignment stack** it was built on. No later SDK could be installed: no bug fixes, no regenerated
-clients, no new carriers or options. The pin is now `11.0.0-beta.36`, and the vocabulary maps under
-`src/Model/Shipment/` are the module's own: the consignment classes that held package types,
-delivery types and option names are gone. Beta.36 adds `Services\Mapping\ApiMapperService`, which
+clients, no new carriers or options. `composer.json` holds the current constraint, and the vocabulary
+maps under `src/Model/Shipment/` are the module's own: the consignment classes that held package
+types, delivery types and option names are gone. Beta.36 added `Services\Mapping\ApiMapperService`, which
 maps these names to ids and to v2 names; INT-1563 replaces the module maps with it.
 
 **Carriers are the exception.** The module keeps no carrier list. A module name derives from the
@@ -88,10 +88,11 @@ All deliberate. A reader who finds them should treat them as decisions, not omis
    export drops an option the carrier does not offer for the shipment, as the PDK does
    (`ShipmentOptionsResolver::dropNotOffered()`), so the API does not refuse a shipment for it.
    When capabilities give no answer (a permissive set, a failed lookup, or no country or package
-   type), the export drops nothing, and the API decides. The
-   checkout first rules out a package type that cannot carry a forced option
-   (`Checkout::checkPackageType()`, `ShipmentOption::FORCED_OPTIONS`), so an 18+ order keeps its
-   age check where a package type can carry it. An option dropped at export is logged.
+   type), the export drops nothing, and the API decides. The checkout sends the forced
+   `keepAtCheckout` options of `ShipmentOption::DEFINITIONS` to capabilities as a filter, so a
+   package type or delivery type that cannot carry them is not offered, and an 18+ order keeps its
+   age check. The PDK sends no options and drops the age check at export. An option dropped at
+   export is logged.
 5. **`requires` goes one level deep, and `excludes` ranks where a value came from.** The PDK
    handles both differently. A `requires` chain contradicts itself: PostNL's receipt code requires
    insurance, insurance requires signature and only recipient, and receipt code excludes both. So
@@ -163,6 +164,7 @@ Each workaround names what to delete once the fix lands.
 | 6 | `ReturnShipmentService::createRelated()` does not check the HTTP status and reads an error answer as "Unexpected response type", so a refused return and a timeout look the same | `ShipmentExportService::createReturns()` reports every failure as "unknown whether created and mailed"; tell a 4xx apart there once the SDK throws with the status |
 | 7 | `Collection\Fulfilment\OrderCollection::getShipmentOptions()` sends a fixed list of options and drops `hide_sender`, `fresh_food`, `frozen` and `same_day_delivery` without an error, so an Order v1 order ships without them | None possible: the module cannot build the request itself. Fix it in the SDK: send every option the `ShipmentOptions` holds |
 | 8 | `ShipmentQueryService::findMany()` is final and sends `link_consumer_portal` as null, so the answer carries no track & trace link | `Service\Export\ShipmentQuery` repeats the query with the flag set. Delete it and use the SDK service once the flag is a parameter |
+| 9 | `ShipmentResponsesDeliveryOptionsDeliveryPossibilityType` is a generated wrapper without properties, so `getDeliveryOptions()` returns each possibility's `type` (the delivery type) empty | `ShipmentOptions\DeliveryDates` sends the request `getDeliveryOptionsRequest()` builds and reads the raw body |
 
 One generation trap worth knowing: `ShipmentDefsShipment::getParentId()` returns a property-less
 stub, so colli are paired by nesting, never by id.
@@ -226,8 +228,8 @@ The module stores what the merchant types, up to 18 characters, and sends digits
 - The EU country list gains Malta and loses Kosovo, moving both between the EU and ROW branches for
   customs and insurance.
 - `early_morning` and `same_day` ship as chosen. They used to ship, and be charged, as standard.
-- Receipt code applies to standard delivery only. Evening and morning orders keep signature and
-  only-recipient instead of losing them.
+- Capabilities decide per delivery type whether receipt code applies; the module has no rule of its
+  own for it.
 - The label description uses all 45 characters and is visibly shortened when cut.
 - The HS code is stored as text of up to 18 characters and sent as digits only, at most 10. It was
   an INT column that clamped long codes.

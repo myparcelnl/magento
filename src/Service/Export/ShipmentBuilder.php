@@ -17,7 +17,6 @@ use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\Weight;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\RefShipmentPickup;
 use MyParcelNL\Sdk\Client\Generated\CoreApi\Model\ShipmentPostShipmentsRequestV11DataShipmentsInnerGeneralSettings as GeneralSettings;
-use MyParcelNL\Sdk\Helper\SplitStreet;
 use MyParcelNL\Sdk\Model\Shipment\Shipment;
 use MyParcelNL\Sdk\Services\CountryService;
 
@@ -139,11 +138,7 @@ class ShipmentBuilder
 
     private function recipient($address, string $localCountry): array
     {
-        $street = SplitStreet::splitStreet(
-            implode(' ', $address->getStreet() ?? []),
-            $localCountry,
-            (string) $address->getCountryId()
-        );
+        $street = $this->recipientFields->splitStreet($address, $localCountry);
 
         return array_filter([
             'cc'            => (string) $address->getCountryId(),

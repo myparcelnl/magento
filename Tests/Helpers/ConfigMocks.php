@@ -2,8 +2,12 @@
 
 declare(strict_types=1);
 
+use Magento\Backend\Model\Auth\Session as AdminSession;
 use Magento\Framework\App\Config\ScopeConfigInterface;
+use Magento\Framework\App\Helper\Context;
 use Magento\Framework\App\ProductMetadataInterface;
+use Magento\Framework\Module\ModuleListInterface;
+use Magento\Store\Model\StoreManagerInterface;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Export\ShipmentApiClientFactory;
 use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
@@ -47,6 +51,7 @@ function configAnswering(callable $lookup): Config
     $config->shouldReceive('getGeneralConfig')
            ->andReturnUsing(static fn(string $code = '', ?int $storeId = null) => $lookup(Config::XML_PATH_GENERAL . $code, $storeId));
     $config->shouldReceive('getBoolConfig')->passthru();
+    $config->shouldReceive('getFloatConfig')->passthru();
     $config->shouldReceive('isPriceShownAsSurcharge')->passthru();
     $config->shouldReceive('getScopedConfig')
            ->andReturnUsing(static fn(string $path, string $scopeName = 'default', $scopeId = null) => $lookup($path, 'default' === $scopeName ? null : (int) $scopeId));
@@ -165,4 +170,27 @@ function createPermissiveConfig(): Config
     $config->shouldReceive('isPriceShownAsSurcharge')->andReturn(false)->byDefault();
 
     return $config;
+}
+
+/**
+ * A real Config over config rows per store id, so the typed getters run as in production.
+ *
+ * @param array<int,array<string,mixed>> $rowsByStore store id => path => value
+ */
+function configWithStoreRows(array $rowsByStore, int $currentStoreId = 1): Config
+{
+    $context = Mockery::mock(Context::class)->shouldIgnoreMissing();
+    $context->shouldReceive('getScopeConfig')->andReturn(mockScopeConfig([], static function (string $path, string $scope = 'default', $scopeId = null) use ($rowsByStore) {
+        return $rowsByStore[(int) $scopeId][$path] ?? null;
+    }));
+
+    $storeManager = Mockery::mock(StoreManagerInterface::class);
+    $storeManager->shouldReceive('getStore->getId')->andReturn($currentStoreId);
+
+    return new Config(
+        $context,
+        $storeManager,
+        Mockery::mock(AdminSession::class, ['isLoggedIn' => false]),
+        Mockery::mock(ModuleListInterface::class)
+    );
 }

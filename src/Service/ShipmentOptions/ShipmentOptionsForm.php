@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MyParcelNL\Magento\Service\ShipmentOptions;
 
 use BadMethodCallException;
+use InvalidArgumentException;
 use Magento\Sales\Model\Order;
 use Magento\Store\Model\ScopeInterface;
 use MyParcelNL\Magento\Adapter\DeliveryOptions\DeliveryOptions;
@@ -27,7 +28,6 @@ use MyParcelNL\Magento\Model\Source\DefaultOptionsFactory;
 use MyParcelNL\Magento\Service\AccountSettings\ContractDefinitions;
 use MyParcelNL\Magento\Service\AccountSettings\StoredAccount;
 use MyParcelNL\Magento\Service\Config;
-use MyParcelNL\Magento\Service\Dating;
 use MyParcelNL\Magento\Service\Export\ShipmentApiProvider;
 use MyParcelNL\Magento\Service\Weight;
 
@@ -47,14 +47,12 @@ class ShipmentOptionsForm
     private ContractDefinitions $contractDefinitions;
     private Weight              $weightService;
     private StoredAccount       $storedAccount;
-    private Dating              $dating;
 
     private DigitalStampWeight $digitalStampWeight;
     private bool                $bulk = false;
 
-    /** Read once: the form asks per carrier, package type and option, and an unknown type logs. */
+    /** Read once, so delivery options that do not build log one warning per form. */
     private ?TypeValue          $storedDeliveryType = null;
-    private bool                $unknownDeliveryTypeLogged = false;
 
     public function __construct(
         Order                  $order,
@@ -64,7 +62,6 @@ class ShipmentOptionsForm
         DefaultOptionsFactory  $defaultOptionsFactory,
         Weight                 $weightService,
         StoredAccount          $storedAccount,
-        Dating                 $dating,
         DigitalStampWeight     $digitalStampWeight,
         bool                   $bulk = false
     ) {
@@ -75,7 +72,6 @@ class ShipmentOptionsForm
         $this->defaultOptions      = $defaultOptionsFactory->create(['quote' => $order]);
         $this->weightService       = $weightService;
         $this->storedAccount       = $storedAccount;
-        $this->dating              = $dating;
         $this->digitalStampWeight  = $digitalStampWeight;
         $this->bulk                = $bulk;
     }
@@ -165,39 +161,6 @@ class ShipmentOptionsForm
         return null === $error || '' === $error ? null : (string) $error;
     }
 
-    public function isPickup(): bool
-    {
-        return DeliveryType::PICKUP === $this->readStoredDeliveryType()->id();
-    }
-
-    /**
-     * Null means the order carries a delivery type we do not recognise, so callers withhold
-     * anything that depends on it rather than guessing. Absent is different: no stored type means
-     * there was never a choice to honour, so it defaults quietly.
-     */
-    private function getDeliveryType(): ?int
-    {
-        $stored = $this->readStoredDeliveryType();
-
-        if ($stored->isAbsent()) {
-            return DeliveryType::DEFAULT;
-        }
-
-        $deliveryType = $stored->id();
-
-        if (null === $deliveryType && ! $this->unknownDeliveryTypeLogged) {
-            $this->unknownDeliveryTypeLogged = true;
-            Logger::warning(sprintf(
-                'Unrecognised delivery type "%s" on order %s; shipment options that depend on the '
-                . 'delivery type are withheld rather than guessed.',
-                (string) $stored->name(),
-                (string) $this->order->getIncrementId()
-            ));
-        }
-
-        return $deliveryType;
-    }
-
     /** Absent, unparseable or unknown-shape options count as absent; a known shape that fails to build logs a warning. */
     private function readStoredDeliveryType(): TypeValue
     {
@@ -227,12 +190,6 @@ class ShipmentOptionsForm
         $timestamp = '' === $date ? false : strtotime($date);
 
         return false === $timestamp ? null : date('Y-m-d', $timestamp);
-    }
-
-    /** The earliest date the form offers: the export moves an earlier one to tomorrow anyway. */
-    public function getEarliestDeliveryDate(): string
-    {
-        return $this->dating->tomorrow($this->order);
     }
 
     /** @return array<string,int> the length, width and height in cm saved on the order, only the ones set */
@@ -327,18 +284,6 @@ class ShipmentOptionsForm
 
     private function hasShipmentOption(string $carrier, string $packageType, string $shipmentOption): bool
     {
-        // getDeliveryType() answers null for a stored type the module does not know, and
-        // allowedForDeliveryType() reads that as standard, so name it explicitly instead. In bulk
-        // each order has its own delivery type, so the save decides instead.
-        if (! $this->bulk) {
-            $deliveryTypeId = $this->getDeliveryType();
-            $deliveryType   = null === $deliveryTypeId ? 'unknown' : DeliveryType::nameFromIdOrNull($deliveryTypeId);
-
-            if (! ShipmentOption::allowedForDeliveryType($shipmentOption, $deliveryType)) {
-                return false;
-            }
-        }
-
         return $this->getCapabilities($packageType)->hasOption($carrier, $packageType, $shipmentOption);
     }
 
@@ -370,6 +315,203 @@ class ShipmentOptionsForm
         }
 
         return $dropped;
+    }
+
+    /**
+     * The options of a block that are on: the stored or default ones, and the ones the contract
+     * makes compulsory. The modal sends these to capabilities as a filter.
+     *
+     * @return string[]
+     */
+    public function getTickedOptions(string $carrier, string $packageType): array
+    {
+        return array_values(array_filter(
+            $this->getShipmentOptions($carrier, $packageType),
+            fn(string $option): bool => $this->hasDefaultOption($option, $carrier)
+                                        || $this->isLocked($option, $carrier, $packageType)
+        ));
+    }
+
+    /**
+     * Per option of the block: on, changeable, and greyed out when the carrier offers it for the
+     * package type but not with this delivery type and these ticked options. When hasEmptyAnswer(),
+     * the answer without options decides instead.
+     *
+     * @param string[] $ticked
+     *
+     * @return array<string,array{checked:bool,disabled:bool,greyed:bool}>
+     */
+    public function getOptionStates(string $carrier, string $packageType, string $deliveryType, array $ticked): array
+    {
+        $answer = $this->getTickedCapabilities($carrier, $packageType, $deliveryType, $ticked);
+        $states = [];
+
+        foreach ($this->getShipmentOptions($carrier, $packageType) as $option) {
+            $offered = $answer->hasOption($carrier, $packageType, $option);
+
+            $states[$option] = [
+                'checked'  => $offered && in_array($option, $ticked, true),
+                'disabled' => ! $offered || $this->isLocked($option, $carrier, $packageType),
+                'greyed'   => ! $offered,
+            ];
+        }
+
+        return $states;
+    }
+
+    /**
+     * The states before the modal's first refresh: on when default or locked, nothing greyed. It
+     * asks no capabilities per delivery type, so opening the form costs no extra request per block.
+     *
+     * @return array<string,array{checked:bool,disabled:bool,greyed:bool}>
+     */
+    public function getInitialOptionStates(string $carrier, string $packageType): array
+    {
+        $ticked = $this->getTickedOptions($carrier, $packageType);
+        $states = [];
+
+        foreach ($this->getShipmentOptions($carrier, $packageType) as $option) {
+            $states[$option] = [
+                'checked'  => in_array($option, $ticked, true),
+                'disabled' => $this->isLocked($option, $carrier, $packageType),
+                'greyed'   => false,
+            ];
+        }
+
+        return $states;
+    }
+
+    /**
+     * Whether capabilities have no result for the carrier with these ticked options. The lookup is
+     * memoised, so getOptionStates() asking the same question again costs no request.
+     *
+     * @param string[] $ticked
+     */
+    public function hasEmptyAnswer(string $carrier, string $packageType, ?string $deliveryType, array $ticked): bool
+    {
+        $answer = $this->getSelectionCapabilities($packageType, $deliveryType, $ticked);
+
+        return ! $answer->isPermissive() && ! in_array($carrier, $answer->carriers(), true);
+    }
+
+    /**
+     * The delivery types capabilities allow with the ticked options; when hasEmptyAnswer(), the answer
+     * without options decides, as on save. Every type the modal offers while capabilities are unknown.
+     *
+     * @param string[] $ticked
+     *
+     * @return string[] module delivery type names
+     */
+    public function getAllowedDeliveryTypes(string $carrier, string $packageType, array $ticked): array
+    {
+        $answer = $this->getTickedCapabilities($carrier, $packageType, null, $ticked);
+
+        if ($answer->isPermissive()) {
+            return array_merge(DeliveryList::CHOOSABLE, [DeliveryType::PICKUP_NAME]);
+        }
+
+        return $answer->deliveryTypesFor($carrier, $packageType);
+    }
+
+    /** @return array<string,string[]> per option of the block, the options capabilities say it requires */
+    public function getRequiresMap(string $carrier, string $packageType): array
+    {
+        $requires = [];
+
+        foreach ($this->getShipmentOptions($carrier, $packageType) as $option) {
+            $required = $this->getCapabilities($packageType)->requiresFor($carrier, $packageType, $option);
+
+            if ([] !== $required) {
+                $requires[$option] = $required;
+            }
+        }
+
+        return $requires;
+    }
+
+    /** The stored delivery as a DeliveryList value; "Standard, no date" when none is stored. */
+    public function getStoredDeliveryValue(): string
+    {
+        return DeliveryList::toValue($this->readStoredDeliveryType()->name(), $this->getDeliveryDate())
+               ?? DeliveryList::STANDARD_VALUE;
+    }
+
+    /** The stored delivery options; a pickup without a readable location counts as a home delivery. */
+    public function getStoredDelivery(): DeliveryOptions
+    {
+        try {
+            return DeliveryOptionsFactory::create($this->stored());
+        } catch (InvalidArgumentException $exception) {
+            return DeliveryOptions::fromOrderFallback(DeliveryOptions::asHomeDelivery($this->stored()));
+        } catch (BadMethodCallException $exception) {
+            return DeliveryOptions::fromOrderFallback($this->stored());
+        }
+    }
+
+    public function getStoredPickupLocationCode(): ?string
+    {
+        $location = $this->getStoredDelivery()->getPickupLocation();
+
+        return null === $location || '' === $location->getLocationCode() ? null : $location->getLocationCode();
+    }
+
+    /** The stored delivery in one line, for the New Shipment summary. */
+    public function getDeliverySummary(): string
+    {
+        $type = $this->readStoredDeliveryType()->name() ?? DeliveryType::STANDARD_NAME;
+
+        if (DeliveryType::PICKUP_NAME === $type) {
+            $location = $this->getStoredDelivery()->getPickupLocation();
+
+            return (string) __(DeliveryType::getTitle($type)) . ' · ' . (null === $location ? '' : $location->getLocationName());
+        }
+
+        $date = $this->getDeliveryDate();
+
+        return (string) __(DeliveryType::getTitle($type)) . (null === $date ? '' : ' · ' . date('d-m-Y', (int) strtotime($date)));
+    }
+
+    /**
+     * What capabilities allow for this selection, see CapabilitiesLookup::forTickedOptions(). In bulk
+     * the orders differ, so the contract answers.
+     *
+     * @param string[] $ticked
+     */
+    private function getTickedCapabilities(string $carrier, string $packageType, ?string $deliveryType, array $ticked): CapabilitySet
+    {
+        if ($this->bulk) {
+            return $this->getCapabilities($packageType);
+        }
+
+        return $this->capabilityLookup->forTickedOptions(
+            (int) $this->order->getStoreId(),
+            $this->getCountry(),
+            $packageType,
+            $carrier,
+            $deliveryType,
+            $ticked
+        );
+    }
+
+    /**
+     * What capabilities allow for this selection. In bulk the orders differ, so the contract answers.
+     *
+     * @param string[] $ticked
+     */
+    private function getSelectionCapabilities(string $packageType, ?string $deliveryType, array $ticked): CapabilitySet
+    {
+        if ($this->bulk) {
+            return $this->getCapabilities($packageType);
+        }
+
+        return $this->capabilityLookup->forRequest(
+            (int) $this->order->getStoreId(),
+            $this->getCountry(),
+            $packageType,
+            null,
+            $deliveryType,
+            $ticked
+        );
     }
 
     /**
@@ -576,8 +718,7 @@ class ShipmentOptionsForm
 
         $summary[(string) __('Label amount:')] = (string) $this->getLabelAmount();
 
-        $date = $this->getDeliveryDate();
-        $summary[(string) __('Delivery date')] = null === $date ? (string) __('None') : date('d-m-Y', (int) strtotime($date));
+        $summary[(string) __('Delivery')] = $this->getDeliverySummary();
 
         if ([] !== $this->getDimensions()) {
             $summary[(string) __('Dimensions (cm)')] = implode(' x ', $this->getDimensions());

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MyParcelNL\Magento\Service\Export;
 
 use Magento\Sales\Model\Order;
-use MyParcelNL\Sdk\Helper\SplitStreet;
 use MyParcelNL\Sdk\Model\Recipient;
 use RuntimeException;
 
@@ -56,10 +55,8 @@ class OrderV1Recipients
     }
 
     /**
-     * Get the delivery recipient from the shipping address, with the street split into its parts.
-     *
-     * The first country SplitStreet takes is the account's home country, which picks the split rule;
-     * the second is the destination's.
+     * Get the delivery recipient from the shipping address, with the street split into its parts
+     * by RecipientFields::splitStreet().
      *
      * @throws RuntimeException when the order has no shipping address
      */
@@ -71,12 +68,7 @@ class OrderV1Recipients
             throw new RuntimeException((string) __('this order has no shipping address, so it cannot be exported'));
         }
 
-        $country     = $shippingAddress->getCountryId();
-        $streetParts = SplitStreet::splitStreet(
-            implode(' ', $shippingAddress->getStreet() ?? []),
-            $localCountry,
-            $country
-        );
+        $streetParts = $this->recipientFields->splitStreet($shippingAddress, $localCountry);
 
         return $this->createRecipientFrom($shippingAddress)
                     ->setStreet($streetParts->getStreet())

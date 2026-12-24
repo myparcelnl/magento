@@ -85,6 +85,7 @@ Mailbox weight,Briefkastenpaket-Gewicht
 Mailbox fee,Briefkastenpaket-Kosten
 Enter a basic price for a mailbox. The regular price will not affect this price.,Geben Sie einen Grundpreis für ein Briefkastenpaket ein. Der normale Preis hat keinen Einfluss auf diesen Preis.
 Morning delivery,Morgenzustellung
+Standard delivery,Standardzustellung
 Evening delivery,Abendzustellung
 Evening delivery fee,Abendzustellung Kosten
 Express delivery,Express-Zustellung
@@ -533,26 +534,20 @@ Reload the page,Seite neu laden
 "MyParcel export error","MyParcel-Exportfehler"
 "MyParcel refused the last export: %1","MyParcel hat den letzten Export abgelehnt: %1"
 "The changes apply to all %1 selected orders. A field set to Keep does not change.","Die Änderungen gelten für alle %1 ausgewählten Bestellungen. Ein Feld auf Nicht ändern bleibt unverändert."
-"The pickup location belongs to the current carrier. With another carrier, the order ships as a home delivery.","Der Abholort gehört zum aktuellen Versanddienstleister. Mit einem anderen Versanddienstleister wird die Bestellung nach Hause geliefert."
 "Select orders of one MyParcel account. The selected orders belong to more than one.","Wählen Sie Bestellungen eines MyParcel-Kontos. Die ausgewählten Bestellungen gehören zu mehr als einem Konto."
 "%1: %2 is not available for this account.","%1: %2 ist für dieses Konto nicht verfügbar."
-"%1: %2 is not available for this delivery type.","%1: %2 ist für diese Lieferart nicht verfügbar."
 "%1: %2 allows at most %3 labels.","%1: %2 erlaubt höchstens %3 Etiketten."
-"%1: the pickup location of this order cannot be read. Choose a carrier to ship it as a home delivery.","%1: Der Abholort dieser Bestellung kann nicht gelesen werden. Wählen Sie einen Versanddienstleister, um sie nach Hause zu liefern."
+"%1: the pickup location of this order cannot be read. Choose another delivery or carrier.","%1: Der Abholort dieser Bestellung kann nicht gelesen werden. Wählen Sie eine andere Zustellung oder einen anderen Versanddienstleister."
 "The MyParcel options could not be processed. Please check the log.","Die MyParcel-Optionen konnten nicht verarbeitet werden. Bitte prüfen Sie das Log."
 "The MyParcel options could not be saved.","Die MyParcel-Optionen konnten nicht gespeichert werden."
 "The MyParcel options could not be loaded.","Die MyParcel-Optionen konnten nicht geladen werden."
 "Print label","Etikett drucken"
 "Send return label","Retouren-Etikett senden"
 "Export error","Exportfehler"
-"Delivery date","Lieferdatum"
-"No delivery date","Kein Lieferdatum"
 "Dimensions (cm)","Abmessungen (cm)"
 "Length","Länge"
 "Width","Breite"
 "Height","Höhe"
-"Set to","Setzen auf"
-"Remove","Entfernen"
 "%1: the delivery date must be tomorrow or later.","%1: Das Lieferdatum muss morgen oder später sein."
 "Drop-off day","Versandtag"
 "Send to MyParcel again","Erneut an MyParcel senden"
@@ -560,3 +555,12 @@ Reload the page,Seite neu laden
 "This store uses MyParcel order management: MyParcel makes the label in its backoffice. To export the order, use Save & export in Change MyParcel options.","Dieser Shop nutzt die MyParcel-Auftragsverwaltung: MyParcel erstellt das Etikett im Backoffice. Um die Bestellung zu exportieren, nutzen Sie Speichern und exportieren in MyParcel-Optionen ändern."
 "%1 does not offer these options for this shipment, so the export leaves them off: %2","%1 bietet diese Optionen für diese Sendung nicht an, daher lässt der Export sie weg: %2"
 "The delivery options cannot be read. Choose them again.","Die Lieferoptionen können nicht gelesen werden. Bitte wählen Sie sie erneut."
+"%1: MyParcel could not load the pickup locations. Try again.","%1: MyParcel konnte die Abholorte nicht laden. Versuchen Sie es erneut."
+"%1: the pickup location is not available. Choose one from the list.","%1: Der Abholort ist nicht verfügbar. Wählen Sie einen aus der Liste."
+"%1: the stored pickup location is not available with an age check. Choose another pickup location for this order, or turn off the age check.","%1: Der gespeicherte Abholort ist mit Altersprüfung nicht verfügbar. Wählen Sie für diese Bestellung einen anderen Abholort, oder schalten Sie die Altersprüfung aus."
+"Change the delivery of one order at a time.","Ändern Sie die Zustellung jeweils für eine Bestellung."
+"No date","Kein Datum"
+"MyParcel could not load the delivery dates.","MyParcel konnte die Liefertermine nicht laden."
+"MyParcel could not load the pickup locations. Try again.","MyParcel konnte die Abholorte nicht laden. Versuchen Sie es erneut."
+"MyParcel does not accept this combination of options. The options below are shown without them.","MyParcel akzeptiert diese Kombination von Optionen nicht. Die Optionen unten werden ohne sie angezeigt."
+"Not available with the current delivery or options.","Mit der aktuellen Zustellung oder den aktuellen Optionen nicht verfügbar."

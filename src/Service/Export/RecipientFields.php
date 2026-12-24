@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MyParcelNL\Magento\Service\Export;
 
+use MyParcelNL\Sdk\Helper\SplitStreet;
+use MyParcelNL\Sdk\Model\FullStreet;
+
 /**
  * The recipient fields both export paths read from a Magento address, so a label and an Order v1
  * order of the same order name the same person at the same postal code.
@@ -14,6 +17,19 @@ class RecipientFields
     public function person($address): string
     {
         return trim((string) $address->getName());
+    }
+
+    /**
+     * The street lines split into street, number, suffix and box number. The account's home country
+     * picks the split rule; the destination is the address's country.
+     */
+    public function splitStreet($address, string $localCountry): FullStreet
+    {
+        return SplitStreet::splitStreet(
+            implode(' ', $address->getStreet() ?? []),
+            $localCountry,
+            (string) $address->getCountryId()
+        );
     }
 
     /** The postal code without whitespace. */

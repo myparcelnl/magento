@@ -30,6 +30,14 @@ function makeGuzzleWithHistory(array $responses = []): array
     ];
 }
 
+/** The query of the first request a makeGuzzleWithHistory() history holds, decoded. */
+function firstRequestQuery(array $history): array
+{
+    parse_str($history[0]['request']->getUri()->getQuery(), $query);
+
+    return $query;
+}
+
 /**
  * A logger double that accepts every PSR-3 level without expectations, for tests where logging is
  * incidental rather than the thing under test.

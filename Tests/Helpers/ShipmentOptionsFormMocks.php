@@ -9,6 +9,20 @@ use MyParcelNL\Magento\Service\Weight;
 use MyParcelNL\Magento\Service\ShipmentOptions\ShipmentOptionsForm;
 
 /**
+ * DefaultOptions with no insurance and no digital stamp weight. getFormCarriers() reaches these
+ * whenever an answer reports insurance, which a permissive answer always does.
+ */
+function formDefaultOptions(): DefaultOptions
+{
+    $defaults = Mockery::mock(DefaultOptions::class);
+    $defaults->shouldReceive('getDefaultInsurance')->andReturn(0)->byDefault();
+    $defaults->shouldReceive('getDigitalStampDefaultWeight')->andReturn(0)->byDefault();
+    $defaults->shouldReceive('getSavedDigitalStampWeight')->andReturn(null)->byDefault();
+
+    return $defaults;
+}
+
+/**
  * A ShipmentOptionsForm for an NL order, built through its constructor. capabilitiesProviderAnswering()
  * answers the requests; see capabilityLookupWith() for the key format and for an unseeded request.
  *
@@ -31,12 +45,7 @@ function createShipmentOptionsFormWith(
     ], $orderOverrides));
 
     if (null === $defaults) {
-        // getFormCarriers() reaches these whenever an answer reports insurance, which a permissive
-        // answer always does.
-        $defaults = Mockery::mock(DefaultOptions::class);
-        $defaults->shouldReceive('getDefaultInsurance')->andReturn(0)->byDefault();
-        $defaults->shouldReceive('getDigitalStampDefaultWeight')->andReturn(0)->byDefault();
-        $defaults->shouldReceive('getSavedDigitalStampWeight')->andReturn(null)->byDefault();
+        $defaults = formDefaultOptions();
         // As DefaultOptions reads it: the order's stored amount, at least one.
         $stored = json_decode((string) ($orderOverrides['deliveryOptions'] ?? ''), true);
         $defaults->shouldReceive('getLabelAmount')->andReturn(max(1, (int) ($stored['labelAmount'] ?? 1)))->byDefault();
@@ -61,7 +70,6 @@ function createShipmentOptionsFormWith(
         $defaultOptionsFactory,
         $weight,
         storedAccountAt('NL'),
-        datingOn(date('Y-m-d')),
         new DigitalStampWeight(),
         $bulk
     );

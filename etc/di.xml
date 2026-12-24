@@ -64,7 +64,7 @@
     <type name="Magento\Sales\Api\OrderRepositoryInterface">
         <plugin name="orderInformationUpdate" type="MyParcelNL\Magento\Plugin\Magento\Sales\Api\Data\OrderInformationUpdate" />
     </type>
-    <!-- The order observer builds Checkout too: the proxy does not start a checkout session only to build it. -->
+    <!-- The carrier gets Checkout on every rate request, and the order observer builds it too: a proxy starts no session until the quote is read. -->
     <type name="MyParcelNL\Magento\Model\Quote\Checkout">
         <arguments>
             <argument name="checkoutSession" xsi:type="object">Magento\Checkout\Model\Session\Proxy</argument>

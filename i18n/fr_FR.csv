@@ -85,6 +85,7 @@ Mailbox weight,Poids de la boîte aux lettres
 Mailbox fee,Frais de boîte aux lettres
 Enter a basic price for a mailbox. The regular price will not affect this price.,Saisissez un prix de base pour une boîte aux lettres. Le prix normal n'affectera pas ce prix.
 Morning delivery,Livraison du matin
+Standard delivery,Livraison standard
 Evening delivery,Livraison du soir
 Evening delivery fee,Livraison du soir - prix
 Express delivery,Livré en un jour
@@ -533,26 +534,20 @@ Reload the page,Recharger la page
 "MyParcel export error","Erreur d'export MyParcel"
 "MyParcel refused the last export: %1","MyParcel a refusé le dernier export : %1"
 "The changes apply to all %1 selected orders. A field set to Keep does not change.","Les modifications s'appliquent aux %1 commandes sélectionnées. Un champ sur Ne pas modifier ne change pas."
-"The pickup location belongs to the current carrier. With another carrier, the order ships as a home delivery.","Le point de retrait appartient au transporteur actuel. Avec un autre transporteur, la commande est livrée à domicile."
 "Select orders of one MyParcel account. The selected orders belong to more than one.","Sélectionnez des commandes d'un seul compte MyParcel. Les commandes sélectionnées appartiennent à plusieurs comptes."
 "%1: %2 is not available for this account.","%1 : %2 n'est pas disponible pour ce compte."
-"%1: %2 is not available for this delivery type.","%1 : %2 n'est pas disponible pour ce type de livraison."
 "%1: %2 allows at most %3 labels.","%1 : %2 autorise au maximum %3 étiquettes."
-"%1: the pickup location of this order cannot be read. Choose a carrier to ship it as a home delivery.","%1 : le point de retrait de cette commande est illisible. Choisissez un transporteur pour la livrer à domicile."
+"%1: the pickup location of this order cannot be read. Choose another delivery or carrier.","%1 : le point de retrait de cette commande est illisible. Choisissez une autre livraison ou un autre transporteur."
 "The MyParcel options could not be processed. Please check the log.","Les options MyParcel n'ont pas pu être traitées. Consultez le journal."
 "The MyParcel options could not be saved.","Les options MyParcel n'ont pas pu être enregistrées."
 "The MyParcel options could not be loaded.","Les options MyParcel n'ont pas pu être chargées."
 "Print label","Imprimer l'étiquette"
 "Send return label","Envoyer l'étiquette de retour"
 "Export error","Erreur d'export"
-"Delivery date","Date de livraison"
-"No delivery date","Pas de date de livraison"
 "Dimensions (cm)","Dimensions (cm)"
 "Length","Longueur"
 "Width","Largeur"
 "Height","Hauteur"
-"Set to","Définir sur"
-"Remove","Supprimer"
 "%1: the delivery date must be tomorrow or later.","%1 : la date de livraison doit être demain ou plus tard."
 "Drop-off day","Jour de dépôt"
 "Send to MyParcel again","Renvoyer à MyParcel"
@@ -560,3 +555,12 @@ Reload the page,Recharger la page
 "This store uses MyParcel order management: MyParcel makes the label in its backoffice. To export the order, use Save & export in Change MyParcel options.","Cette boutique utilise la gestion des commandes MyParcel : MyParcel crée l'étiquette dans son backoffice. Pour exporter la commande, utilisez Enregistrer et exporter dans Modifier les options MyParcel."
 "%1 does not offer these options for this shipment, so the export leaves them off: %2","%1 ne propose pas ces options pour cet envoi, l'export les omet donc : %2"
 "The delivery options cannot be read. Choose them again.","Les options de livraison ne peuvent pas être lues. Veuillez les choisir à nouveau."
+"%1: MyParcel could not load the pickup locations. Try again.","%1 : MyParcel n'a pas pu charger les points de retrait. Réessayez."
+"%1: the pickup location is not available. Choose one from the list.","%1 : le point de retrait n'est pas disponible. Choisissez-en un dans la liste."
+"%1: the stored pickup location is not available with an age check. Choose another pickup location for this order, or turn off the age check.","%1 : le point de retrait enregistré n'est pas disponible avec le contrôle d'âge. Choisissez un autre point de retrait pour cette commande, ou désactivez le contrôle d'âge."
+"Change the delivery of one order at a time.","Modifiez la livraison d'une seule commande à la fois."
+"No date","Pas de date"
+"MyParcel could not load the delivery dates.","MyParcel n'a pas pu charger les dates de livraison."
+"MyParcel could not load the pickup locations. Try again.","MyParcel n'a pas pu charger les points de retrait. Réessayez."
+"MyParcel does not accept this combination of options. The options below are shown without them.","MyParcel n'accepte pas cette combinaison d'options. Les options ci-dessous sont affichées sans elles."
+"Not available with the current delivery or options.","Non disponible avec la livraison ou les options actuelles."
