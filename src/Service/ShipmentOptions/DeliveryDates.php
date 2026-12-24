@@ -103,7 +103,7 @@ class DeliveryDates
         return self::toDatedDeliveries(json_decode((string) $response->getBody(), true)['data']['deliveries'] ?? []);
     }
 
-    /** The cutoff time of today's drop-off day; null on another day, where the API ignores it. */
+    /** The cutoff time of today's drop-off day; null on another day: the API then gives the same dates without it. */
     private function getCutoffTime(array $dropOffDays, int $weekday): ?string
     {
         foreach ($dropOffDays as $day) {
