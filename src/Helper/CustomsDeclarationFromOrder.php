@@ -8,6 +8,7 @@ use Magento\Catalog\Model\Product;
 use Magento\Framework\App\ObjectManager;
 use Magento\Sales\Model\Order;
 use MyParcelNL\Magento\Service\DeliveryCosts;
+use MyParcelNL\Magento\Service\ExternalProductReference;
 use MyParcelNL\Magento\Service\Weight;
 use MyParcelNL\Sdk\Exception\MissingFieldException;
 use MyParcelNL\Sdk\Model\Consignment\AbstractConsignment;
@@ -57,8 +58,9 @@ class CustomsDeclarationFromOrder
      */
     public function createCustomsDeclaration(): CustomsDeclaration
     {
-        $customsDeclaration = new CustomsDeclaration();
-        $totalWeight        = 0;
+        $customsDeclaration       = new CustomsDeclaration();
+        $externalProductReference = $this->objectManager->get(ExternalProductReference::class);
+        $totalWeight              = 0;
 
         foreach ($this->order->getItems() as $item) {
             $product = $item->getProduct();
@@ -81,6 +83,7 @@ class CustomsDeclarationFromOrder
                                     ])
                 ->setCountry($this->getCountryOfOrigin($product))
                 ->setClassification($this->getHsCode($product))
+                ->setExternalProductReference($externalProductReference->getForOrderItem($item))
             ;
 
             $customsDeclaration->addCustomsItem($customsItem);

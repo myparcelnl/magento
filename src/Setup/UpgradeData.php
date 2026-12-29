@@ -29,6 +29,7 @@ use Magento\Framework\Setup\ModuleDataSetupInterface;
 use Magento\Framework\Setup\UpgradeDataInterface;
 use MyParcelNL\Magento\Model\Source\FitInMailboxOptions;
 use MyParcelNL\Magento\Service\Config;
+use MyParcelNL\Magento\Service\ExternalProductReference;
 use MyParcelNL\Magento\Setup\Migrations\FingerprintAccountSettingsPaths;
 use MyParcelNL\Magento\Setup\Migrations\ReplaceDisableCheckout;
 use MyParcelNL\Magento\Setup\Migrations\ReplaceDpzRange;
@@ -1074,6 +1075,26 @@ class UpgradeData implements UpgradeDataInterface
 
         if (version_compare($context->getVersion(), '5.9.1', '<')) {
             $this->fingerprintAccountSettingsPaths->run();
+        }
+
+        if (version_compare($context->getVersion(), '5.12.0', '<')) {
+            $setup->startSetup();
+
+            $eavSetup->addAttribute(
+                Product::ENTITY,
+                ExternalProductReference::ATTRIBUTE_CODE,
+                array_merge(self::DEFAULT_ATTRIBUTES, [
+                        'note'                    => 'Enter the external product reference, for example the Zonos Catalog Item ID of this product.',
+                        'label'                   => 'External product reference',
+                        'input'                   => 'text',
+                        'type'                    => 'varchar',
+                        'frontend_class'          => 'validate-length maximum-length-64',
+                        'default'                 => '',
+                        'comparable'              => false,
+                        'used_in_product_listing' => false,
+                    ]
+                )
+            );
         }
 
         $setup->endSetup();

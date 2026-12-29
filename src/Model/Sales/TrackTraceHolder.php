@@ -33,6 +33,7 @@ use MyParcelNL\Magento\Model\Source\DefaultOptions;
 use MyParcelNL\Magento\Service\Config;
 use MyParcelNL\Magento\Service\Dating;
 use MyParcelNL\Magento\Service\DeliveryCosts;
+use MyParcelNL\Magento\Service\ExternalProductReference;
 use MyParcelNL\Magento\Service\Weight;
 use MyParcelNL\Magento\Ui\Component\Listing\Column\TrackAndTrace;
 use MyParcelNL\Sdk\Exception\MissingFieldException;
@@ -340,6 +341,8 @@ class TrackTraceHolder
             return $this;
         }
 
+        $externalProductReference = $this->objectManager->get(ExternalProductReference::class);
+
         if ($magentoTrack->getShipment()
             && ($products = $magentoTrack->getShipment()
                                          ->getData('items'))) {
@@ -357,6 +360,7 @@ class TrackTraceHolder
                         )
                     )
                     ->setCountry($this->getCountryOfOrigin($product['product_id']))
+                    ->setExternalProductReference($externalProductReference->getForOrderItem($product->getOrderItem()))
                 ;
                 $this->consignment->addItem($myParcelProduct);
             }
@@ -377,6 +381,7 @@ class TrackTraceHolder
                     )
                 )
                 ->setCountry($this->getCountryOfOrigin($item->getProductId()))
+                ->setExternalProductReference($externalProductReference->getForOrderItem($item->getOrderItem()))
             ;
 
             $this->consignment->addItem($myParcelProduct);
