@@ -13,9 +13,11 @@ use Magento\Framework\App\Action\HttpPutActionInterface;
 use Magento\Framework\App\CsrfAwareActionInterface;
 use Magento\Framework\App\Request\InvalidRequestException;
 use Magento\Framework\App\RequestInterface;
+use Magento\Framework\App\ResponseInterface;
 use Magento\Framework\Controller\ResultInterface;
 use MyParcelNL\Magento\Service\Proxy\CorsHandler;
 use MyParcelNL\Magento\Service\Proxy\Forwarder;
+use MyParcelNL\Magento\Service\Proxy\NotCacheableResponse;
 
 /**
  * Storefront entry point for the MyParcel API proxy.
@@ -41,20 +43,33 @@ class Forward implements
     HttpOptionsActionInterface
 {
     private RequestInterface $request;
+    private NotCacheableResponse $response;
     private Forwarder $forwarder;
     private CorsHandler $cors;
 
     public function __construct(
         RequestInterface $request,
+        NotCacheableResponse $response,
         Forwarder $forwarder,
         CorsHandler $cors
     ) {
         $this->request   = $request;
+        $this->response  = $response;
         $this->forwarder = $forwarder;
         $this->cors      = $cors;
     }
 
-    public function execute(): ResultInterface
+    public function execute(): ResponseInterface
+    {
+        // Before the render, so that an upstream Cache-Control wins. The front controller sets these headers on
+        // Magento's own response only, and the page cache of Magento 2.4.6 and older fails without Cache-Control.
+        $this->response->setNoCacheHeaders();
+        $this->buildResult()->renderResult($this->response);
+
+        return $this->response;
+    }
+
+    private function buildResult(): ResultInterface
     {
         $origin = $this->cors->getRequestOrigin($this->request);
 

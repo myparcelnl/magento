@@ -39,7 +39,7 @@ function makeForwardStack(
     $forwarder    = new Forwarder($client, $rawFactory);
 
     return [
-        'controller' => new Forward($request, $forwarder, $cors),
+        'controller' => new Forward($request, makeProxyResponse(), $forwarder, $cors),
         'history'    => &$http['history'],
         'bag'        => $bag,
     ];
@@ -110,8 +110,8 @@ it('round-trips a real GET through Forward + CorsHandler + Forwarder + Client', 
 
     $result = $stack['controller']->execute();
 
-    // The controller returns the same Raw the factory issued.
-    expect($result)->toBe($stack['bag']['raw']);
+    // The Raw that the factory issued is rendered into the response that the controller returns.
+    expect(rawCallsTo($stack['bag'], 'renderResult')[0][0])->toBe($result);
 
     // Exactly one upstream HTTP call was issued, hitting the production
     // core host at the allow-listed path with the injected Authorization
@@ -153,7 +153,7 @@ it('answers a preflight from an allowed origin with 204 and the documented CORS 
 
     $result = $stack['controller']->execute();
 
-    expect($result)->toBe($stack['bag']['raw']);
+    expect(rawCallsTo($stack['bag'], 'renderResult')[0][0])->toBe($result);
     expect($stack['history'])->toHaveCount(0);
 
     expect(rawCallsTo($stack['bag'], 'setHttpResponseCode')[0][0])->toBe(204);
