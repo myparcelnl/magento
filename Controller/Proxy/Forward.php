@@ -13,10 +13,11 @@ use Magento\Framework\App\Action\HttpPutActionInterface;
 use Magento\Framework\App\CsrfAwareActionInterface;
 use Magento\Framework\App\Request\InvalidRequestException;
 use Magento\Framework\App\RequestInterface;
-use Magento\Framework\App\Response\Http as HttpResponse;
+use Magento\Framework\App\ResponseInterface;
 use Magento\Framework\Controller\ResultInterface;
 use MyParcelNL\Magento\Service\Proxy\CorsHandler;
 use MyParcelNL\Magento\Service\Proxy\Forwarder;
+use MyParcelNL\Magento\Service\Proxy\NotCacheableResponse;
 
 /**
  * Storefront entry point for the MyParcel API proxy.
@@ -42,13 +43,13 @@ class Forward implements
     HttpOptionsActionInterface
 {
     private RequestInterface $request;
-    private HttpResponse $response;
+    private NotCacheableResponse $response;
     private Forwarder $forwarder;
     private CorsHandler $cors;
 
     public function __construct(
         RequestInterface $request,
-        HttpResponse $response,
+        NotCacheableResponse $response,
         Forwarder $forwarder,
         CorsHandler $cors
     ) {
@@ -58,12 +59,18 @@ class Forward implements
         $this->cors      = $cors;
     }
 
-    public function execute(): ResultInterface
+    public function execute(): ResponseInterface
     {
-        // A JSON relay, not a page: keep it out of the page cache. Otherwise Magento deletes the
-        // X-Magento-Vary cookie here, and cached pages fall back to the default store view.
-        $this->response->setMetadata('NotCacheable', true);
+        // Before the render, so that an upstream Cache-Control wins. The front controller sets these headers on
+        // Magento's own response only, and the page cache of Magento 2.4.6 and older fails without Cache-Control.
+        $this->response->setNoCacheHeaders();
+        $this->buildResult()->renderResult($this->response);
 
+        return $this->response;
+    }
+
+    private function buildResult(): ResultInterface
+    {
         $origin = $this->cors->getRequestOrigin($this->request);
 
         if ($this->cors->isPreflight($this->request)) {

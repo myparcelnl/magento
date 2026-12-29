@@ -3,6 +3,7 @@ define(
     'underscore',
     'ko',
     'Magento_Checkout/js/action/select-shipping-method',
+    'Magento_Checkout/js/checkout-data',
     'Magento_Checkout/js/model/quote',
     'Magento_Customer/js/customer-data',
     'MyParcelNL_Magento/js/model/checkout',
@@ -14,6 +15,7 @@ define(
     _,
     ko,
     selectShippingMethodAction,
+    checkoutData,
     quote,
     customerData,
     checkout,
@@ -220,6 +222,8 @@ define(
       /**
        * The address typed in the checkout form, or null when the customer chose a saved address:
        * the form then holds an earlier address that is not the shipping address.
+       *
+       * Read it through checkoutData: from Magento 2.4.8 the stored value is keyed by store code.
        */
       formAddress() {
         const shipping = quote.shippingAddress();
@@ -228,7 +232,7 @@ define(
           return null;
         }
 
-        return customerData.get('checkout-data')().shippingAddressFromData || null;
+        return checkoutData.getShippingAddressFromData() || null;
       },
 
       /**

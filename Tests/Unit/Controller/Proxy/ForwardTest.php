@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Magento\Framework\App\PageCache\NotCacheableInterface;
 use Magento\Framework\Controller\Result\Raw;
 use MyParcelNL\Magento\Controller\Proxy\Forward;
 use MyParcelNL\Magento\Service\Proxy\CorsHandler;
@@ -15,39 +16,62 @@ function makeForward(array $headers, string $method = 'GET'): array
     $cors->shouldReceive('getRequestOrigin')->with($request)->andReturn($headers['Origin'] ?? ($headers['Referer'] ?? ''));
 
     $forwarder = Mockery::mock(Forwarder::class);
-    $response  = mockProxyResponse();
+    $response  = makeProxyResponse();
 
     return [
-        'controller' => new Forward($request, $response['response'], $forwarder, $cors),
+        'controller' => new Forward($request, $response, $forwarder, $cors),
         'request'    => $request,
         'cors'       => $cors,
         'forwarder'  => $forwarder,
-        'metadata'   => $response['metadata'],
+        'response'   => $response,
     ];
 }
 
-it('keeps every proxy response out of the page cache, so the store view cookie survives', function (
+it('answers with a response that Magento does not treat as a page', function (
     string $method,
     string $origin,
     bool $allowed
 ) {
-    $f = makeForward(['Origin' => $origin], $method);
+    $forwardSetup = makeForward(['Origin' => $origin], $method);
 
-    $result = Mockery::mock(Raw::class);
-    $f['cors']->shouldReceive('isPreflight')->andReturn('OPTIONS' === $method);
-    $f['cors']->shouldReceive('buildPreflightResponse')->andReturn($result);
-    $f['cors']->shouldReceive('isAllowedOrigin')->andReturn($allowed);
-    $f['cors']->shouldReceive('buildForbidden')->andReturn($result);
-    $f['forwarder']->shouldReceive('forward')->andReturn($result);
-    $f['cors']->shouldReceive('applyCorsHeaders')->andReturn($result);
+    $result = new Raw();
+    $result->setContents('{"answer":true}');
+    $forwardSetup['cors']->shouldReceive('isPreflight')->andReturn('OPTIONS' === $method);
+    $forwardSetup['cors']->shouldReceive('buildPreflightResponse')->andReturn($result);
+    $forwardSetup['cors']->shouldReceive('isAllowedOrigin')->andReturn($allowed);
+    $forwardSetup['cors']->shouldReceive('buildForbidden')->andReturn($result);
+    $forwardSetup['forwarder']->shouldReceive('forward')->andReturn($result);
+    $forwardSetup['cors']->shouldReceive('applyCorsHeaders')->andReturn($result);
 
-    $f['controller']->execute();
+    $response = $forwardSetup['controller']->execute();
 
-    expect($f['metadata']['NotCacheable'] ?? null)->toBeTrue();
+    expect($response)->toBeInstanceOf(NotCacheableInterface::class)
+        ->and($response->getBody())->toBe('{"answer":true}');
 })->with([
     'preflight' => ['OPTIONS', 'https://shop.test', true],
     'forwarded' => ['POST', 'https://shop.test', true],
     'forbidden' => ['POST', 'https://evil.test', false],
+]);
+
+it('sends no-cache headers unless the upstream answer sets its own', function (?string $upstream, string $expected) {
+    $forwardSetup = makeForward(['Origin' => 'https://evil.test']);
+
+    $result = new Raw();
+    $result->setHttpResponseCode(403);
+    if ($upstream) {
+        $result->setHeader('Cache-Control', $upstream, true);
+    }
+    $forwardSetup['cors']->shouldReceive('isPreflight')->andReturn(false);
+    $forwardSetup['cors']->shouldReceive('isAllowedOrigin')->andReturn(false);
+    $forwardSetup['cors']->shouldReceive('buildForbidden')->andReturn($result);
+
+    $response = $forwardSetup['controller']->execute();
+
+    expect($response->getHttpResponseCode())->toBe(403)
+        ->and($response->getHeader('Cache-Control')->getFieldValue())->toContain($expected);
+})->with([
+    'no upstream header' => [null, 'no-store'],
+    'upstream header'    => ['max-age=60', 'max-age=60'],
 ]);
 
 it('delegates preflight handling to CorsHandler regardless of origin', function () {
@@ -61,8 +85,9 @@ it('delegates preflight handling to CorsHandler regardless of origin', function 
         ->andReturn($preflight);
     $f['cors']->shouldNotReceive('isAllowedOrigin');
     $f['forwarder']->shouldNotReceive('forward');
+    $preflight->shouldReceive('renderResult')->with($f['response'])->once();
 
-    expect($f['controller']->execute())->toBe($preflight);
+    expect($f['controller']->execute())->toBe($f['response']);
 });
 
 it('returns the preflight response as-is for a disallowed origin (CorsHandler builds the 403)', function () {
@@ -75,8 +100,9 @@ it('returns the preflight response as-is for a disallowed origin (CorsHandler bu
         ->once()
         ->andReturn($forbidden);
     $f['forwarder']->shouldNotReceive('forward');
+    $forbidden->shouldReceive('renderResult')->with($f['response'])->once();
 
-    expect($f['controller']->execute())->toBe($forbidden);
+    expect($f['controller']->execute())->toBe($f['response']);
 });
 
 it('forwards and applies CORS headers for an actual request from an allowed origin', function () {
@@ -91,8 +117,9 @@ it('forwards and applies CORS headers for an actual request from an allowed orig
         ->with($forwarded, 'https://shop.test')
         ->once()
         ->andReturn($withHeaders);
+    $withHeaders->shouldReceive('renderResult')->with($f['response'])->once();
 
-    expect($f['controller']->execute())->toBe($withHeaders);
+    expect($f['controller']->execute())->toBe($f['response']);
 });
 
 it('rejects an actual request from a disallowed origin via CorsHandler::buildForbidden, without forwarding', function () {
@@ -104,8 +131,9 @@ it('rejects an actual request from a disallowed origin via CorsHandler::buildFor
     $f['cors']->shouldReceive('buildForbidden')->once()->andReturn($forbidden);
     $f['forwarder']->shouldNotReceive('forward');
     $f['cors']->shouldNotReceive('applyCorsHeaders');
+    $forbidden->shouldReceive('renderResult')->with($f['response'])->once();
 
-    expect($f['controller']->execute())->toBe($forbidden);
+    expect($f['controller']->execute())->toBe($f['response']);
 });
 
 it('rejects an actual request with no Origin and no Referer without forwarding', function () {
@@ -116,8 +144,9 @@ it('rejects an actual request with no Origin and no Referer without forwarding',
     $f['cors']->shouldReceive('isAllowedOrigin')->with('')->andReturn(false);
     $f['cors']->shouldReceive('buildForbidden')->once()->andReturn($forbidden);
     $f['forwarder']->shouldNotReceive('forward');
+    $forbidden->shouldReceive('renderResult')->with($f['response'])->once();
 
-    expect($f['controller']->execute())->toBe($forbidden);
+    expect($f['controller']->execute())->toBe($f['response']);
 });
 
 it('validateForCsrf is permissive and createCsrfValidationException returns null', function () {
