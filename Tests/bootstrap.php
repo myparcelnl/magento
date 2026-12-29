@@ -35,6 +35,9 @@ $knownStubConstants = [
         'SCOPE_WEBSITES' => 'websites',
         'SCOPE_STORES'   => 'stores',
     ],
+    'Magento\\Catalog\\Model\\Product' => [
+        'ENTITY' => 'catalog_product',
+    ],
     'Magento\\Authorization\\Model\\UserContextInterface' => [
         'USER_TYPE_INTEGRATION' => 1,
         'USER_TYPE_ADMIN'       => 2,
