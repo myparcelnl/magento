@@ -220,10 +220,8 @@ define(
       },
 
       /**
-       * The address typed in the checkout form, or null when the customer chose a saved address:
-       * the form then holds an earlier address that is not the shipping address.
-       *
-       * Read it through checkoutData: from Magento 2.4.8 the stored value is keyed by store code.
+       * The address typed in the form. Null for a saved address, because the form then holds an older one.
+       * Use checkoutData: from Magento 2.4.8 the stored value is keyed by store code.
        */
       formAddress() {
         const shipping = quote.shippingAddress();
