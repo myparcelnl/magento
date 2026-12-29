@@ -44,6 +44,19 @@ define(
       localStorageKey: 'myparcel-shipping-method',
 
       isUsingMyParcelMethod: true,
+
+      /**
+       * Whether the customer chose an option in the widget. The quote may still have another method at that moment;
+       * isUsingMyParcelMethod follows the quote. Reset when a shipping method is selected or the customer goes back
+       * in the widget.
+       */
+      _hasMyParcelSelection: false,
+
+      /**
+       * Number of the latest shipping method request. Increased by every new request, by empty widget output and by the
+       * selection of another method, so that the response to an older request is ignored.
+       */
+      _shippingMethodRequestId: 0,
       deliveryOptionsAreVisible: false,
 
       throttleTimeout: 390, // throttle / debounce timeout in ms.
@@ -53,6 +66,11 @@ define(
        * guard by writing back to window.MyParcelConfig.address.
        */
       _lastSentAddress: null,
+
+      /**
+       * Address that was not sent to the widget because another shipping method was selected.
+       */
+      _skippedAddress: null,
 
       /**
        * The selector of the field we use to get the delivery options data into the order.
@@ -66,6 +84,7 @@ define(
        */
       initialize: function() {
         deliveryOptions._lastSentAddress = deliveryOptions.getAddress();
+        deliveryOptions.onShippingMethodUpdate(quote.shippingMethod());
         checkout.hideShippingMethods();
         deliveryOptions.setToRenderWhenVisible();
         deliveryOptions.addListeners();
@@ -142,7 +161,44 @@ define(
       addListeners: function() {
         checkout.configuration.subscribe(deliveryOptions.updateConfig);
         quote.shippingAddress.subscribe(_.debounce(deliveryOptions.updateAddress, deliveryOptions.throttleTimeout));
-        quote.shippingMethod.subscribe(_.debounce(deliveryOptions.onShippingMethodUpdate, deliveryOptions.throttleTimeout));
+        quote.shippingMethod.subscribe(deliveryOptions.onShippingMethodUpdate);
+
+        function onWidgetSelection(event) {
+          const {target} = event;
+
+          if (!target || !target.closest) {
+            return;
+          }
+
+          const marker = target.closest('.mp__carrier-marker');
+
+          if (!target.closest('#myparcel-delivery-options')
+            && !(marker && target.closest('[data-testid="modal"][role="dialog"]'))) {
+            return;
+          }
+
+          if (event.type === 'click' && target.closest('[data-testid="compact-back-button"]')) {
+            deliveryOptions._hasMyParcelSelection = false;
+            deliveryOptions._shippingMethodRequestId++;
+
+            return;
+          }
+
+          const isOptionChange = event.type === 'change'
+            && target.matches('input[type="radio"]:checked, input[type="checkbox"], select');
+          const isOptionClick = event.type === 'click'
+            && target.closest('.mp__carrier-marker, [data-testid^="compact-item-"], '
+              + '.mp-grid-flow-col [role="button"][tabindex="0"]');
+          const isMarkerKey = marker && event.type === 'keydown' && ['Enter', 'Space'].includes(event.key);
+
+          if (isOptionChange || isOptionClick || isMarkerKey) {
+            deliveryOptions._hasMyParcelSelection = true;
+          }
+        }
+
+        document.addEventListener('click', onWidgetSelection, true);
+        document.addEventListener('change', onWidgetSelection, true);
+        document.addEventListener('keydown', onWidgetSelection, true);
 
         /**
          * Make sure the delivery options are updated when the address is changed in the form, not only in the quote.
@@ -200,11 +256,25 @@ define(
        * @param {Object?} address - Quote.shippingAddress from Magento or checkout-data shipping address from Magento or undefined
        */
       updateAddress: function(address) {
+        const newAddress = deliveryOptions.getAddress(address);
+
         if (!deliveryOptions.isUsingMyParcelMethod) {
+          deliveryOptions._skippedAddress = newAddress;
+
           return;
         }
 
-        const newAddress = deliveryOptions.getAddress(address);
+        deliveryOptions.sendAddress(newAddress);
+      },
+
+      /**
+       * Send the address to the widget, unless it is the address the widget already has.
+       *
+       * @param {Object} newAddress - Normalized address, see getAddress.
+       */
+      sendAddress: function(newAddress) {
+        deliveryOptions._skippedAddress = null;
+
         if (_.isEqual(newAddress, deliveryOptions._lastSentAddress)) {
           return;
         }
@@ -239,14 +309,24 @@ define(
        * Triggered when the delivery options have been updated. Put the received data in the created data input. Then
        * do the request that tells us which shipping method needs to be selected.
        *
+       * When another shipping method is selected and the customer did not choose an option in the widget, the data is
+       * ignored and the widget is told to unselect its options.
+       *
        * @param {CustomEvent} event - The event that was sent.
        */
       onUpdatedDeliveryOptions: function(event) {
         const element = document.querySelector('.checkout-shipping-method'),
           displayStyle = window.getComputedStyle(element, null).display,
-          detail = event.detail;
+          detail = event.detail || {},
+          isEmpty = Object.keys(detail).length === 0;
 
-        if ('none' === displayStyle) {
+        if ('none' === displayStyle && !isEmpty) {
+          return;
+        }
+
+        if (!isEmpty && !deliveryOptions.isUsingMyParcelMethod && !deliveryOptions._hasMyParcelSelection) {
+          deliveryOptions.triggerEvent(deliveryOptions.unselectDeliveryOptionsEvent);
+
           return;
         }
 
@@ -256,7 +336,9 @@ define(
         /**
          * If the delivery options were emptied, don't request a new shipping method.
          */
-        if (JSON.stringify(deliveryOptions.deliveryOptions) === '{}') {
+        if (isEmpty) {
+          deliveryOptions._shippingMethodRequestId++;
+
           return;
         }
 
@@ -267,6 +349,8 @@ define(
        * @param options
        */
       setShippingMethod: function(options) {
+        const requestId = ++deliveryOptions._shippingMethodRequestId;
+
         $('body').trigger('processStart');
         if (options) {
           options.packageType = checkout.bestPackageType;
@@ -274,7 +358,11 @@ define(
         checkout.convertDeliveryOptionsToShippingMethod(options, {
           onSuccess: function(response) {
             $('body').trigger('processStop');
-            if (!response.length) {
+
+            const isObsolete = requestId !== deliveryOptions._shippingMethodRequestId;
+            const isMyParcelChosen = deliveryOptions.isUsingMyParcelMethod || deliveryOptions._hasMyParcelSelection;
+
+            if (!response.length || isObsolete || !isMyParcelChosen) {
               return;
             }
             // select MyParcel shipping method
@@ -307,18 +395,34 @@ define(
           carrierCode = newShippingMethod.carrier_code || '',
           myparcelCarrierCode = checkout.carrierCode;
 
+        /**
+         * Magento selects no method while there are no rates. That is not a choice, so the previous one is kept.
+         */
+        if (!carrierCode) {
+          return;
+        }
+
+        deliveryOptions.isUsingMyParcelMethod = carrierCode === myparcelCarrierCode;
+        deliveryOptions._hasMyParcelSelection = false;
+
+        if (!deliveryOptions.isUsingMyParcelMethod) {
+          deliveryOptions._shippingMethodRequestId++;
+        }
+
         if (!checkout.hasDeliveryOptions() || !available) {
           return;
         }
 
         if (carrierCode !== myparcelCarrierCode) {
           deliveryOptions.triggerEvent(deliveryOptions.unselectDeliveryOptionsEvent);
-          deliveryOptions.isUsingMyParcelMethod = false;
           return;
         }
 
         deliveryOptions.shippingMethod = newShippingMethod;
-        deliveryOptions.isUsingMyParcelMethod = true;
+
+        if (deliveryOptions._skippedAddress) {
+          deliveryOptions.sendAddress(deliveryOptions._skippedAddress);
+        }
       },
 
       updateConfig: function() {
