@@ -15,6 +15,7 @@ use Magento\Framework\Exception\LocalizedException;
 use Magento\Sales\Model\Order;
 use Magento\Sales\Model\Order\Shipment;
 use Magento\Sales\Model\ResourceModel\Order as OrderResource;
+use Magento\Sales\Model\ResourceModel\Order\Item\Collection as OrderItemCollection;
 use Magento\Sales\Model\ResourceModel\Order\Shipment as ShipmentResource;
 use Magento\Store\Model\ScopeInterface;
 use MyParcelNL\Magento\Model\Settings\AccountSettings;
@@ -56,6 +57,11 @@ class MagentoOrderCollection extends MagentoCollection
      * @var null|OrderResource\Collection|Order[]
      */
     private $orders = null;
+    /** @var Shipment[] */
+    private array $pendingShipments = [];
+    private array $unfinalizedConsignments = [];
+    private bool $deferShipments = false;
+    private bool $notifyClientsByEmail = true;
     private Order $order;
     private Recipient $billingRecipient;
     private Recipient $shippingRecipient;
@@ -111,18 +117,114 @@ class MagentoOrderCollection extends MagentoCollection
      * @throws Exception
      * @throws LocalizedException
      */
-    public function setNewMagentoShipment(bool $notifyClientsByEmail = true): MagentoOrderCollection
+    public function setNewMagentoShipment(bool $notifyClientsByEmail = true, bool $defer = false): MagentoOrderCollection
     {
+        $this->deferShipments = $defer;
+        $this->notifyClientsByEmail = $notifyClientsByEmail;
+
         /** @var Order $order */
         foreach ($this->getOrders() as $order) {
+            if ($defer && $order->canShip()) {
+                $this->pendingShipments[] = $this->prepareMagentoShipment($order);
+                continue;
+            }
             if ($order->canShip() && $this->createMagentoShipment($order, $notifyClientsByEmail)) {
                 $order->setIsInProcess(true);
             }
         }
 
-        $this->save();
+        if (! $defer) {
+            $this->save();
+        }
 
         return $this;
+    }
+
+    public function createMyParcelConcepts(): MagentoCollection
+    {
+        parent::createMyParcelConcepts();
+
+        foreach ($this->pendingShipments as $shipment) {
+            $reference = $this->getShipmentReference($shipment);
+            $consignments = $this->myParcelCollection->getConsignmentsByReferenceId($reference);
+            $mainOnly = $consignments->count() === 1 && $consignments->first()->isPartOfMultiCollo();
+            if ($consignments->count() !== (int) $this->getOption('label_amount') && ! $mainOnly) {
+                $this->excludeUnfinalizedConsignments($reference, $shipment->getOrderId());
+                continue;
+            }
+            foreach ($consignments as $consignment) {
+                if (! $consignment->getConsignmentId()) {
+                    $this->excludeUnfinalizedConsignments($reference, $shipment->getOrderId());
+                    continue 2;
+                }
+            }
+
+            $tracks = $shipment->getAllTracks();
+            $linkedTracks = [];
+            foreach ($consignments as $consignment) {
+                $track = array_pop($tracks);
+                if ($track) {
+                    $linkedTracks[] = $track;
+                    $track->setData('myparcel_consignment_id', $consignment->getConsignmentId());
+                    $track->setData('myparcel_status', $consignment->getStatus());
+                    if ($consignment->getBarcode()) {
+                        $track->setTrackNumber($consignment->getBarcode());
+                    }
+                }
+            }
+
+            if ($mainOnly) {
+                $shipment->setTracks($linkedTracks);
+                $shipment->getTracksCollection()->removeAllItems();
+                foreach ($linkedTracks as $track) {
+                    $shipment->getTracksCollection()->addItem($track);
+                }
+            }
+
+            if ($this->saveMagentoShipment($shipment, $this->notifyClientsByEmail)) {
+                foreach ($consignments as $consignment) {
+                    $consignment->setReferenceIdentifier((string) $shipment->getEntityId());
+                }
+            } else {
+                $this->excludeUnfinalizedConsignments($reference, $shipment->getOrderId());
+            }
+        }
+        $this->pendingShipments = [];
+
+        return $this;
+    }
+
+    public function getUnfinalizedConsignments(): array
+    {
+        return $this->unfinalizedConsignments;
+    }
+
+    private function excludeUnfinalizedConsignments(string $reference, $orderId): void
+    {
+        $ids = [];
+        foreach ($this->myParcelCollection->getConsignmentsByReferenceId($reference) as $consignment) {
+            if ($consignment->getConsignmentId()) {
+                $ids[] = $consignment->getConsignmentId();
+            }
+        }
+        $userAgents = $this->myParcelCollection->getUserAgent();
+        $this->myParcelCollection = $this->myParcelCollection->reject(static function ($consignment) use ($reference) {
+            return (string) $consignment->getReferenceIdentifier() === $reference;
+        });
+        $this->myParcelCollection->setUserAgents($userAgents);
+        if ($ids) {
+            $context = ['order_id' => $orderId, 'consignment_ids' => $ids];
+            $this->unfinalizedConsignments[$reference] = $context;
+            $this->objectManager->get(LoggerInterface::class)->error(
+                'MyParcel concepts could not be linked to a Magento shipment.',
+                $context
+            );
+            $this->messageManager->addErrorMessage(__(
+                'MyParcel concepts %1 for order %2 were created but could not be linked to a shipment. Review these concepts before exporting again.',
+                implode(', ', $ids),
+                $orderId
+            ));
+        }
     }
 
     /**
@@ -150,7 +252,9 @@ class MagentoOrderCollection extends MagentoCollection
             }
         }
 
-        $this->save();
+        if (! $this->deferShipments) {
+            $this->save();
+        }
 
         return $this;
     }
@@ -537,6 +641,25 @@ class MagentoOrderCollection extends MagentoCollection
      */
     public function sendTrackEmails()
     {
+        if ($this->deferShipments) {
+            if (! $this->trackSender->isEnabled()) {
+                return $this;
+            }
+            foreach ($this->getShipmentsCollection() as $shipment) {
+                if ($shipment->getEmailSent() != null) {
+                    continue;
+                }
+                foreach ($shipment->getAllTracks() as $track) {
+                    $consignmentId = $track->getData('myparcel_consignment_id');
+                    if ($consignmentId && $this->myParcelCollection->getConsignmentByApiId($consignmentId)) {
+                        $this->trackSender->send($shipment);
+                        break;
+                    }
+                }
+            }
+            return $this;
+        }
+
         foreach ($this->getOrders() as $order) {
             $this->sendTrackEmailFromOrder($order);
         }
@@ -551,6 +674,9 @@ class MagentoOrderCollection extends MagentoCollection
      */
     public function hasShipment(): bool
     {
+        if ($this->pendingShipments) {
+            return true;
+        }
         foreach ($this->getOrders() as $order) {
             if ($order->hasShipments()) {
                 return true;
@@ -570,8 +696,13 @@ class MagentoOrderCollection extends MagentoCollection
             $orderIds[] = $order->getEntityId();
         }
 
-        $shipmentsCollection = $this->objectManager->get(MagentoShipmentCollection::PATH_MODEL_SHIPMENT_COLLECTION);
+        $shipmentsCollection = $this->objectManager->create(MagentoShipmentCollection::PATH_MODEL_SHIPMENT_COLLECTION);
         $shipmentsCollection->addAttributeToFilter('order_id', ['in' => $orderIds]);
+
+        $shipmentsCollection->load();
+        foreach ($this->pendingShipments as $shipment) {
+            $shipmentsCollection->addItem($shipment);
+        }
 
         return $shipmentsCollection;
     }
@@ -618,6 +749,11 @@ class MagentoOrderCollection extends MagentoCollection
      */
     public function createMagentoShipment(Order $order, bool $notifyClientByEmail = true): bool
     {
+        return $this->saveMagentoShipment($this->prepareMagentoShipment($order), $notifyClientByEmail);
+    }
+
+    protected function prepareMagentoShipment(Order $order): Shipment
+    {
         $convertOrder = $this->objectManager->create('Magento\Sales\Model\Convert\Order');
         /** @var Shipment $shipment */
         $shipment = $convertOrder->toShipment($order);
@@ -629,6 +765,7 @@ class MagentoOrderCollection extends MagentoCollection
             $shipment->setExtensionAttributes($shipmentAttributes);
         }
 
+        $totalQty = 0;
         foreach ($order->getAllItems() as $orderItem) {
             if (! $orderItem->getQtyToShip() || $orderItem->getIsVirtual()) {
                 continue;
@@ -637,40 +774,129 @@ class MagentoOrderCollection extends MagentoCollection
             $qtyShipped   = $orderItem->getQtyToShip();
             $shipmentItem = $convertOrder->itemToShipmentItem($orderItem)->setQty($qtyShipped);
             $shipment->addItem($shipmentItem);
+            if (! $orderItem->isDummy(true)) {
+                $totalQty += $qtyShipped;
+            }
         }
+        $shipment->setTotalQty($totalQty);
 
-        $shipment->register(); // here the items are set to shipped in table sales_order_item
+        return $shipment;
+    }
 
+    protected function saveMagentoShipment(Shipment $shipment, bool $notifyClientByEmail): bool
+    {
+        $resource = $this->objectManager->get(ShipmentResource::class);
+        $connection = $resource->getConnection();
+        $order = $shipment->getOrder();
+        $orderData = null;
+        $itemData = [];
+        $shipmentData = (array) $shipment->getData();
+        $entryLevel = $connection->getTransactionLevel();
+        $connection->beginTransaction();
         try {
-            $this->objectManager->get(ShipmentResource::class)->save($shipment);
+            $orderResource = $this->objectManager->get(OrderResource::class);
+            if ($orderResource->getConnection() !== $connection) {
+                throw new LocalizedException(__('The order and shipment must use the same database connection.'));
+            }
+            if ($this->deferShipments) {
+                $this->refreshShipmentOrder($shipment);
+                $order = $shipment->getOrder();
+            }
+            $orderData = (array) $order->getData();
+            foreach ($order->getAllItems() as $item) {
+                $itemData[] = [$item, (array) $item->getData()];
+            }
+            $shipment->register();
+            $order->setIsInProcess(true);
+            $resource->save($shipment);
+            $orderResource->save($order);
+            if ($notifyClientByEmail) {
+                $resource->addCommitCallback(function () use ($shipment) {
+                    $this->objectManager->create(ShipmentNotifier::class)->notify($shipment);
+                });
+            }
+            $connection->commit();
         } catch (Throwable $e) {
+            $cleanupFailed = false;
+            try {
+                for ($level = $connection->getTransactionLevel(); $level > $entryLevel; --$level) {
+                    $connection->rollBack();
+                    if ($connection->getTransactionLevel() !== $level - 1) {
+                        $cleanupFailed = true;
+                        break;
+                    }
+                }
+            } catch (Throwable $rollbackError) {
+                $cleanupFailed = true;
+                $this->objectManager->get(LoggerInterface::class)->critical($rollbackError);
+            }
+            if ($orderData !== null) {
+                $order->setData($orderData);
+                foreach ($itemData as [$item, $data]) {
+                    $item->setData($data);
+                }
+            }
+            $shipment->setData($shipmentData);
             if (preg_match('/' . self::DEFAULT_ERROR_ORDER_HAS_NO_SOURCE . '/', $e->getMessage())) {
                 $this->messageManager->addErrorMessage(__(self::ERROR_ORDER_HAS_NO_SOURCE));
             } else {
                 $this->messageManager->addErrorMessage(__($e->getMessage()));
             }
-
-            /**
-             * Prevent not being able to ship an order even though no shipment was saved here:
-             * undo the set shipment quantity update that $shipment->register did before the exception
-             */
-            foreach ($shipment->getAllItems() as $item) {
-                $orderItem = $item->getOrderItem();
-                $orderItem->setQtyShipped($orderItem->getQtyShipped() - $item->getQty());
-            }
-            $this->objectManager->get(OrderResource::class)->save($shipment->getOrder());
-
             $this->objectManager->get(LoggerInterface::class)->critical($e);
+            if ($cleanupFailed || $connection->getTransactionLevel() !== $entryLevel
+                || $entryLevel > 0 || ! ($e instanceof Exception)) {
+                throw $e;
+            }
 
-            return false; // well that didn’t work
-        }
-
-        if ($notifyClientByEmail) {
-            $this->objectManager->create(ShipmentNotifier::class)
-                                ->notify($shipment)
-            ;
+            return false;
         }
 
         return true;
+    }
+
+    protected function refreshShipmentOrder(Shipment $shipment): void
+    {
+        $resource = $this->objectManager->get(OrderResource::class);
+        $connection = $resource->getConnection();
+        $row = $connection->fetchRow($connection->select()
+            ->from($resource->getMainTable())
+            ->where('entity_id = ?', $shipment->getOrderId())
+            ->forUpdate(true));
+        if (! $row) {
+            throw new LocalizedException(__('The order no longer exists.'));
+        }
+
+        $order = $this->objectManager->create(Order::class);
+        $resource->load($order, $shipment->getOrderId());
+        $order->addData($row);
+        $items = $this->objectManager->create(OrderItemCollection::class);
+        $items->setOrderFilter($order);
+        $items->setOrder('item_id', 'ASC');
+        $items->getSelect()->forUpdate(true);
+        $items->load();
+        foreach ($items as $item) {
+            $item->setOrder($order);
+        }
+        $order->setItems($items->getItems());
+
+        $prepared = [];
+        foreach ($shipment->getAllItems() as $item) {
+            $prepared[$item->getOrderItem()->getId()] = (float) $item->getQty();
+        }
+        $remaining = [];
+        foreach ($items as $item) {
+            if (! $item->getIsVirtual() && $item->getQtyToShip() > 0) {
+                $remaining[$item->getId()] = (float) $item->getQtyToShip();
+            }
+        }
+        ksort($prepared);
+        ksort($remaining);
+        if (! $order->canShip() || $prepared !== $remaining) {
+            throw new LocalizedException(__('The order changed during MyParcel export. No new shipment was saved.'));
+        }
+        $shipment->setOrder($order);
+        foreach ($shipment->getAllItems() as $item) {
+            $item->setOrderItem($items->getItemById($item->getOrderItem()->getId()));
+        }
     }
 }

@@ -142,7 +142,7 @@ class TrackTraceHolder
 
         $this->consignment = (ConsignmentFactory::createByCarrierName($deliveryOptionsAdapter->getCarrier()))
             ->setApiKey($apiKey)
-            ->setReferenceIdentifier($shipment->getEntityId())
+            ->setReferenceIdentifier($shipment->getEntityId() ? (string) $shipment->getEntityId() : 'order-' . $shipment->getOrderId())
             ->setConsignmentId($magentoTrack->getData('myparcel_consignment_id'))
             ->setCountry($address->getCountryId())
             ->setCompany($address->getCompany())

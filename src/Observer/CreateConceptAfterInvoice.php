@@ -98,7 +98,6 @@ class CreateConceptAfterInvoice implements ObserverInterface
 
         $this->orderCollection
             ->setOptionsFromParameters()
-            ->setNewMagentoShipment()
         ;
 
         if (Config::EXPORT_MODE_PPS === $this->config->getExportMode()) {
@@ -108,6 +107,7 @@ class CreateConceptAfterInvoice implements ObserverInterface
         }
 
         $this->orderCollection
+            ->setNewMagentoShipment(true, true)
             ->setMagentoTrack()
             ->setNewMyParcelTracks()
             ->createMyParcelConcepts()

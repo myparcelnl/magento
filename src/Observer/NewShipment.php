@@ -19,6 +19,9 @@ use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Controller\Result\RedirectFactory;
 use Magento\Framework\Event\Observer;
 use Magento\Framework\Event\ObserverInterface;
+use Magento\Framework\Exception\LocalizedException;
+use Exception;
+use Throwable;
 use Magento\Framework\Message\ManagerInterface;
 use Magento\Sales\Model\Order\Shipment;
 use MyParcelNL\Magento\Model\Sales\MagentoOrderCollection;
@@ -65,11 +68,7 @@ class NewShipment implements ObserverInterface
             $this->request->setParams(['myparcel_track_email' => true]);
             $shipment = $observer->getEvent()->getShipment();
 
-            try {
-                $this->setMagentoAndMyParcelTrack($shipment);
-            } catch (\Exception $e) {
-                $this->messageManager->addErrorMessage($e->getMessage());
-            }
+            $this->setMagentoAndMyParcelTrack($shipment);
 
             if ($this->messageManager->hasMessages()) {
                 $this->redirectFactory->create()->setPath('*/*/');
@@ -103,7 +102,7 @@ class NewShipment implements ObserverInterface
 
         while ($i <= $amount) {
             // Set MyParcel options
-            $trackTraceHolder = (new TrackTraceHolder($this->objectManager, $shipment->getOrder()))
+            $trackTraceHolder = $this->objectManager->create(TrackTraceHolder::class, ['order' => $shipment->getOrder()])
                 ->createTrackTraceFromShipment($shipment)
             ;
             $trackTraceHolder->convertDataFromMagentoToApi($trackTraceHolder->mageTrack, $options);
@@ -129,27 +128,41 @@ class NewShipment implements ObserverInterface
         }
 
         if (Config::EXPORT_MODE_PPS === $this->config->getExportMode()) {
-            $this->exportEntireOrder($shipment);
-            $this->updateTrackGrid($shipment, true);
+            try {
+                $this->exportEntireOrder($shipment);
+                $this->updateTrackGrid($shipment, true);
+            } catch (Throwable $e) {
+                $this->messageManager->addErrorMessage($e->getMessage());
+            }
 
             return;
         }
 
-        $this->orderCollection->myParcelCollection
-            ->createConcepts()
-            ->setLatestData()
-        ;
-
-        foreach ($this->orderCollection->myParcelCollection as $consignment) {
-            $trackTraceHolder = array_pop($trackTraceHolders);
-            $trackTraceHolder->mageTrack
-                ->setData('myparcel_consignment_id', $consignment->getConsignmentId())
-                ->setData('myparcel_status', 1)
-            ;
-            $shipment->addTrack($trackTraceHolder->mageTrack);
+        try {
+            $this->orderCollection->myParcelCollection->createConcepts();
+        } catch (Exception $e) {
+            throw new LocalizedException(__($e->getMessage()), $e);
+        }
+        try {
+            $this->orderCollection->myParcelCollection->setLatestData();
+        } catch (Throwable $e) {
+            $this->messageManager->addErrorMessage($e->getMessage());
         }
 
-        $this->updateTrackGrid($shipment, false);
+        try {
+            foreach ($this->orderCollection->myParcelCollection as $consignment) {
+                $trackTraceHolder = array_pop($trackTraceHolders);
+                $trackTraceHolder->mageTrack
+                    ->setData('myparcel_consignment_id', $consignment->getConsignmentId())
+                    ->setData('myparcel_status', 1)
+                ;
+                $shipment->addTrack($trackTraceHolder->mageTrack);
+            }
+
+            $this->updateTrackGrid($shipment, false);
+        } catch (Throwable $e) {
+            $this->messageManager->addErrorMessage($e->getMessage());
+        }
     }
 
     /**
